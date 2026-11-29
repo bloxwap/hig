@@ -369,7 +369,10 @@ describe('the ladder motion blur',()=>{
   expect(gpuLayers()).toHaveLength(1);
   const box=Object.assign({},...[layer.props.style].flat(Infinity).filter(Boolean));
   // A box with real size (a RenderEffect draws only inside its view), moved by the UI thread like the plain layer.
-  expect(box.width).toBe(390);expect(box.height).toBeGreaterThan(320);expect(box.transform?.some(part=>'translateY' in part)).toBe(true);
+  expect(box.width).toBe(390);expect(box.height).toBeGreaterThan(320);expect(box.transform).toBeUndefined();
+  let parent=layer.parent;
+  while(parent&&!Object.assign({},...[parent.props.style].flat(Infinity).filter(Boolean)).transform)parent=parent.parent;
+  expect(Object.assign({},...[parent.props.style].flat(Infinity).filter(Boolean)).transform).toEqual(expect.arrayContaining([expect.objectContaining({translateY:expect.any(Number)})]));
   // Every ladder row is inside it, and only one ladder is drawn: no faded copy beside the GPU view.
   const rows=ladderRows();
   expect(rows.length).toBeGreaterThan(0);
