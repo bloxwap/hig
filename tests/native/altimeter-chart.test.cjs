@@ -356,3 +356,30 @@ it('draws with React only when the price changes course, and now and then to top
  for(let now=2533;now<=2700;now+=33)frame(now);
  expect(commits).toBe(1);
 });
+
+describe('the ladder motion blur',()=>{
+ const {View}=require('react-native');
+ const GpuBlur=props=>h(View,{...props,testID:'gpu-blur'});
+ const gpuLayers=()=>root.root.findAll(node=>node.props.testID==='gpu-blur'&&typeof node.type==='string');
+ it('draws the ladder inside the host GPU view, in a box around its rows, and no drawn copy',()=>{
+  act(()=>{root=create(h(HIGProvider,{reducedMotion:false},h(AltimeterChart,{summary:'Market',price:100,motionBlurView:GpuBlur})));});
+  act(()=>appChange('active'));act(()=>chartView().props.onLayout({nativeEvent:{layout:{width:390}}}));
+  frame(1000);
+  const [layer]=gpuLayers();
+  expect(gpuLayers()).toHaveLength(1);
+  const box=Object.assign({},...[layer.props.style].flat(Infinity).filter(Boolean));
+  // A box with real size (a RenderEffect draws only inside its view), moved by the UI thread like the plain layer.
+  expect(box.width).toBe(390);expect(box.height).toBeGreaterThan(320);expect(box.transform?.some(part=>'translateY' in part)).toBe(true);
+  // Every ladder row is inside it, and only one ladder is drawn: no faded copy beside the GPU view.
+  const rows=ladderRows();
+  expect(rows.length).toBeGreaterThan(0);
+  expect(rows.every(row=>gpuLayers()[0].findAll(node=>node===row).length===1)).toBe(true);
+ });
+ it('keeps the ladder in a plain layer under reduced motion, with no GPU view',()=>{
+  act(()=>{root=create(h(HIGProvider,{reducedMotion:true},h(AltimeterChart,{summary:'Market',price:100,motionBlurView:GpuBlur})));});
+  act(()=>appChange('active'));act(()=>chartView().props.onLayout({nativeEvent:{layout:{width:390}}}));
+  frame(1000);
+  expect(gpuLayers()).toHaveLength(0);
+  expect(ladderRows().length).toBeGreaterThan(0);
+ });
+});

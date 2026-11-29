@@ -47,7 +47,9 @@ it('keyframes a NumberFlow roll as trailing text shadows, and leaves a slow roll
  // A turn of three glyphs at 20px type rolls about 78px: fast enough to smear at the start, sharp when it lands.
  const frames=numberFlowBlurFrames(3,20*1.3,timing)!;
  expect(frames).toHaveLength(numberFlowCurve.length);
- expect(frames[0]).toMatch(/^0px [\d.]+px [\d.]+px color-mix\(in srgb, currentColor [\d.]+%, transparent\), 0px [\d.]+px [\d.]+px color-mix/);
+ // Every copy is offset on y only, with no shadow blur (it would spread sideways): the smear is vertical.
+ expect(frames[0]).toMatch(/^0px [\d.]+px 0px color-mix\(in srgb, currentColor [\d.]+%, transparent\), 0px [\d.]+px 0px color-mix/);
+ expect(frames.every(frame=>frame.match(/(?:^|, )0px -?[\d.]+px 0px color-mix/g)?.length===6)).toBe(true);
  expect(frames.at(-1)).toContain('currentColor 0.0%');
  // A positive turn moves the strip up, so its copies trail below (positive offsets).
  expect(Number(frames[5].split(' ')[1].replace('px',''))).toBeGreaterThan(0);

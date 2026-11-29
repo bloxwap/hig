@@ -22,9 +22,12 @@ interface Turn {delta:number;frames:[string,string];animation:Animation;timing:N
 interface Reel {frame:HTMLElement;strip:HTMLElement;origin:number;target:number;length:number;glyphs:Map<number,HTMLElement>;active:Turn[];column?:{element:HTMLElement;low:number;high:number};blur?:Animation|null}
 /** Height of a reel's row in ems: the line plus the fading edge above and below it (`--hig-number-flow-mask-height`, 0.15em by default). */
 const ROW_EMS=1.3;
-/** Three trailing copies, each softened by the gap between copies so together they read as one smear, not a stack of digits. */
-const BLUR_COPIES=3;
-const shadow=(offset:number,opacity:number,soft:number)=>`0px ${offset.toFixed(2)}px ${soft.toFixed(2)}px color-mix(in srgb, currentColor ${(opacity*100).toFixed(1)}%, transparent)`;
+/**
+ * Six trailing copies close together, so they read as one smear rather than a stack of digits. They are not softened: a
+ * shadow's blur spreads in every direction, and the smear must stay vertical, along the roll.
+ */
+const BLUR_COPIES=6;
+const shadow=(offset:number,opacity:number)=>`0px ${offset.toFixed(2)}px 0px color-mix(in srgb, currentColor ${(opacity*100).toFixed(1)}%, transparent)`;
 /**
  * The motion blur of one turn as `text-shadow` keyframes on its strip, which every glyph inherits: faded copies of the glyphs
  * trailing behind the roll, as long as the distance the strip covers in one shutter at each moment of the turn (see
@@ -35,7 +38,7 @@ export function numberFlowBlurFrames(delta:number,rowPx:number,timing:NumberFlow
  // The strip moves up for a positive turn: its offset starts a row per glyph below where it rests and comes back to zero.
  const travels=motionBlurTravels(samples,-delta*rowPx,timing.duration);
  if(!travels.some(travel=>motionBlurWeight(travel)>0))return null;
- return travels.map(travel=>{const gap=Math.abs(motionBlurCopy(travel,1,BLUR_COPIES).offset);return Array.from({length:BLUR_COPIES},(_,index)=>{const copy=motionBlurCopy(travel,index+1,BLUR_COPIES);return shadow(copy.offset,copy.opacity,gap*.75);}).join(', ');});
+ return travels.map(travel=>Array.from({length:BLUR_COPIES},(_,index)=>{const copy=motionBlurCopy(travel,index+1,BLUR_COPIES);return shadow(copy.offset,copy.opacity);}).join(', '));
 }
 const part='[data-hig-flow-key]';
 // A browser without `linear()` throws on the first animation that asks for it; from then on every animation takes the fallback.

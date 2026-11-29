@@ -11,7 +11,8 @@ import {bitcoinPrice,type AltimeterFeed} from './bitcoin-price.js';
 import type {TargetLabelInsets} from './outcome-model.js';
 import {targetLayout,targetCrossings,validTargets,type AltimeterTarget} from './altimeter-targets.js';
 import {ALTIMETER_BURST_COOLDOWN_MS,burstAtPill} from './altimeter-burst.js';
-import {motionBlurCopy,motionBlurTravel,motionBlurWeight} from '@bloxwap/hig/contracts/motion-blur';
+import {motionBlurCopy,motionBlurMaxLength,motionBlurTravel,motionBlurWeight} from '@bloxwap/hig/contracts/motion-blur';
+import {createLadderBlurGL,type LadderBlurGL} from './ladder-blur-gl.js';
 
 import type {AltimeterPosition} from './altimeter-core.js';
 export type {AltimeterPosition} from './altimeter-core.js';
@@ -77,6 +78,8 @@ export interface AltimeterFrame {
  targetLabelBounds?:readonly (readonly [number,number])[];
  /** How far the ladder moves in one shutter, in pixels (down is positive), for its motion blur. Zero or omitted draws it sharp. */
  ladderTravel?:number;
+ /** Draw the ladder here instead, with no blur copies, for a GPU pass to smear (`createLadderBlurGL`). It must have the frame's size and transform. */
+ ladderContext?:CanvasRenderingContext2D;
 }
 /** Paints one frame (grid, ladder, trail) and returns the x where the trail ends and the price pill begins. */
 export function drawAltimeter(ctx:CanvasRenderingContext2D,frame:AltimeterFrame):number{
@@ -91,19 +94,22 @@ export function drawAltimeter(ctx:CanvasRenderingContext2D,frame:AltimeterFrame)
  const font=`13px ${frame.font??monoFallback}`;
  // Reassigning the canvas font can synchronously resolve document styles, even if the font is unchanged.
  if(ctx.font!==font)ctx.font=font;
- ctx.textAlign='right';ctx.textBaseline='middle';
- ctx.globalAlpha=.75;ctx.strokeStyle=frame.colors.ladder;ctx.fillStyle=frame.colors.ladder;
+ // The ladder goes to its own layer when a GPU pass blurs it; otherwise it is drawn here, under the trail.
+ const ink=frame.ladderContext??ctx;
+ if(ink!==ctx){ink.clearRect(0,0,width,height);if(ink.font!==font)ink.font=font;}
+ ink.textAlign='right';ink.textBaseline='middle';
+ ink.globalAlpha=.75;ink.strokeStyle=frame.colors.ladder;ink.fillStyle=frame.colors.ladder;
  let widest=0;
- ctx.beginPath();
+ ink.beginPath();
  for(const price of prices){
   const y=yFor(price),text=frame.label(price);
-  ctx.moveTo(PAD-EDGE,y);ctx.lineTo(PAD,y);ctx.moveTo(right,y);ctx.lineTo(right+EDGE,y);
-  if(!frame.targetLabelBounds?.some(([top,bottom])=>y+7>top-2&&y-7<bottom+2))ctx.fillText(text,right-14,y);
-  widest=Math.max(widest,frame.labelWidth?.(text)??ctx.measureText(text).width);
+  ink.moveTo(PAD-EDGE,y);ink.lineTo(PAD,y);ink.moveTo(right,y);ink.lineTo(right+EDGE,y);
+  if(!frame.targetLabelBounds?.some(([top,bottom])=>y+7>top-2&&y-7<bottom+2))ink.fillText(text,right-14,y);
+  widest=Math.max(widest,frame.labelWidth?.(text)??ink.measureText(text).width);
  }
- ctx.stroke();
+ ink.stroke();
  // Motion blur: faded copies of the ticks and labels trailing behind the ladder, as long as it moves in one shutter.
- const travel=frame.ladderTravel??0;
+ const travel=ink===ctx?frame.ladderTravel??0:0;
  if(motionBlurWeight(travel)>0)for(let index=1;index<=LADDER_BLUR_COPIES;index++){
   const copy=motionBlurCopy(travel,index,LADDER_BLUR_COPIES);if(!copy.opacity)continue;
   ctx.globalAlpha=.75*copy.opacity;ctx.beginPath();
@@ -114,7 +120,7 @@ export function drawAltimeter(ctx:CanvasRenderingContext2D,frame:AltimeterFrame)
   }
   ctx.stroke();
  }
- ctx.globalAlpha=1;
+ ink.globalAlpha=1;
  // The trail stops short of the ladder labels; the pill covers the rest of the row.
  const trailEnd=Math.max(PAD+40,right-Math.max(100,Math.ceil(widest)+22));
  const history=historyPath(ctx,frame.ticks,frame.now,PAD,trailEnd,yFor,yFor(frame.anchor),spacing,frame.anchor);
@@ -152,7 +158,7 @@ export function AltimeterChart({summary,paused=false,price,feed=bitcoinPrice,hei
  const pauseFrames=useRef<((paused:boolean)=>void)|undefined>(undefined);
  const initiallyPaused=useRef(paused);
  useEffect(()=>{initiallyPaused.current=paused;pauseFrames.current?.(paused);},[paused]);
- const box=useRef<HTMLDivElement>(null),canvas=useRef<HTMLCanvasElement>(null),pill=useRef<HTMLSpanElement>(null);
+ const box=useRef<HTMLDivElement>(null),canvas=useRef<HTMLCanvasElement>(null),gpuCanvas=useRef<HTMLCanvasElement>(null),pill=useRef<HTMLSpanElement>(null);
  const targetRows=useRef(new Map<string,HTMLDivElement>()),targetLabels=useRef(new Map<string,HTMLSpanElement>()),effects=useRef<HTMLDivElement>(null);
  const levels=useMemo(()=>validTargets(targets),[targets]);
  const crossings=useMemo(()=>targetCrossings({immutableTargets:true}),[]),cancelBurst=useRef<(()=>void)|undefined>(undefined);
@@ -187,6 +193,15 @@ export function AltimeterChart({summary,paused=false,price,feed=bitcoinPrice,hei
   let context:CanvasRenderingContext2D|null=null;
   try{context=surface.getContext('2d',{colorSpace:'display-p3'});}catch{/* Older engines may reject the colour space. */}
   if(!context){try{context=surface.getContext('2d');}catch{/* The caption and price reading remain available. */}}
+  // The ladder's motion blur on the GPU: the ladder is drawn into its own canvas and a WebGL2 pass draws it, smeared, into
+  // the canvas under the chart's. Without WebGL2 the ladder stays on the chart's canvas with its drawn copies.
+  let gpu:LadderBlurGL|null=null,ladderSurface:HTMLCanvasElement|null=null,ladderContext:CanvasRenderingContext2D|null=null;
+  const gpuSurface=gpuCanvas.current;
+  if(gpuSurface&&context&&typeof document!=='undefined'){
+   gpu=createLadderBlurGL(gpuSurface);
+   if(gpu){ladderSurface=document.createElement('canvas');try{ladderContext=ladderSurface.getContext('2d',{colorSpace:'display-p3'});}catch{ladderContext=null;}ladderContext??=ladderSurface.getContext('2d');if(!ladderContext){gpu.dispose();gpu=null;}}
+  }
+  let layeredLast=false;
   let width=container.clientWidth,sampled=-Infinity,shown:number|null|undefined;
   let lastFrame=-Infinity,lastBurst=-Infinity;
   crossings.reset();
@@ -255,10 +270,18 @@ export function AltimeterChart({summary,paused=false,price,feed=bitcoinPrice,hei
     if(surface.width!==w)surface.width=w;
     if(surface.height!==h)surface.height=h;
     context.setTransform(ratio,0,0,ratio,0,0);
+    const layered=gpu&&ladderSurface&&ladderContext&&blur&&!reducedMotion?ladderContext:undefined;
+    if(layered&&ladderSurface){if(ladderSurface.width!==w)ladderSurface.width=w;if(ladderSurface.height!==h)ladderSurface.height=h;layered.setTransform(ratio,0,0,ratio,0,0);}
     const spread=position&&usable(position.breakEvenPrice)&&target!=null?(target-position.breakEvenPrice)*(position.side==='short'?-1:1):0;
     // A frame that re-scaled the ladder or resumed from a pause jumped rather than moved: it is drawn sharp.
     const ladderTravel=blur&&!reducedMotion&&!resumed&&spacing===previousSpacing&&spacing>0?motionBlurTravel((display-previousDisplay)/spacing*ALTIMETER_TICK_PX,elapsed):0;
-    trailEnd=drawAltimeter(context,{width,height,now,phase:reducedMotion?0:gridPhase(now),ticks,display,anchor,spacing,font,targetLabelBounds,ladderTravel,breakEvenPrice:position?.breakEvenPrice,colors:{grid:colors.nested,ladder:colors.muted,line:position?positionColor(spread,colors):colors.action},label:value=>{let text=labels.get(value);if(text===undefined){text=format!.format(value);labels.set(value,text);}return text;},labelWidth:text=>{let size=widths.get(text);if(size===undefined){size=context!.measureText(text).width;widths.set(text,size);}return size;}});
+    trailEnd=drawAltimeter(context,{width,height,now,phase:reducedMotion?0:gridPhase(now),ticks,display,anchor,spacing,font,targetLabelBounds,ladderTravel,ladderContext:layered,breakEvenPrice:position?.breakEvenPrice,colors:{grid:colors.nested,ladder:colors.muted,line:position?positionColor(spread,colors):colors.action},label:value=>{let text=labels.get(value);if(text===undefined){text=format!.format(value);labels.set(value,text);}return text;},labelWidth:text=>{let size=widths.get(text);if(size===undefined){size=context!.measureText(text).width;widths.set(text,size);}return size;}});
+    if(gpu&&ladderSurface&&ladderContext){
+     // The shader averages positions along the travel: device pixels, capped as every renderer caps the smear.
+     if(layered){const capped=Math.max(-motionBlurMaxLength,Math.min(motionBlurMaxLength,ladderTravel));gpu.draw(ladderSurface,capped*ratio,motionBlurWeight(ladderTravel));}
+     else if(layeredLast){ladderContext.clearRect(0,0,width,height);gpu.draw(ladderSurface,0,0);}
+     layeredLast=!!layered;
+    }
    }
    if(pill.current&&trailEnd!==undefined){
     const left=`${trailEnd}px`;if(pill.current.style.left!==left)pill.current.style.left=left;
@@ -272,11 +295,13 @@ export function AltimeterChart({summary,paused=false,price,feed=bitcoinPrice,hei
   };
   const frames=visibleFrames(container,step,initiallyPaused.current);
   pauseFrames.current=frames.setPaused;
-  return ()=>{pauseFrames.current=undefined;frames.stop();observer?.disconnect();cancelBurst.current?.();};
+  return ()=>{pauseFrames.current=undefined;frames.stop();observer?.disconnect();cancelBurst.current?.();gpu?.dispose();};
  },[height,controlled,controlled?undefined:feed]);
  return <figure {...props} style={{margin:0,inlineSize:'100%',minInlineSize:0,...style}}>
   <figcaption style={{marginBlockEnd:tokens.space.sm}}>{summary}</figcaption>
   <div ref={box} style={{position:'relative',height,overflow:'hidden',borderRadius:tokens.radius.xl,background:colors.background,fontFamily:monoFont}}>
+   {/* The ladder, smeared on the GPU while it moves; the chart's own canvas (grid and trail) draws over it. */}
+   <canvas ref={gpuCanvas} aria-hidden data-hig-altimeter-ladder-gpu style={{position:'absolute',inset:0,width:'100%',height:'100%'}}/>
    <canvas ref={canvas} aria-hidden style={{position:'absolute',inset:0,width:'100%',height:'100%'}}/>
    <div aria-hidden style={{position:'absolute',inset:0,pointerEvents:'none'}}>
     {levels.map(level=><React.Fragment key={level.id}>

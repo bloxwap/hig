@@ -31,6 +31,12 @@ export interface AltimeterChartProps extends Omit<ViewProps,'children'> {
  onTargetCross?:(target:AltimeterTarget,direction:'up'|'down')=>void;
  /** Smear the price ladder and the pill's rolling digits along their motion while the price moves fast, as a camera would, and draw them sharp at rest. Off under reduced motion. Default `true`. */
  motionBlur?:boolean;
+ /**
+  * A native view that blurs its own content on the GPU while it moves (the app's `BloxwapMotionBlurView`). With it, the
+  * ladder layer is drawn inside one and the view smears it, measuring its own motion each frame; without it, the chart draws
+  * one faded copy of the ladder instead. HIG ships no native GPU code; the host passes its own.
+  */
+ motionBlurView?:React.ComponentType<ViewProps>;
 }
 
 const noTargets:readonly AltimeterTarget[]=[];
@@ -206,7 +212,7 @@ const BurstLayer=memo(function BurstLayer({direction,color,progress,x,y,width}:{
 });
 
 /** Native SVG price ladder, scrolling trail and position readout. Stops drawing and unsubscribes in the background. */
-export function AltimeterChart({summary,paused=false,price,feed=bitcoinPrice,height=320,priceOptions,position,targets=noTargets,targetLabelInsets,degen=false,onTargetCross,motionBlur=true,...view}:AltimeterChartProps){
+export function AltimeterChart({summary,paused=false,price,feed=bitcoinPrice,height=320,priceOptions,position,targets=noTargets,targetLabelInsets,degen=false,onTargetCross,motionBlur=true,motionBlurView,...view}:AltimeterChartProps){
  const colors=useColors(),reducedMotion=useReducedMotion(),monoFontFamily=useMonoFontFamily(),messages=useMessages(),locale=useNumberLocale();
  const [width,setWidth]=useState(0),[frame,setFrame]=useState(emptyFrame),[stale,setStale]=useState(false);
  const [active,setActive]=useState(AppState.currentState==null||AppState.currentState==='active');
@@ -397,6 +403,8 @@ export function AltimeterChart({summary,paused=false,price,feed=bitcoinPrice,hei
  const gridMotion=useAnimatedStyle(()=>({transform:[{translateX:gridX.value}]}));
  // One faded copy of the ladder trails it while it moves fast (see @bloxwap/hig/contracts/motion-blur).
  const blurLadder=motionBlur&&scrolling;
+ const GpuLayer=useMemo(()=>motionBlurView?Reanimated.createAnimatedComponent(motionBlurView):null,[motionBlurView]);
+ const gpuLadder=!!GpuLayer&&blurLadder;
  useEffect(()=>{ladderSpace.value=frame.space;},[frame.space,ladderSpace]);
  useEffect(()=>{if(!blurLadder)ladderTravel.value=0;},[blurLadder,ladderTravel]);
  const ladderGhost=useAnimatedStyle(()=>{
@@ -520,21 +528,29 @@ export function AltimeterChart({summary,paused=false,price,feed=bitcoinPrice,hei
      </Reanimated.View>}
     </View>}
     {/* The ladder's motion blur: its ticks and prices once more, behind it, faded by how fast it moves. */}
-    {blurLadder&&ladder.length>0&&<Reanimated.View pointerEvents="none" style={[styles.layer,{top:center},ladderGhost]}>
+    {blurLadder&&!gpuLadder&&ladder.length>0&&<Reanimated.View pointerEvents="none" style={[styles.layer,{top:center},ladderGhost]}>
      <LadderTicks rows={ladder.length} left={10} top={ladder[0].y} color={colors.muted}/>
      <LadderTicks rows={ladder.length} left={width-18} top={ladder[0].y} color={colors.muted}/>
      {ladder.map((row,index)=><LadderLabel key={row.tick} y={row.y} label={row.label} hidden={hidden?.[index]??false} right={width-32} color={colors.muted} font={monoFontFamily}/>)}
     </Reanimated.View>}
     {/* The ladder and the target lines that follow the price, in the space this frame was drawn in. */}
-    {[rows0,rows1].map((motion,space)=><Reanimated.View key={space} pointerEvents="none" style={[styles.layer,{top:center},motion]}>
-     {frame.space===space&&ladder.length>0&&<>
+    {[rows0,rows1].map((motion,space)=>{
+     const content=frame.space===space&&ladder.length>0?<>
       <LadderTicks rows={ladder.length} left={10} top={ladder[0].y} color={colors.muted}/>
       <LadderTicks rows={ladder.length} left={width-18} top={ladder[0].y} color={colors.muted}/>
       {ladder.map((row,index)=><LadderLabel key={row.tick} y={row.y} label={row.label} hidden={hidden?.[index]??false} right={width-32} color={colors.muted} font={monoFontFamily}/>)}
       {following.map(({level,y})=><TargetLine key={level.id} y={y} width={width} color={level.color??colors.action}/>)}
       {following.map(({level,labelTop})=>level.label&&labelTop!=null?<TargetLabel key={level.id} top={labelTop} right={width-8} text={targetTexts.get(level.id)??''} color={level.color??colors.action} ground={colors.background}/>:null)}
-     </>}
-    </Reanimated.View>)}
+     </>:null;
+     // On the GPU the layer needs a box of its own (a RenderEffect draws only inside its view): the band the drawn rows span,
+     // with a row to spare each side, and the rows inside it exactly where they were.
+     if(GpuLayer&&gpuLadder&&content){
+      let low=Infinity,high=-Infinity;for(const row of ladder){if(row.y<low)low=row.y;if(row.y>high)high=row.y;}
+      const top=low-ALTIMETER_TICK_PX,bottom=high+ALTIMETER_TICK_PX;
+      return <GpuLayer key={space} pointerEvents="none" style={[styles.layer,{top:center+top,width,height:bottom-top},motion]}><View pointerEvents="none" collapsable={false} style={[styles.layer,{top:-top}]}>{content}</View></GpuLayer>;
+     }
+     return <Reanimated.View key={space} pointerEvents="none" style={[styles.layer,{top:center},motion]}>{content}</Reanimated.View>;
+    })}
     {/* The grid lies over the trail so the veil cannot fade it; its marks are see-through, so the line shows under them. */}
     <Reanimated.View pointerEvents="none" style={[styles.layer,gridMotion]}>
      <Grid width={width} height={height} color={gridInk.color} opacity={gridInk.opacity}/>
