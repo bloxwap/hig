@@ -32,12 +32,12 @@
     "@bloxwap/hig/react/field": 45665,
     "@bloxwap/hig/react/status": 63289,
     "@bloxwap/hig/react/toast": 78029,
-    "@bloxwap/hig/react/blocks/swap-block": 261068,
+    "@bloxwap/hig/react/blocks/swap-block": 267899,
     "@bloxwap/hig/native/provider": 41683,
     "@bloxwap/hig/native/button": 57522,
     "@bloxwap/hig/native/switch": 53368,
     "@bloxwap/hig/native/list-group": 66406,
-    "@bloxwap/hig/native/swap-block": 291996,
-    "@bloxwap/hig/native/reward-block": 218392
+    "@bloxwap/hig/native/swap-block": 295714,
+    "@bloxwap/hig/native/reward-block": 220368
   }
 }

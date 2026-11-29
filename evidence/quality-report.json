@@ -1,6 +1,6 @@
 {
-  "version": "0.11.1",
-  "sourceCommit": "288ff57676d6547b089a3c95f100dae67980fb9f",
+  "version": "0.11.2",
+  "sourceCommit": "c22c93d2573a30ca546a24d1284162a3fd4c03a7",
   "sourceTreeDirty": true,
   "nativeRuntime": {
     "react": "19.1.0",
@@ -8,7 +8,7 @@
     "reactNative": "0.81.5"
   },
   "exports": {
-    "hig": 493
+    "hig": 496
   },
   "sizes": {
     "button": {
@@ -108,20 +108,20 @@
       "@bloxwap/hig/react/field": 45212,
       "@bloxwap/hig/react/status": 53290,
       "@bloxwap/hig/react/toast": 68150,
-      "@bloxwap/hig/react/blocks/swap-block": 260998,
+      "@bloxwap/hig/react/blocks/swap-block": 267899,
       "@bloxwap/hig/native/provider": 41339,
       "@bloxwap/hig/native/button": 57421,
       "@bloxwap/hig/native/switch": 53318,
       "@bloxwap/hig/native/list-group": 66229,
-      "@bloxwap/hig/native/swap-block": 288772,
-      "@bloxwap/hig/native/reward-block": 213426
+      "@bloxwap/hig/native/swap-block": 295714,
+      "@bloxwap/hig/native/reward-block": 220368
     },
     "docsJS": {
-      "raw": 2295593,
-      "gzip": 780415
+      "raw": 2303568,
+      "gzip": 783106
     },
     "docsCSS": {
-      "raw": 226230
+      "raw": 226298
     },
     "fonts": {
       "raw": 521216

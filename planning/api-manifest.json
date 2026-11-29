@@ -1,5 +1,5 @@
 {
-  "version": "0.11.1",
+  "version": "0.11.2",
   "api": {
     "react": {
       "AnimatedNumberTrend": {
@@ -2242,11 +2242,11 @@
       },
       "AltimeterChartProps": {
         "entry": "chart",
-        "signature": "export interface AltimeterChartProps extends Omit<ViewProps, 'children'> {\n    summary: string;\n    /** Suspend chart frames while an opaque overlay covers the plot. */\n    paused?: boolean;\n    price?: number | null;\n    feed?: AltimeterFeed;\n    height?: number;\n    priceOptions?: Intl.NumberFormatOptions;\n    position?: AltimeterPosition;\n    targets?: readonly AltimeterTarget[];\n    /** Top and bottom clearance for target text only. Defaults to 8 per edge. */\n    targetLabelInsets?: TargetLabelInsets;\n    degen?: boolean;\n    /** Called with each DEGEN burst: the target the displayed price just crossed and the direction it moved. Shares the burst's cooldown and reduced-motion rule. */\n    onTargetCross?: (target: AltimeterTarget, direction: 'up' | 'down') => void;\n    /** Smear the price ladder and the pill's rolling digits along their motion while the price moves fast, as a camera would, and draw them sharp at rest. Off under reduced motion. Default `true`. */\n    motionBlur?: boolean;\n}"
+        "signature": "export interface AltimeterChartProps extends Omit<ViewProps, 'children'> {\n    summary: string;\n    /** Suspend chart frames while an opaque overlay covers the plot. */\n    paused?: boolean;\n    price?: number | null;\n    feed?: AltimeterFeed;\n    height?: number;\n    priceOptions?: Intl.NumberFormatOptions;\n    position?: AltimeterPosition;\n    targets?: readonly AltimeterTarget[];\n    /** Top and bottom clearance for target text only. Defaults to 8 per edge. */\n    targetLabelInsets?: TargetLabelInsets;\n    degen?: boolean;\n    /** Called with each DEGEN burst: the target the displayed price just crossed and the direction it moved. Shares the burst's cooldown and reduced-motion rule. */\n    onTargetCross?: (target: AltimeterTarget, direction: 'up' | 'down') => void;\n    /** Smear the price ladder and the pill's rolling digits along their motion while the price moves fast, as a camera would, and draw them sharp at rest. Off under reduced motion. Default `true`. */\n    motionBlur?: boolean;\n    /**\n     * A native view that blurs its own content on the GPU while it moves (the app's `BloxwapMotionBlurView`). With it, the\n     * ladder layer is drawn inside one and the view smears it, measuring its own motion each frame; without it, the chart draws\n     * one faded copy of the ladder instead. HIG ships no native GPU code; the host passes its own.\n     */\n    motionBlurView?: React.ComponentType<ViewProps>;\n}"
       },
       "AltimeterChart": {
         "entry": "chart",
-        "signature": "export declare function AltimeterChart({ summary, paused, price, feed, height, priceOptions, position, targets, targetLabelInsets, degen, onTargetCross, motionBlur, ...view }: AltimeterChartProps): React.JSX.Element;"
+        "signature": "export declare function AltimeterChart({ summary, paused, price, feed, height, priceOptions, position, targets, targetLabelInsets, degen, onTargetCross, motionBlur, motionBlurView, ...view }: AltimeterChartProps): React.JSX.Element;"
       },
       "Checkbox": {
         "entry": "checkbox",
@@ -3404,7 +3404,7 @@
       },
       "AltimeterFrame": {
         "entry": "@bloxwap/hig/chart",
-        "signature": "export interface AltimeterFrame {\n    width: number;\n    height: number;\n    now: number;\n    /** Grid offset in (-50, 0]. */\n    phase: number;\n    ticks: readonly AltimeterTick[];\n    /** Eased price held at the vertical center; `NaN` while waiting. */\n    display: number;\n    anchor: number;\n    spacing: number;\n    breakEvenPrice?: number;\n    colors: {\n        grid: string;\n        ladder: string;\n        line: string;\n    };\n    label: (price: number) => string;\n    /** Resolved font stack for the ladder labels. Defaults to the mono family by name. */\n    font?: string;\n    /** Optional text-width cache for a live renderer; invalidated when the resolved font changes. */\n    labelWidth?: (text: string) => number;\n    /** Vertical text bounds of target labels; colliding ladder numbers yield to them. */\n    targetLabelBounds?: readonly (readonly [number, number])[];\n    /** How far the ladder moves in one shutter, in pixels (down is positive), for its motion blur. Zero or omitted draws it sharp. */\n    ladderTravel?: number;\n}"
+        "signature": "export interface AltimeterFrame {\n    width: number;\n    height: number;\n    now: number;\n    /** Grid offset in (-50, 0]. */\n    phase: number;\n    ticks: readonly AltimeterTick[];\n    /** Eased price held at the vertical center; `NaN` while waiting. */\n    display: number;\n    anchor: number;\n    spacing: number;\n    breakEvenPrice?: number;\n    colors: {\n        grid: string;\n        ladder: string;\n        line: string;\n    };\n    label: (price: number) => string;\n    /** Resolved font stack for the ladder labels. Defaults to the mono family by name. */\n    font?: string;\n    /** Optional text-width cache for a live renderer; invalidated when the resolved font changes. */\n    labelWidth?: (text: string) => number;\n    /** Vertical text bounds of target labels; colliding ladder numbers yield to them. */\n    targetLabelBounds?: readonly (readonly [number, number])[];\n    /** How far the ladder moves in one shutter, in pixels (down is positive), for its motion blur. Zero or omitted draws it sharp. */\n    ladderTravel?: number;\n    /** Draw the ladder here instead, with no blur copies, for a GPU pass to smear (`createLadderBlurGL`). It must have the frame's size and transform. */\n    ladderContext?: CanvasRenderingContext2D;\n}"
       },
       "drawAltimeter": {
         "entry": "@bloxwap/hig/chart",
@@ -3609,6 +3609,18 @@
       "visibleFrames": {
         "entry": "@bloxwap/hig/chart",
         "signature": "export declare function visibleFrames(container: Element, step: (now: number) => void, paused: boolean): {\n    setPaused(value: boolean): void;\n    stop(): void;\n};"
+      },
+      "LadderBlurGL": {
+        "entry": "@bloxwap/hig/chart",
+        "signature": "export interface LadderBlurGL {\n    /** Draws `source` into the GPU canvas, smeared by `travel` device pixels (down positive) at `weight` (0 sharp, 1 full). */\n    draw(source: HTMLCanvasElement, travel: number, weight: number): void;\n    /** Frees the GPU objects. */\n    dispose(): void;\n}"
+      },
+      "LADDER_BLUR_SAMPLES": {
+        "entry": "@bloxwap/hig/chart",
+        "signature": "export declare const LADDER_BLUR_SAMPLES = 24;"
+      },
+      "createLadderBlurGL": {
+        "entry": "@bloxwap/hig/chart",
+        "signature": "export declare function createLadderBlurGL(canvas: HTMLCanvasElement, samples?: number): LadderBlurGL | null;"
       },
       "OutcomeTrail": {
         "entry": "@bloxwap/hig/chart",
