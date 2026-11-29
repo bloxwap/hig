@@ -11,6 +11,7 @@ import {bitcoinPrice,type AltimeterFeed} from './bitcoin-price.js';
 import type {TargetLabelInsets} from './outcome-model.js';
 import {targetLayout,targetCrossings,validTargets,type AltimeterTarget} from './altimeter-targets.js';
 import {ALTIMETER_BURST_COOLDOWN_MS,burstAtPill} from './altimeter-burst.js';
+import {motionBlurCopy,motionBlurTravel,motionBlurWeight} from '@bloxwap/hig/contracts/motion-blur';
 
 import type {AltimeterPosition} from './altimeter-core.js';
 export type {AltimeterPosition} from './altimeter-core.js';
@@ -38,12 +39,16 @@ export interface AltimeterChartProps extends Omit<React.HTMLAttributes<HTMLEleme
  degen?:boolean;
  /** Called with each DEGEN burst: the target the displayed price just crossed and the direction it moved. Shares the burst's cooldown and reduced-motion rule. */
  onTargetCross?:(target:AltimeterTarget,direction:'up'|'down')=>void;
+ /** Smear the price ladder and the pill's rolling digits along their motion while the price moves fast, as a camera would, and draw them sharp at rest. Off under reduced motion. Default `true`. */
+ motionBlur?:boolean;
 }
 
 /** Inset of the ladder's tick marks from the chart edges. */
 const PAD=18;
 /** Length of a ladder tick mark, and the gap between the pill and the trailing edge. */
 const EDGE=8;
+/** Trailing copies of the ladder for its motion blur. A canvas draws them cheaply, and five close together read as a smear where two far apart read as a double image. */
+const LADDER_BLUR_COPIES=5;
 const NO_TARGETS:readonly AltimeterTarget[]=[];
 const gainP3=`color(display-p3 ${tokens.colors.positive.p3.join(' ')})`;
 const lossP3=`color(display-p3 ${tokens.colors.negative.p3.join(' ')})`;
@@ -70,6 +75,8 @@ export interface AltimeterFrame {
  labelWidth?:(text:string)=>number;
  /** Vertical text bounds of target labels; colliding ladder numbers yield to them. */
  targetLabelBounds?:readonly (readonly [number,number])[];
+ /** How far the ladder moves in one shutter, in pixels (down is positive), for its motion blur. Zero or omitted draws it sharp. */
+ ladderTravel?:number;
 }
 /** Paints one frame (grid, ladder, trail) and returns the x where the trail ends and the price pill begins. */
 export function drawAltimeter(ctx:CanvasRenderingContext2D,frame:AltimeterFrame):number{
@@ -94,7 +101,20 @@ export function drawAltimeter(ctx:CanvasRenderingContext2D,frame:AltimeterFrame)
   if(!frame.targetLabelBounds?.some(([top,bottom])=>y+7>top-2&&y-7<bottom+2))ctx.fillText(text,right-14,y);
   widest=Math.max(widest,frame.labelWidth?.(text)??ctx.measureText(text).width);
  }
- ctx.stroke();ctx.globalAlpha=1;
+ ctx.stroke();
+ // Motion blur: faded copies of the ticks and labels trailing behind the ladder, as long as it moves in one shutter.
+ const travel=frame.ladderTravel??0;
+ if(motionBlurWeight(travel)>0)for(let index=1;index<=LADDER_BLUR_COPIES;index++){
+  const copy=motionBlurCopy(travel,index,LADDER_BLUR_COPIES);if(!copy.opacity)continue;
+  ctx.globalAlpha=.75*copy.opacity;ctx.beginPath();
+  for(const price of prices){
+   const y=yFor(price)+copy.offset;
+   ctx.moveTo(PAD-EDGE,y);ctx.lineTo(PAD,y);ctx.moveTo(right,y);ctx.lineTo(right+EDGE,y);
+   if(!frame.targetLabelBounds?.some(([top,bottom])=>y+7>top-2&&y-7<bottom+2))ctx.fillText(frame.label(price),right-14,y);
+  }
+  ctx.stroke();
+ }
+ ctx.globalAlpha=1;
  // The trail stops short of the ladder labels; the pill covers the rest of the row.
  const trailEnd=Math.max(PAD+40,right-Math.max(100,Math.ceil(widest)+22));
  const history=historyPath(ctx,frame.ticks,frame.now,PAD,trailEnd,yFor,yFor(frame.anchor),spacing,frame.anchor);
@@ -123,7 +143,7 @@ export function drawAltimeter(ctx:CanvasRenderingContext2D,frame:AltimeterFrame)
  * price ladder that keeps the current price at the vertical center, and the current price at the trail's tip. It
  * accepts optional target lines and opt-in DEGEN crossing feedback. Web only.
  */
-export function AltimeterChart({summary,paused=false,price,feed=bitcoinPrice,height=320,priceOptions,position,targets=NO_TARGETS,targetLabelInsets,degen=false,onTargetCross,style,...props}:AltimeterChartProps){
+export function AltimeterChart({summary,paused=false,price,feed=bitcoinPrice,height=320,priceOptions,position,targets=NO_TARGETS,targetLabelInsets,degen=false,onTargetCross,motionBlur=true,style,...props}:AltimeterChartProps){
  const {locale,messages,reducedMotion,primaryColor}=useHIG();
  const theme=useColors();
  const [supportsP3,setSupportsP3]=useState(false);
@@ -151,8 +171,8 @@ export function AltimeterChart({summary,paused=false,price,feed=bitcoinPrice,hei
   :capsule==='pnl'?{style:'currency',currency:priceOptions?.currency??'USD',signDisplay:'exceptZero'}:readingOptions;
  const targetFormat=useMemo(()=>new Intl.NumberFormat(locale,readingOptions),[locale,readingOptions]);
  // The frame loop reads the newest props without restarting, so a re-render never clears the trail.
- const settings=useRef({colors,locale,priceOptions,optionsKey:'',reducedMotion,levels,degen,position,targetLabelInsets});
- useEffect(()=>{settings.current={colors,locale,priceOptions,optionsKey:JSON.stringify(priceOptions??{}),reducedMotion,levels,degen,position,targetLabelInsets};if(controlled)latest.current=usable(price)?price:null;});
+ const settings=useRef({colors,locale,priceOptions,optionsKey:'',reducedMotion,levels,degen,position,targetLabelInsets,motionBlur});
+ useEffect(()=>{settings.current={colors,locale,priceOptions,optionsKey:JSON.stringify(priceOptions??{}),reducedMotion,levels,degen,position,targetLabelInsets,motionBlur};if(controlled)latest.current=usable(price)?price:null;});
  useEffect(()=>{if(!degen||reducedMotion){cancelBurst.current?.();cancelBurst.current=undefined;}},[degen,reducedMotion]);
  useEffect(()=>{
   if(controlled){setStale(false);return;}let alive=true;let deadline:ReturnType<typeof setTimeout>|undefined;
@@ -185,8 +205,8 @@ export function AltimeterChart({summary,paused=false,price,feed=bitcoinPrice,hei
   const labels=new Map<number,string>();
   const show=(next:number|null)=>{if(next!==shown){shown=next;setReading(next);}};
   const step=(now:number)=>{
-   const {colors,locale,priceOptions,optionsKey,reducedMotion,levels,degen,position,targetLabelInsets}=settings.current,target=latest.current;
-   const previousDisplay=display;
+   const {colors,locale,priceOptions,optionsKey,reducedMotion,levels,degen,position,targetLabelInsets,motionBlur:blur}=settings.current,target=latest.current;
+   const previousDisplay=display,previousSpacing=spacing,elapsed=now-lastFrame;
    const resumed=now-lastFrame>2000;lastFrame=now;
    if(resumed){crossings.reset();cancelBurst.current?.();}
    if(target==null){display=NaN;motion.reset();ticks=[];sampled=-Infinity;show(null);crossings.reset();cancelBurst.current?.();}
@@ -236,7 +256,9 @@ export function AltimeterChart({summary,paused=false,price,feed=bitcoinPrice,hei
     if(surface.height!==h)surface.height=h;
     context.setTransform(ratio,0,0,ratio,0,0);
     const spread=position&&usable(position.breakEvenPrice)&&target!=null?(target-position.breakEvenPrice)*(position.side==='short'?-1:1):0;
-    trailEnd=drawAltimeter(context,{width,height,now,phase:reducedMotion?0:gridPhase(now),ticks,display,anchor,spacing,font,targetLabelBounds,breakEvenPrice:position?.breakEvenPrice,colors:{grid:colors.nested,ladder:colors.muted,line:position?positionColor(spread,colors):colors.action},label:value=>{let text=labels.get(value);if(text===undefined){text=format!.format(value);labels.set(value,text);}return text;},labelWidth:text=>{let size=widths.get(text);if(size===undefined){size=context!.measureText(text).width;widths.set(text,size);}return size;}});
+    // A frame that re-scaled the ladder or resumed from a pause jumped rather than moved: it is drawn sharp.
+    const ladderTravel=blur&&!reducedMotion&&!resumed&&spacing===previousSpacing&&spacing>0?motionBlurTravel((display-previousDisplay)/spacing*ALTIMETER_TICK_PX,elapsed):0;
+    trailEnd=drawAltimeter(context,{width,height,now,phase:reducedMotion?0:gridPhase(now),ticks,display,anchor,spacing,font,targetLabelBounds,ladderTravel,breakEvenPrice:position?.breakEvenPrice,colors:{grid:colors.nested,ladder:colors.muted,line:position?positionColor(spread,colors):colors.action},label:value=>{let text=labels.get(value);if(text===undefined){text=format!.format(value);labels.set(value,text);}return text;},labelWidth:text=>{let size=widths.get(text);if(size===undefined){size=context!.measureText(text).width;widths.set(text,size);}return size;}});
    }
    if(pill.current&&trailEnd!==undefined){
     const left=`${trailEnd}px`;if(pill.current.style.left!==left)pill.current.style.left=left;
@@ -264,7 +286,7 @@ export function AltimeterChart({summary,paused=false,price,feed=bitcoinPrice,hei
    </div>
    {reading==null
     ?<p role='status' style={{position:'absolute',inset:0,margin:0,display:'grid',placeItems:'center',color:colors.muted,fontFamily:'var(--hig-font-sans, inherit)'}}>{stale?(messages.stale??en.stale):(messages.loadingChart??en.loadingChart)}</p>
-    :<span ref={pill} data-hig-altimeter-price style={{position:'absolute',right:EDGE,top:height/2-18,height:36,minWidth:110,boxSizing:'border-box',display:'flex',alignItems:'center',justifyContent:'center',paddingInline:10,border:`1px solid ${capsuleColor}`,borderRadius:tokens.radius.pill,background:colors.background,color:capsuleColor,fontSize:16,fontWeight:600,lineHeight:1,fontVariantNumeric:'tabular-nums',whiteSpace:'nowrap'}}>{pillValue!=null&&Number.isFinite(pillValue)?<NumberFlow value={pillValue} options={pillOptions}/>:'—'}</span>}
+    :<span ref={pill} data-hig-altimeter-price style={{position:'absolute',right:EDGE,top:height/2-18,height:36,minWidth:110,boxSizing:'border-box',display:'flex',alignItems:'center',justifyContent:'center',paddingInline:10,border:`1px solid ${capsuleColor}`,borderRadius:tokens.radius.pill,background:colors.background,color:capsuleColor,fontSize:16,fontWeight:600,lineHeight:1,fontVariantNumeric:'tabular-nums',whiteSpace:'nowrap'}}>{pillValue!=null&&Number.isFinite(pillValue)?<NumberFlow value={pillValue} options={pillOptions} motionBlur={motionBlur}/>:'—'}</span>}
    <div ref={effects} aria-hidden style={{position:'absolute',inset:0,pointerEvents:'none'}}/>
   </div>
   {levels.length>0&&<ul className='hig-sr-only'>{levels.map(level=><li key={level.id}>{level.label?`${level.label}: `:''}{targetFormat.format(level.price)}</li>)}</ul>}

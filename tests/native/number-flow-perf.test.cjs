@@ -42,7 +42,8 @@ let root,commits=0,formatters;
 const counted=()=>{const Original=Intl.NumberFormat;formatters=jest.spyOn(Intl,'NumberFormat').mockImplementation(function(locale,options){return new Original(locale,options);});};
 beforeEach(()=>{mockClock.now=0;mockClock.values.length=0;commits=0;jest.spyOn(PixelRatio,'getFontScale').mockReturnValue(1);counted();});
 afterEach(()=>{if(root)act(()=>root.unmount());root=null;jest.restoreAllMocks();});
-const figure=(Component,props)=>h(Component,{options:usd,...props});
+// The motion blur's copies are counted in their own test; these budgets are the figure without them.
+const figure=(Component,props)=>h(Component,{options:usd,motionBlur:false,...props});
 const board=(Component,values)=>values.map((value,index)=>h(Component,{key:index,value,options:formats[index%formats.length]}));
 // The figures sit under a parent that draws again with each value, inside a provider that does not, as a screen of prices does.
 let setHost;

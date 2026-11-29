@@ -1,13 +1,14 @@
-import {numberFlowEasingCSS,numberFlowGlyph,type NumberFlowTimings} from '@bloxwap/hig/contracts/number-flow';
+import {numberFlowEasingCSS,numberFlowEasingSamples,numberFlowGlyph,type NumberFlowTimings} from '@bloxwap/hig/contracts/number-flow';
+import {motionBlurCopy,motionBlurTravels,motionBlurWeight} from '@bloxwap/hig/contracts/motion-blur';
 import {numberFlowAnchorSide} from './animated-number-model.js';
 
-/** One timing as the Web Animations API takes it. `fallback` is the curve for a browser without `linear()`. */
-export interface NumberFlowWebTiming {duration:number;easing:string;fallback:string}
+/** One timing as the Web Animations API takes it. `fallback` is the curve for a browser without `linear()`; `samples` is the curve's progress at equal steps of time, for the motion blur. */
+export interface NumberFlowWebTiming {duration:number;easing:string;fallback:string;samples?:readonly number[]}
 export interface NumberFlowWebMotion {spin:NumberFlowWebTiming;transform:NumberFlowWebTiming;opacity:NumberFlowWebTiming}
 /** One place's turn: how many glyphs, around a reel of what length, starting from which digit when the place is not already turning. */
 export interface NumberFlowSpin {delta:number;length:number;from:number}
 export function numberFlowWebMotion(timings:NumberFlowTimings):NumberFlowWebMotion{
- const web=({duration,easing}:NumberFlowTimings['spin']):NumberFlowWebTiming=>({duration,easing:numberFlowEasingCSS(easing),fallback:numberFlowEasingCSS(easing,false)});
+ const web=({duration,easing}:NumberFlowTimings['spin']):NumberFlowWebTiming=>({duration,easing:numberFlowEasingCSS(easing),fallback:numberFlowEasingCSS(easing,false),samples:numberFlowEasingSamples(easing)});
  return {spin:web(timings.spin),transform:web(timings.transform),opacity:web(timings.opacity)};
 }
 
@@ -18,7 +19,24 @@ interface Extent {left:number;right:number}
  * `alone` is one that runs with nothing else on its element, as a plain animation between two positions.
  */
 interface Turn {delta:number;frames:[string,string];animation:Animation;timing:NumberFlowWebTiming;alone:boolean;landed:()=>void}
-interface Reel {frame:HTMLElement;strip:HTMLElement;origin:number;target:number;length:number;glyphs:Map<number,HTMLElement>;active:Turn[];column?:{element:HTMLElement;low:number;high:number}}
+interface Reel {frame:HTMLElement;strip:HTMLElement;origin:number;target:number;length:number;glyphs:Map<number,HTMLElement>;active:Turn[];column?:{element:HTMLElement;low:number;high:number};blur?:Animation|null}
+/** Height of a reel's row in ems: the line plus the fading edge above and below it (`--hig-number-flow-mask-height`, 0.15em by default). */
+const ROW_EMS=1.3;
+/** Three trailing copies, each softened by the gap between copies so together they read as one smear, not a stack of digits. */
+const BLUR_COPIES=3;
+const shadow=(offset:number,opacity:number,soft:number)=>`0px ${offset.toFixed(2)}px ${soft.toFixed(2)}px color-mix(in srgb, currentColor ${(opacity*100).toFixed(1)}%, transparent)`;
+/**
+ * The motion blur of one turn as `text-shadow` keyframes on its strip, which every glyph inherits: faded copies of the glyphs
+ * trailing behind the roll, as long as the distance the strip covers in one shutter at each moment of the turn (see
+ * `@bloxwap/hig/contracts/motion-blur`). Null when the turn is never fast enough to smear.
+ */
+export function numberFlowBlurFrames(delta:number,rowPx:number,timing:NumberFlowWebTiming):string[]|null{
+ const samples=timing.samples;if(!samples||!delta||!(rowPx>0))return null;
+ // The strip moves up for a positive turn: its offset starts a row per glyph below where it rests and comes back to zero.
+ const travels=motionBlurTravels(samples,-delta*rowPx,timing.duration);
+ if(!travels.some(travel=>motionBlurWeight(travel)>0))return null;
+ return travels.map(travel=>{const gap=Math.abs(motionBlurCopy(travel,1,BLUR_COPIES).offset);return Array.from({length:BLUR_COPIES},(_,index)=>{const copy=motionBlurCopy(travel,index+1,BLUR_COPIES);return shadow(copy.offset,copy.opacity,gap*.75);}).join(', ');});
+}
 const part='[data-hig-flow-key]';
 // A browser without `linear()` throws on the first animation that asks for it; from then on every animation takes the fallback.
 let sampledEasing=true;
@@ -149,8 +167,10 @@ export class NumberFlowEngine {
    if(Math.abs(left)>0.01||Math.abs(right)>0.01){if(this.clip)this.stop(this.clip);this.clip=this.play(core,{clipPath:[`inset(-1em ${right}px -1em ${left}px)`,'inset(-1em 0px -1em 0px)']},timing,{},()=>{this.clip=null;});}}
  }
  /** Turn the places whose digits changed. `glyphs` are the ten digits of the reading's numbering system, zero first. */
- spin(spins:ReadonlyMap<string,NumberFlowSpin>,glyphs:readonly string[],timing:NumberFlowWebTiming,pruneDetached=false){
+ spin(spins:ReadonlyMap<string,NumberFlowSpin>,glyphs:readonly string[],timing:NumberFlowWebTiming,pruneDetached=false,blur=false){
   const root=this.root;if(!root||(!spins.size&&!pruneDetached)||!additive())return;
+  // The blur is measured in pixels: read the figure's type size now, with the other reads, before anything is written.
+  const rowPx=blur&&spins.size?(Number.parseFloat(getComputedStyle(root).fontSize)||0)*ROW_EMS:0;
   this.write(()=>{
    // With only digit rolls enabled there is no layout snapshot to retire places that left.
    if(pruneDetached)for(const [place,reel] of this.reels)if(!root.contains(place))this.settle(place,reel);
@@ -208,6 +228,12 @@ export class NumberFlowEngine {
     // Alone, the turn is written from where the strip is to where it rests; in company it is added to the strip's resting place.
     turn.animation=alone?this.play(turning.strip,{transform:[`translateY(${rest+spin.delta*100}%)`,`translateY(${rest}%)`]},timing,{},turn.landed):this.play(turning.strip,{transform:frames},timing,{composite:'add'},turn.landed);
     if(turn.animation)turning.active.push(turn as Turn);else if(!turning.active.length)this.settle(place,turning);
+    // A turn that joins one in flight takes over its blur: the newest turn sets how fast the strip is moving.
+    if(turn.animation&&rowPx>0){
+     if(turning.blur)this.stop(turning.blur);
+     const frames=numberFlowBlurFrames(spin.delta,rowPx,timing);
+     turning.blur=frames?this.play(turning.strip,{textShadow:frames},{duration:timing.duration,easing:'linear',fallback:'linear'},{},()=>{turning.blur=null;}):null;
+    }
    }
   });
  }
@@ -237,7 +263,7 @@ export class NumberFlowEngine {
   });
  }
  private stop(animation:Animation){this.running.delete(animation);animation.onfinish=null;animation.cancel();}
- private settle(place:HTMLElement,reel:Reel){for(const turn of reel.active)this.stop(turn.animation);reel.active=[];reel.frame.remove();delete place.dataset.spinning;this.reels.delete(place);}
+ private settle(place:HTMLElement,reel:Reel){if(reel.blur){this.stop(reel.blur);reel.blur=null;}for(const turn of reel.active)this.stop(turn.animation);reel.active=[];reel.frame.remove();delete place.dataset.spinning;this.reels.delete(place);}
  private play(element:HTMLElement,keyframes:PropertyIndexedKeyframes,timing:NumberFlowWebTiming,options:KeyframeAnimationOptions,done?:()=>void):Animation|null{
   // No duration is no motion: the part is simply where it ends.
   if(timing.duration<=0||typeof element.animate!=='function')return null;

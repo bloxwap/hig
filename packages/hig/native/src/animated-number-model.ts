@@ -259,7 +259,19 @@ export type NumberFlowRoll={type:'hig-number-flow';current:number;toValue:number
  * digit the last turn asked for. With nothing in flight `onFrame` reports finished and the frame callback stops. HIG's
  * provider decides reduced motion, so the system setting is not consulted here. UI thread.
  */
-export function createNumberFlowRoll(delta:number,duration:number,samples:readonly number[]):NumberFlowRoll{
+/** How fast a sampled curve advances at time `progress` (0 to 1), in progress per unit of time: the slope between its neighbouring samples. */
+export function sampleReelEasingSlope(samples:readonly number[],progress:number):number{
+ 'worklet';
+ const steps=samples.length-1;if(steps<1||progress<0||progress>=1)return 0;
+ const index=Math.min(steps-1,Math.floor(progress*steps));
+ return (samples[index+1]-samples[index])*steps;
+}
+/**
+ * A roll of `delta` glyphs. With `speed`, it also writes how fast the reel turns, in glyphs per millisecond, on every frame
+ * (zero once it lands), for the motion blur: the turns in flight are eased curves, so the speed is exact rather than
+ * measured between frames.
+ */
+export function createNumberFlowRoll(delta:number,duration:number,samples:readonly number[],speed?:{value:number}):NumberFlowRoll{
  'worklet';
  // Reanimated drops an animation whose `current` already equals the value it is assigned to, before `onStart` runs (a timing
  // holds its target there). This roll only knows its target once it starts, so it starts as no number at all.
@@ -274,17 +286,19 @@ export function createNumberFlowRoll(delta:number,duration:number,samples:readon
   },
   onFrame(animation,now){
    'worklet';
-   let remaining=0,active=0;
+   let remaining=0,active=0,rate=0;
    const turns=animation.turns;
    for(let index=0;index<turns.length;index++){
     const turn=turns[index],progress=(now-turn.start)/turn.duration;
     if(progress>=1)continue;
     remaining+=turn.delta*(1-sampleReelEasing(samples,progress));
+    if(speed)rate+=turn.delta*sampleReelEasingSlope(samples,progress)/turn.duration;
     if(index!==active)turns[active]=turn;
     active++;
    }
    if(active!==turns.length)turns.length=active;
    animation.current=animation.toValue-remaining;
+   if(speed&&speed.value!==rate)speed.value=rate;
    return active===0;
   }};
 }

@@ -8,7 +8,8 @@ const {NumberFlow}=require('../../packages/hig/native/src/animated-number');
 const {HIGProvider}=require('../../packages/hig/native/src/provider');
 const h=React.createElement;
 let root,callback,appChange;
-function tree(props,motion=false){return h(HIGProvider,{reducedMotion:motion},h(AltimeterChart,{summary:'Market',...props}));}
+// The ladder's motion-blur copy has its own test; the rest read the chart without it.
+function tree(props,motion=false){return h(HIGProvider,{reducedMotion:motion},h(AltimeterChart,{summary:'Market',motionBlur:false,...props}));}
 function chartView(){return root.root.findAll(n=>n.props.accessibilityRole==='image'&&n.props.onLayout)[0];}
 function mount(props,motion=false){
  act(()=>{root=create(tree(props,motion));});

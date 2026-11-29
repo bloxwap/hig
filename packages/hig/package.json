@@ -101,6 +101,11 @@
       "import": "./contracts/dist/number-flow.js",
       "default": "./contracts/dist/number-flow.js"
     },
+    "./contracts/motion-blur": {
+      "types": "./contracts/dist/motion-blur.d.ts",
+      "import": "./contracts/dist/motion-blur.js",
+      "default": "./contracts/dist/motion-blur.js"
+    },
     "./contracts/login": {
       "types": "./contracts/dist/login.d.ts",
       "import": "./contracts/dist/login.js",

@@ -35,6 +35,8 @@ export interface AnimatedNumberProps extends NumberProps {
  digits?:NumberFlowDigits;
  /** Flowing only, with a trend: every place below the highest one that changed turns once all the way round even when its digit is the same, so the figure reads as counting through the values between. */
  continuous?:boolean;
+ /** Flowing only: draws a rolling digit smeared along its roll while it moves fast, the way a camera would, and sharp when it lands. Off under reduced motion. Default `true`. */
+ motionBlur?:boolean;
  /** Flowing only: keeps the moving parts on their own compositor layers between changes. For a figure that changes many times a second; it costs memory, so leave it off elsewhere. */
  willChange?:boolean;
  /** Class names for the readout's root, for the host's type size, weight and colour. */
@@ -163,7 +165,7 @@ const useCommitEffect=typeof window==='undefined'?useEffect:useLayoutEffect;
 let defaultFlowMotion:ReturnType<typeof numberFlowWebMotion>|undefined;
 const asciiDigits=['0','1','2','3','4','5','6','7','8','9'];
 function FlowReadout(all:AnimatedNumberProps&{optionsKey?:string;motionKey?:string}){
- const {duration,trend,options:requested,formattedValue,animateFormatted=false,animated=true,spinTiming,transformTiming,opacityTiming,digits,continuous=false,willChange=false,className,...rest}=all;
+ const {duration,trend,options:requested,formattedValue,animateFormatted=false,animated=true,spinTiming,transformTiming,opacityTiming,digits,continuous=false,willChange=false,motionBlur=true,className,...rest}=all;
  const {locale,numberFormat,staleLabel}=useReadoutFormat(requested?.style==='currency');const direction=useLayoutDirection(),reducedMotion=useReducedMotion(),group=useContext(FlowGroupContext);const props={...rest,options:presentNumberFormat(requested,numberFormat)};
  const known=props.value!=null&&Number.isFinite(props.value),own=known&&!!formattedValue;
  const formatKey=props.options===requested&&all.optionsKey!==undefined?all.optionsKey:JSON.stringify(props.options??{});
@@ -215,7 +217,7 @@ function FlowReadout(all:AnimatedNumberProps&{optionsKey?:string;motionKey?:stri
   forEachNumberFlowTurn(previousPlaces,places,{trend:movement,digits,continuous,uniqueKeys:true},(place,from,delta,length)=>{
    if(delta)spins.set(place.key,{delta,from,length});
   });
-  flow.spin(spins,model.digits??asciiDigits,flowMotion.spin,!layoutMotion);
+  flow.spin(spins,model.digits??asciiDigits,flowMotion.spin,!layoutMotion,motionBlur);
  };
  useCommitEffect(()=>{try{change();}finally{if(expected.current){expected.current=false;numberFlowCommit.done();}}});
  // The same elements for the same reading: a parent that draws again without a new value costs this figure no reconciliation.

@@ -1,6 +1,7 @@
 import React,{memo,useCallback,useEffect,useId,useMemo,useRef,useState} from 'react';
 import {AppState,PixelRatio,Platform,StyleSheet,Text as NativeText,View,type ViewProps} from 'react-native';
 import Reanimated,{Easing,ReduceMotion,useAnimatedStyle,useFrameCallback,useSharedValue,withTiming,type FrameInfo,type SharedValue} from 'react-native-reanimated';
+import {motionBlurCopy,motionBlurTravel} from '@bloxwap/hig/contracts/motion-blur';
 import Svg,{Defs,Line,LinearGradient,Path,Rect,Stop,Text as SvgText} from 'react-native-svg';
 import {tokens} from '@bloxwap/hig/tokens';
 import {ALTIMETER_BURST_COOLDOWN_MS,ALTIMETER_FLOW_PX,ALTIMETER_SAMPLE_MS,ALTIMETER_TICK_PX,ALTIMETER_TWEEN_IDLE,
@@ -28,6 +29,8 @@ export interface AltimeterChartProps extends Omit<ViewProps,'children'> {
  degen?:boolean;
  /** Called with each DEGEN burst: the target the displayed price just crossed and the direction it moved. Shares the burst's cooldown and reduced-motion rule. */
  onTargetCross?:(target:AltimeterTarget,direction:'up'|'down')=>void;
+ /** Smear the price ladder and the pill's rolling digits along their motion while the price moves fast, as a camera would, and draw them sharp at rest. Off under reduced motion. Default `true`. */
+ motionBlur?:boolean;
 }
 
 const noTargets:readonly AltimeterTarget[]=[];
@@ -203,7 +206,7 @@ const BurstLayer=memo(function BurstLayer({direction,color,progress,x,y,width}:{
 });
 
 /** Native SVG price ladder, scrolling trail and position readout. Stops drawing and unsubscribes in the background. */
-export function AltimeterChart({summary,paused=false,price,feed=bitcoinPrice,height=320,priceOptions,position,targets=noTargets,targetLabelInsets,degen=false,onTargetCross,...view}:AltimeterChartProps){
+export function AltimeterChart({summary,paused=false,price,feed=bitcoinPrice,height=320,priceOptions,position,targets=noTargets,targetLabelInsets,degen=false,onTargetCross,motionBlur=true,...view}:AltimeterChartProps){
  const colors=useColors(),reducedMotion=useReducedMotion(),monoFontFamily=useMonoFontFamily(),messages=useMessages(),locale=useNumberLocale();
  const [width,setWidth]=useState(0),[frame,setFrame]=useState(emptyFrame),[stale,setStale]=useState(false);
  const [active,setActive]=useState(AppState.currentState==null||AppState.currentState==='active');
@@ -223,6 +226,8 @@ export function AltimeterChart({summary,paused=false,price,feed=bitcoinPrice,hei
  // The UI thread's side of the chart: what it needs to know, and where it holds the two spaces and the grid.
  const control=useSharedValue<Control>(idleControl),wallLead=useSharedValue(NaN);
  const x0=useSharedValue(0),y0=useSharedValue(0),x1=useSharedValue(0),y1=useSharedValue(0),gridX=useSharedValue(0);
+ // Motion blur: the space the ladder is drawn in (set by React), and how far that ladder moves in one shutter (set each frame).
+ const ladderSpace=useSharedValue(0),ladderTravel=useSharedValue(0),ladderLast=useSharedValue({space:-1,y:0});
  useEffect(()=>{settings.current={width,height,reducedMotion,degen,levels,targetLabelInsets,basis};if(controlled)latest.current=validPrice(price)?price:null;wake.current?.();},[width,height,reducedMotion,degen,levels,targetLabelInsets,basis,controlled,price]);
  useEffect(()=>{
   if(controlled||!active){setStale(false);return;}
@@ -377,7 +382,12 @@ export function AltimeterChart({summary,paused=false,price,feed=bitcoinPrice,hei
   if(state.live[0]){const to=trailScroll(state.spaces[0],at,shown,pixel);if(x0.value!==to.x)x0.value=to.x;if(y0.value!==to.y)y0.value=to.y;}
   if(state.live[1]){const to=trailScroll(state.spaces[1],at,shown,pixel);if(x1.value!==to.x)x1.value=to.x;if(y1.value!==to.y)y1.value=to.y;}
   if(state.live[0]||state.live[1]){const to=gridOffset(at,pixel);if(gridX.value!==to)gridX.value=to;}
- },[control,wallLead,x0,y0,x1,y1,gridX,pixel]);
+  // A frame whose ladder changed space, or jumped by more than a row (a new origin), moved nothing the eye can follow.
+  const space=ladderSpace.value,y=space===0?y0.value:y1.value,prior=ladderLast.value,moved=y-prior.y;
+  const travel=prior.space===space&&Math.abs(moved)<ALTIMETER_TICK_PX?motionBlurTravel(moved,info.timeSincePreviousFrame??0):0;
+  if(ladderTravel.value!==travel)ladderTravel.value=travel;
+  ladderLast.value={space,y};
+ },[control,wallLead,x0,y0,x1,y1,gridX,pixel,ladderSpace,ladderTravel,ladderLast]);
  const clock=useFrameCallback(advance,false);
  useEffect(()=>{uiMoves.current=scrolling;clock.setActive(scrolling);return ()=>{uiMoves.current=false;clock.setActive(false);};},[clock,scrolling]);
  const trail0=useAnimatedStyle(()=>({transform:[{translateX:x0.value},{translateY:y0.value}]}));
@@ -385,6 +395,14 @@ export function AltimeterChart({summary,paused=false,price,feed=bitcoinPrice,hei
  const rows0=useAnimatedStyle(()=>({transform:[{translateY:y0.value}]}));
  const rows1=useAnimatedStyle(()=>({transform:[{translateY:y1.value}]}));
  const gridMotion=useAnimatedStyle(()=>({transform:[{translateX:gridX.value}]}));
+ // One faded copy of the ladder trails it while it moves fast (see @bloxwap/hig/contracts/motion-blur).
+ const blurLadder=motionBlur&&scrolling;
+ useEffect(()=>{ladderSpace.value=frame.space;},[frame.space,ladderSpace]);
+ useEffect(()=>{if(!blurLadder)ladderTravel.value=0;},[blurLadder,ladderTravel]);
+ const ladderGhost=useAnimatedStyle(()=>{
+  const copy=motionBlurCopy(ladderTravel.value,1,1),y=ladderSpace.value===0?y0.value:y1.value;
+  return {opacity:copy.opacity,transform:[{translateY:y+copy.offset}]};
+ });
 
  const digits=labelDecimalsFor(spacing,display);
  const optionsKey=JSON.stringify(priceOptions??{});
@@ -501,6 +519,12 @@ export function AltimeterChart({summary,paused=false,price,feed=bitcoinPrice,hei
       <TrailShade area={drawn.area} color={lineColor} id={shadeId} scale={shadeScale}/>
      </Reanimated.View>}
     </View>}
+    {/* The ladder's motion blur: its ticks and prices once more, behind it, faded by how fast it moves. */}
+    {blurLadder&&ladder.length>0&&<Reanimated.View pointerEvents="none" style={[styles.layer,{top:center},ladderGhost]}>
+     <LadderTicks rows={ladder.length} left={10} top={ladder[0].y} color={colors.muted}/>
+     <LadderTicks rows={ladder.length} left={width-18} top={ladder[0].y} color={colors.muted}/>
+     {ladder.map((row,index)=><LadderLabel key={row.tick} y={row.y} label={row.label} hidden={hidden?.[index]??false} right={width-32} color={colors.muted} font={monoFontFamily}/>)}
+    </Reanimated.View>}
     {/* The ladder and the target lines that follow the price, in the space this frame was drawn in. */}
     {[rows0,rows1].map((motion,space)=><Reanimated.View key={space} pointerEvents="none" style={[styles.layer,{top:center},motion]}>
      {frame.space===space&&ladder.length>0&&<>
@@ -520,7 +544,7 @@ export function AltimeterChart({summary,paused=false,price,feed=bitcoinPrice,hei
     {mark==null?<View pointerEvents="none" style={[styles.layer,{width,height,alignItems:'center',justifyContent:'center'}]}><Text style={{color:colors.muted}}>{status}</Text></View>:
     /* The pill is a native rounded box, not a canvas, and its figure is native text so its digits can roll. */
     <Reanimated.View pointerEvents="none" testID="altimeter-pill" style={[{position:'absolute',left:end,top:center-18,width:pillWidth,height:36,borderRadius:18,borderWidth:1,borderColor:pillColor,backgroundColor:colors.background,alignItems:'center',justifyContent:'center'},shake]}>
-     <NumberFlow value={value} options={pillOptions} tone={pillTone} maxFontSizeMultiplier={1} style={{fontFamily:monoFontFamily,fontSize:16,fontWeight:'600'}}/>
+     <NumberFlow value={value} options={pillOptions} tone={pillTone} maxFontSizeMultiplier={1} motionBlur={motionBlur} style={{fontFamily:monoFontFamily,fontSize:16,fontWeight:'600'}}/>
     </Reanimated.View>}</>}
   </View>
  </View>;

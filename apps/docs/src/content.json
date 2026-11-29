@@ -4326,11 +4326,11 @@
       "api": {
         "react": {
           "entry": "@bloxwap/hig/chart",
-          "signature": "export declare function AltimeterChart({ summary, paused, price, feed, height, priceOptions, position, targets, targetLabelInsets, degen, onTargetCross, style, ...props }: AltimeterChartProps): React.JSX.Element;"
+          "signature": "export declare function AltimeterChart({ summary, paused, price, feed, height, priceOptions, position, targets, targetLabelInsets, degen, onTargetCross, motionBlur, style, ...props }: AltimeterChartProps): React.JSX.Element;"
         },
         "native": {
           "entry": "chart",
-          "signature": "export declare function AltimeterChart({ summary, paused, price, feed, height, priceOptions, position, targets, targetLabelInsets, degen, onTargetCross, ...view }: AltimeterChartProps): React.JSX.Element;"
+          "signature": "export declare function AltimeterChart({ summary, paused, price, feed, height, priceOptions, position, targets, targetLabelInsets, degen, onTargetCross, motionBlur, ...view }: AltimeterChartProps): React.JSX.Element;"
         }
       }
     },

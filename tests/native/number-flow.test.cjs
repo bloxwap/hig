@@ -18,7 +18,7 @@ jest.mock('react-native-reanimated',()=>{
     if(next&&next.__mockDefined){const created=next.factory(),previous=animation;animation=null;if(current===created.current)return;created.onStart(created,current,mockClock.now,previous);animation=created;this.frame(mockClock.now);return;}
     if(next&&next.__mockTiming){mockClock.fades.push({value:this,toValue:next.toValue,config:next.config});current=next.toValue;animation=null;fading=true;return;}
     current=next;animation=null;fading=false;
-   },get animating(){return animation!==null;},get fading(){return fading;},stop(){animation=null;fading=false;},frame(now){if(!animation)return;const finished=animation.onFrame(animation,now);current=animation.current;if(finished)animation=null;}};
+   },initial,get animating(){return animation!==null;},get fading(){return fading;},stop(){animation=null;fading=false;},frame(now){if(!animation)return;const finished=animation.onFrame(animation,now);current=animation.current;if(finished)animation=null;}};
    mockClock.values.push(ref.current);
   }
   return ref.current;
@@ -34,7 +34,8 @@ const h=React.createElement;
 let root;
 beforeEach(()=>{mockClock.now=0;mockClock.values.length=0;mockClock.fades.length=0;jest.spyOn(PixelRatio,'getFontScale').mockReturnValue(1);});
 afterEach(()=>{if(root)act(()=>root.unmount());root=null;jest.restoreAllMocks();});
-const flow=(props={},provider={})=>h(HIGProvider,provider,h(NumberFlow,{value:1,label:'Price',testID:'price',...props}));
+// The motion blur's copy has its own tests; the rest read the reels without it.
+const flow=(props={},provider={})=>h(HIGProvider,provider,h(NumberFlow,{value:1,label:'Price',testID:'price',motionBlur:false,...props}));
 function mount(element){act(()=>{root=create(element);});return root.root;}
 function update(element){act(()=>root.update(element));}
 function measure(width=12,height=24){const probes=root.root.findAllByType(RNText).filter(node=>typeof node.props.onLayout==='function');expect(probes).toHaveLength(10);act(()=>{for(const probe of probes)probe.props.onLayout({nativeEvent:{layout:{x:0,y:0,width,height}}});});}
@@ -45,11 +46,38 @@ const rows=cell=>cell.findAllByType(RNText).map(node=>node.props.children).join(
 /** Moves the clock and runs one frame of everything in flight. */
 const advance=ms=>{mockClock.now+=ms;for(const value of mockClock.values)value.frame(mockClock.now);};
 /** The reels in flight or landed: the shared values holding a position. */
-const positions=()=>mockClock.values.filter(value=>!mockClock.fades.some(fade=>fade.value===value));
+// A reel's speed for the motion blur starts as NaN; it is not a position.
+const positions=()=>mockClock.values.filter(value=>!Number.isNaN(value.initial)&&!mockClock.fades.some(fade=>fade.value===value));
+
+describe('the motion blur on native',()=>{
+ it('draws one faded copy of a rolling strip behind it, see-through at rest',()=>{
+  mount(flow({value:1234,motionBlur:true}));measure();update(flow({value:1237,motionBlur:true}));
+  // The ones' strip and its copy; the places that did not turn hold one glyph each, with no copy.
+  expect(cells().map(rows)).toEqual(['1','2','3','0123456789001234567890']);
+  // Glyph by glyph here (no column paragraph), so each strip is a view that moves its glyphs.
+  const [copy,reel]=cells()[3].findAll(node=>node.type===RNView&&!!StyleSheet.flatten(node.props.style)?.transform).map(node=>StyleSheet.flatten(node.props.style));
+  expect(copy).toMatchObject({position:'absolute',top:0,left:0,opacity:0});
+  expect(reel.position).toBeUndefined();
+  // Only the position is a reel: the copy follows it and the speed drives it.
+  expect(positions()).toHaveLength(1);
+ });
+ it('draws no copy when the host turns it off',()=>{
+  mount(flow({value:1234}));measure();update(flow({value:1237}));
+  expect(cells().map(rows)).toEqual(['1','2','3','01234567890']);
+ });
+});
 
 describe('the roll, as the UI thread runs it',()=>{
  const linear=numberFlowEasingSamples('linear');
  const start=(roll,value,now,previous)=>{roll.onStart(roll,value,now,previous);return roll;};
+ it('reports how fast the reel turns while it rolls, for the motion blur, and zero once it lands',()=>{
+  const speed={value:Number.NaN},roll=start(createNumberFlowRoll(5,1000,linear,speed),2,0,null);
+  // Five glyphs in a second on a linear curve: 0.005 glyphs a millisecond throughout.
+  roll.onFrame(roll,500);expect(speed.value).toBeCloseTo(.005,6);
+  // A second turn joining it adds its own speed.
+  const joined=start(createNumberFlowRoll(2,1000,linear,speed),roll.current,500,roll);joined.onFrame(joined,600);expect(speed.value).toBeCloseTo(.007,6);
+  joined.onFrame(joined,1500);expect(joined.onFrame(joined,1600)).toBe(true);expect(speed.value).toBe(0);
+ });
  it('turns a reel from where it rests to its digit and then reports finished',()=>{
   const roll=start(createNumberFlowRoll(5,1000,linear),2,0,null);
   expect(roll.toValue).toBe(7);expect(roll.current).toBe(2);expect(roll.reduceMotion).toBe(false);
@@ -118,7 +146,7 @@ describe('NumberFlow on native',()=>{
  it('rolls only the places that changed, through the digits between, on NumberFlow’s timing',()=>{
   mount(flow({value:1234}));measure();update(flow({value:1237}));
   // The ones gets its strip in the same commit, showing the digit it replaces; the other places are untouched.
-  expect(cells().map(rows)).toEqual(['1','2','3','01234567890']);expect(mockClock.values).toHaveLength(1);
+  expect(cells().map(rows)).toEqual(['1','2','3','01234567890']);expect(positions()).toHaveLength(1);
   const [position]=positions();expect(position.value).toBe(4);expect(position.animating).toBe(true);
   advance(250);expect(position.value).toBeCloseTo(4+3*sampleNumberFlowEasing(numberFlowCurve,0.5),6);expect(position.value).toBeGreaterThan(4);expect(position.value).toBeLessThan(7);
   advance(250);expect(position.value).toBe(7);expect(position.animating).toBe(false);
@@ -202,8 +230,8 @@ describe('NumberFlow on native',()=>{
  });
  it('allocates only the rolling positions for a carry with fades disabled',()=>{
   const figure=value=>flow({value,trend:1,opacityTiming:{duration:0}});
-  mount(figure(9));measure();const allocated=mockClock.values.length;
-  update(figure(10));expect(mockClock.values.length-allocated).toBe(2);
+  mount(figure(9));measure();const allocated=positions().length;
+  update(figure(10));expect(positions().length-allocated).toBe(2);
   expect(mockClock.fades).toHaveLength(0);expect(positions().filter(position=>position.animating)).toHaveLength(2);
   advance(1000);expect(reading().props.accessibilityLabel).toBe('Price: 10');
   update(flow({value:10,trend:1}));expect(mockClock.fades).toHaveLength(0);
