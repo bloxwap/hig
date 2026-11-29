@@ -6,7 +6,7 @@
 const React=require('react');
 const {create,act}=require('react-test-renderer');
 const {Text:RNText,View:RNView,PixelRatio,StyleSheet}=require('react-native');
-const mockClock={now:0,values:[],fades:[]};
+const mockClock={now:0,values:[],fades:[],styles:[]};
 jest.mock('react-native-reanimated',()=>{
  const React=require('react'),RN=require('react-native');
  const shared=initial=>{
@@ -24,7 +24,7 @@ jest.mock('react-native-reanimated',()=>{
   return ref.current;
  };
  return {__esModule:true,default:{View:RN.View,Text:RN.Text,createAnimatedComponent:component=>component},cancelAnimation:value=>value.stop(),defineAnimation:(starting,factory)=>({__mockDefined:true,factory}),withTiming:(toValue,config)=>({__mockTiming:true,toValue,config}),
-  useSharedValue:shared,useAnimatedStyle:updater=>updater(),Easing:{bezier:(...points)=>({bezier:points})},ReduceMotion:{Never:'never',System:'system',Always:'always'}};
+  useSharedValue:shared,useAnimatedStyle:updater=>{mockClock.styles.push(updater);return updater();},Easing:{bezier:(...points)=>({bezier:points})},ReduceMotion:{Never:'never',System:'system',Always:'always'}};
 });
 const {HIGProvider}=require('../../packages/hig/native/src/provider');
 const {NumberFlow,NumberFlowGroup}=require('../../packages/hig/native/src/animated-number');
@@ -32,7 +32,7 @@ const {createNumberFlowRoll,createNumberReelModel,numberFlowReelOffset,numberRee
 const {numberFlowCurve,numberFlowEasingSamples,sampleNumberFlowEasing}=require('../../packages/hig/contracts/dist/number-flow.js');
 const h=React.createElement;
 let root;
-beforeEach(()=>{mockClock.now=0;mockClock.values.length=0;mockClock.fades.length=0;jest.spyOn(PixelRatio,'getFontScale').mockReturnValue(1);});
+beforeEach(()=>{mockClock.now=0;mockClock.values.length=0;mockClock.fades.length=0;mockClock.styles.length=0;jest.spyOn(PixelRatio,'getFontScale').mockReturnValue(1);});
 afterEach(()=>{if(root)act(()=>root.unmount());root=null;jest.restoreAllMocks();});
 // The motion blur's copy has its own tests; the rest read the reels without it.
 const flow=(props={},provider={})=>h(HIGProvider,provider,h(NumberFlow,{value:1,label:'Price',testID:'price',motionBlur:false,...props}));
@@ -60,6 +60,14 @@ describe('the motion blur on native',()=>{
   expect(reel.position).toBeUndefined();
   // Only the position is a reel: the copy follows it and the speed drives it.
   expect(positions()).toHaveLength(1);
+ });
+ it('keeps the trailing pose on the last glyph when the main reel wraps to zero',()=>{
+  const props={motionBlur:true,trend:1,spinTiming:{duration:100,easing:'linear'}};
+  mount(flow({value:19,...props}));measure();update(flow({value:21,...props}));advance(50);
+  // The ones place is halfway through 9 → 0 → 1. Its trailing pose still shows the end of 9.
+  const trails=mockClock.styles.map(style=>style()).filter(style=>style.opacity>0&&style.opacity<1&&style.transform);
+  expect(trails.some(style=>style.transform[0].translateY < -9*24)).toBe(true);
+  expect(trails.every(style=>style.transform[0].translateY<=0)).toBe(true);
  });
  it('draws no copy when the host turns it off',()=>{
   mount(flow({value:1234}));measure();update(flow({value:1237}));

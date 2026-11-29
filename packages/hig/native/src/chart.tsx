@@ -403,7 +403,7 @@ export function AltimeterChart({summary,paused=false,price,feed=bitcoinPrice,hei
  const gridMotion=useAnimatedStyle(()=>({transform:[{translateX:gridX.value}]}));
  // One faded copy of the ladder trails it while it moves fast (see @bloxwap/hig/contracts/motion-blur).
  const blurLadder=motionBlur&&scrolling;
- const GpuLayer=useMemo(()=>motionBlurView?Reanimated.createAnimatedComponent(motionBlurView):null,[motionBlurView]);
+ const GpuLayer=motionBlurView;
  const gpuLadder=!!GpuLayer&&blurLadder;
  useEffect(()=>{ladderSpace.value=frame.space;},[frame.space,ladderSpace]);
  useEffect(()=>{if(!blurLadder)ladderTravel.value=0;},[blurLadder,ladderTravel]);
@@ -547,7 +547,13 @@ export function AltimeterChart({summary,paused=false,price,feed=bitcoinPrice,hei
      if(GpuLayer&&gpuLadder&&content){
       let low=Infinity,high=-Infinity;for(const row of ladder){if(row.y<low)low=row.y;if(row.y>high)high=row.y;}
       const top=low-ALTIMETER_TICK_PX,bottom=high+ALTIMETER_TICK_PX;
-      return <GpuLayer key={space} pointerEvents="none" style={[styles.layer,{top:center+top,width,height:bottom-top},motion]}><View pointerEvents="none" collapsable={false} style={[styles.layer,{top:-top}]}>{content}</View></GpuLayer>;
+      // Drive a standard Fabric view on the UI thread. A transform applied directly
+      // to the host Expo view can update only on React commits between price ticks.
+      return <Reanimated.View key={space} collapsable={false} pointerEvents="none" style={[styles.layer,{width,height},motion]}>
+       <GpuLayer pointerEvents="none" style={[styles.layer,{top:center+top,width,height:bottom-top}]}>
+        <View pointerEvents="none" collapsable={false} style={[styles.layer,{top:-top}]}>{content}</View>
+       </GpuLayer>
+      </Reanimated.View>;
      }
      return <Reanimated.View key={space} pointerEvents="none" style={[styles.layer,{top:center},motion]}>{content}</Reanimated.View>;
     })}

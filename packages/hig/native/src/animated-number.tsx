@@ -144,7 +144,10 @@ function FlowStrip({column,glyphs,length,from,digit,delta,step,opacity,duration,
  const ghostStyle=useAnimatedStyle(()=>{
   'worklet';
   const copy=motionBlurCopy(-speed.value*height*motionBlurShutterMs,1,1);
-  return {opacity:copy.opacity*(opacity?.value??1),transform:[{translateY:numberFlowReelOffset(position.value,length,height)+copy.offset}]};
+  // Sample the trailing pose on the circular reel. Moving an already-wrapped strip
+  // leaves a blank edge when the leading pose crosses zero before its trail.
+  const trailPosition=position.value-copy.offset/(2*height);
+  return {opacity:copy.opacity*.5*(opacity?.value??1),transform:[{translateY:numberFlowReelOffset(trailPosition,length,height)}]};
  },[length,height,opacity]);
  const land=(to:number)=>{speed.value=0;position.value=to;};
  useEffect(()=>{
