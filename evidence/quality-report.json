@@ -1,6 +1,6 @@
 {
   "version": "0.11.2",
-  "sourceCommit": "c22c93d2573a30ca546a24d1284162a3fd4c03a7",
+  "sourceCommit": "5e2c799623166df3671d1279da959f1b7549fe38",
   "sourceTreeDirty": true,
   "nativeRuntime": {
     "react": "19.1.0",
@@ -113,8 +113,8 @@
       "@bloxwap/hig/native/button": 57421,
       "@bloxwap/hig/native/switch": 53318,
       "@bloxwap/hig/native/list-group": 66229,
-      "@bloxwap/hig/native/swap-block": 295714,
-      "@bloxwap/hig/native/reward-block": 220368
+      "@bloxwap/hig/native/swap-block": 295953,
+      "@bloxwap/hig/native/reward-block": 220607
     },
     "docsJS": {
       "raw": 2303568,

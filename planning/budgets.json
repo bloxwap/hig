@@ -37,7 +37,7 @@
     "@bloxwap/hig/native/button": 57522,
     "@bloxwap/hig/native/switch": 53368,
     "@bloxwap/hig/native/list-group": 66406,
-    "@bloxwap/hig/native/swap-block": 295714,
-    "@bloxwap/hig/native/reward-block": 220368
+    "@bloxwap/hig/native/swap-block": 295953,
+    "@bloxwap/hig/native/reward-block": 220607
   }
 }
