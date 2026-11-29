@@ -80,9 +80,15 @@ for(const [name,type] of Object.entries({chromium,webkit})){
     }
     throw new Error('Missing reel glyph '+text);
    };
-   const turns=strip.getAnimations();for(const turn of turns){turn.pause();turn.currentTime=0;}const first=glyphTop('2');for(const turn of turns)turn.currentTime=turn.effect.getComputedTiming().duration-0.001;const last=glyphTop('9');for(const turn of turns)turn.play();
-   return {digit:top(place.querySelector('.hig-number-flow-digit')),first,last,turns:turns.length};});
-  assert.equal(landing.turns,1);assert.ok(Math.abs(landing.first-landing.digit)<0.5,`${name} a reel starts ${landing.first-landing.digit}px off its digit`);assert.ok(Math.abs(landing.last-landing.digit)<0.5,`${name} a reel lands ${landing.last-landing.digit}px off its digit`);
+   const animations=strip.getAnimations();
+   const countProperty=property=>animations.filter(animation=>animation.effect.getKeyframes().some(frame=>property in frame)).length;
+   for(const animation of animations){animation.pause();animation.currentTime=0;}
+   const first=glyphTop('2');
+   for(const animation of animations)animation.currentTime=animation.effect.getComputedTiming().duration-0.001;
+   const last=glyphTop('9');
+   for(const animation of animations)animation.play();
+   return {digit:top(place.querySelector('.hig-number-flow-digit')),first,last,turns:countProperty('transform'),blurs:countProperty('textShadow')};});
+  assert.equal(landing.turns,1);assert.equal(landing.blurs,1);assert.ok(Math.abs(landing.first-landing.digit)<0.5,`${name} a reel starts ${landing.first-landing.digit}px off its digit`);assert.ok(Math.abs(landing.last-landing.digit)<0.5,`${name} a reel lands ${landing.last-landing.digit}px off its digit`);
   await land();await settled('flow',format(1009.01));
 
   // 4. Losing places: copies of the parts that left fade while the rest closes up, and a right-aligned figure keeps its digits still.
