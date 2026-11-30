@@ -30,7 +30,7 @@ async function chooseState(page,entry,state){
  if(await page.locator('.block-demo').count()){
   if(entry.states.length===1)return;
   if(entry.name==='ModalBlock'){
-   await page.getByRole('tablist',{name:'App modals'}).getByRole('tab',{name:state==='default'?'Welcome':label.replaceAll('-',' '),exact:true}).click();
+   await page.getByRole('tablist',{name:'App modals'}).getByRole('tab',{name:state==='default'?'Welcome':label.replaceAll('-',' ').replace(/\bv(\d+)\b/g,'V$1'),exact:true}).click();
   }else{
    await page.locator('.block-demo .example-links').getByRole('link',{name:label,exact:true}).click();
   }
