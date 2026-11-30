@@ -1,5 +1,5 @@
 {
-  "version": "0.7.0",
+  "version": "0.11.3",
   "issue": "bloxwap/hig#96",
   "evidence": "automated (local tarballs, clean temporary npm workspaces); no publication",
   "platform": "darwin arm64",
@@ -82,7 +82,7 @@
     },
     {
       "npm": "11.6.1",
-      "source": "packageManager",
+      "source": "pinned-npm",
       "scenarios": [
         {
           "name": "react-only",

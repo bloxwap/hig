@@ -21,6 +21,7 @@ export {ProfileBlock,type ProfileBlockProps,type ProfileRow,type ProfileSection,
 export {PositionBlock,PositionBlockHeader,type PositionBlockProps,type PositionBlockHeaderProps,type PositionBlockDetail,type PositionBlockFigure,type PositionBlockRow,type PositionBlockFlag,type PositionBlockFlagAction} from './position-block.js';
 export {RewardBlock,rewardProgress,type RewardBlockProps,type RewardPromo,type RewardEntry} from './reward-block.js';
 export {SoundHapticsBlock,soundLevel,type SoundHapticsBlockProps,type SoundSection,type SoundVolume,type SettingAction} from './sound-haptics-block.js';
+export {SignalBlock,type SignalBlockProps,type SignalBlockSignals,type SignalBlockState} from './signal-block.js';
 export {SignalsBlock,type SignalsBlockProps,type SignalsGroup,type SignalsItem} from './signals-block.js';
 export {NotificationsBlock,type NotificationsBlockProps,type NotificationsItem} from './notifications-block.js';
 export {FromPickerBlock,ToPickerBlock,type FromPickerBlockProps,type ToPickerBlockProps,type PickerListProps,type PickerInputProps,type PickerRowProps,SwapHostContext} from './pickers.js';

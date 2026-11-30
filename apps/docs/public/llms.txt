@@ -1,4 +1,4 @@
-# Bloxwap HIG 0.11.2
+# Bloxwap HIG 0.11.3
 
 ## ADR 001: platform renderers, shared contracts
 Source: docs/architecture/001-packages.md
@@ -208,7 +208,7 @@ Source: docs/components/blocks.md
 
 Composed patterns for balances, markets, trade review, swapping, picking assets, and documentation.
 
-Includes `ReceiveBlock`, `ClaimRewardBlock`, `LoginBlock`, `DepositBlock`, `SwapBlock`, `FromPickerBlock`, `ToPickerBlock`, `AccountBlock`, `TokenActionBlock`, `ConfirmBlock`, `LanguageBlock`, `ManagePositionBlock`, `TradeHistoryListBlock`, `TradeHistoryDetailBlock`, `TargetBlock`, `PresetPickerBlock`, `PositionBlock`, `AssetsBlock`, `ProfileBlock`, `RewardBlock`, `SoundHapticsBlock`, `SignalsBlock`, and `NotificationsBlock`, and the `ScreenHeader` they all share.
+Includes `ReceiveBlock`, `ClaimRewardBlock`, `LoginBlock`, `DepositBlock`, `SwapBlock`, `FromPickerBlock`, `ToPickerBlock`, `AccountBlock`, `TokenActionBlock`, `ConfirmBlock`, `LanguageBlock`, `ManagePositionBlock`, `TradeHistoryListBlock`, `TradeHistoryDetailBlock`, `TargetBlock`, `PresetPickerBlock`, `PositionBlock`, `AssetsBlock`, `ProfileBlock`, `RewardBlock`, `SoundHapticsBlock`, `SignalBlock`, `SignalsBlock`, and `NotificationsBlock`, and the `ScreenHeader` they all share.
 
 `MarketRow`, `TradeEntry`, `InstallCommand` and `MarketingHero` are still imported from the blocks entry, but they are single components, not whole screens, so they are documented with their families: `MarketRow` in Financial data, `TradeEntry` in Fields & inputs, and `InstallCommand` and `MarketingHero` in Actions & surfaces.
 
@@ -238,6 +238,7 @@ All data and actions are supplied by the host application.
 | `ProfileBlock` | A person's profile as one screen: the avatar with a status dot, the name, then grouped rows for accounts, history, rewards and settings. Details below. |
 | `RewardBlock` | A competition: a prize pool or sweepstakes promotion, a choice of standings, the viewer's own standing, and the ranked list. Details below. |
 | `SoundHapticsBlock` | Sound, microphone, haptics and flash settings: one card per channel with a switch, and for a channel that is on its device, input meter and volume steps. Details below. |
+| `SignalBlock` | Three converging signals as clockwise arcs around a green long arrow, pink short arrow, yellow exit X or empty grey no-position disc. Details below. |
 | `SignalsBlock` | The signals the viewer receives, in groups with a heading, a small help pill and switches. Details below. |
 | `NotificationsBlock` | The notifications the viewer receives: one card per kind with a switch, and a failure under its card. Details below. |
 | `FromPickerBlock` | Where assets come from: a connected wallet row (disconnect optional) or Connect wallet with a Generate address switch, above a searchable token list. Details below. |
@@ -689,6 +690,22 @@ import {FromPickerBlock, ToPickerBlock} from '@bloxwap/hig/react/blocks/pickers'
 - **Columns and footnote.** `listTitle` and `scoreTitle` are small capitals over the names and the scores. `footnote` is a line under the list and the paging.
 - **Ownership.** The card never computes a rank, fetches standings, or runs a draw.
 
+### SignalBlock
+
+`SignalBlock` is the convergence mark, not the `SignalsBlock` notification settings screen. It draws a circular direction mark surrounded by three arcs. Import it from `@bloxwap/hig/react/blocks/signal-block`, `@bloxwap/hig/native/signal-block` or either `blocks` aggregate.
+
+```tsx
+<SignalBlock state={0b01} signals={[true, true, false]} label={t.longTwoOfThree}/>
+<SignalBlock state={0b10} signals={[true, true, true]} label={t.shortAllThree}/>
+<SignalBlock state={0b11} signals={[false, false, false]} label={t.exitPosition}/>
+<SignalBlock state={0b00} signals={[false, false, false]} label={t.noOpenPosition}/>
+```
+
+- **Signals.** `signals` is exactly three booleans. Signal 1 occupies the first arc clockwise from the top, then signals 2 and 3. Any subset can be active; the host controls their order and timing by updating the booleans. Inactive arcs keep a faint track.
+- **Direction.** Two bits select the centre state: `0b00` (`0`) is no position, `0b01` (`1`) is long, `0b10` (`2`) is short and `0b11` (`3`) is exit. Long draws a green up arrow and short a Bloxwap-pink down arrow. With a position open, exit draws the yellow X that means get out. With nothing open, no position leaves the centre empty and uses grey throughout. Active arcs and the tinted centre disc take the state's role colour.
+- **Accessibility.** The required `label` is the single accessible name for the whole drawing. Supply the direction and live signals in the host's language, such as `Long, signals 1 and 2 active`; the SVG and centre symbol are decorative.
+- **Size and motion.** `size` defaults to 48 CSS pixels or dp to fit a price-bar row. Only arc opacity changes, over the standard fast motion duration; reduced motion makes activation immediate. There is no continuous rotation or pulse.
+
 ### SoundHapticsBlock, SignalsBlock and NotificationsBlock
 
 Three settings screens share one anatomy: the shared header, then settings as cards. Each setting is a switch whose whole row is the target, with the label on the leading edge, an optional description under it, and the track on the trailing edge. The label names the switch and the description describes it. Every word is host text; only Back is built in. They are available from `@bloxwap/hig/react/blocks/sound-haptics-block`, `blocks/signals-block` and `blocks/notifications-block`, the matching `@bloxwap/hig/native/<name>` entries, and the `blocks` aggregates.
@@ -702,8 +719,10 @@ Three settings screens share one anatomy: the shared header, then settings as ca
   {id: 'haptics', label: t.haptics, checked: haptics, onCheckedChange: setHaptics}]}/>
 
 <SignalsBlock title={t.signals} verifiedLabel={t.verified} onBack={goBack} groups={[
-  {id: 'trend', title: t.trend, help: {label: t.howItWorks, onSelect: explainTrend},
-   items: [{id: 'trend', label: t.trend, description: t.trendAbout, checked: trend, onCheckedChange: setTrend}]}]}/>
+  {id: 'trend', title: t.trend, help: {label: t.howItWorks, onSelect: explainV1},
+   items: [{id: 'trend', label: t.trend, description: t.trendAbout, checked: trend, onCheckedChange: setTrend}]},
+  {id: 'swing', title: t.swing, help: {label: t.howItWorks, onSelect: explainV2},
+   items: [{id: 'swing', label: t.swing, description: t.swingAbout, checked: swing, onCheckedChange: setSwing}]}]}/>
 
 <NotificationsBlock title={t.notifications} onBack={goBack} items={[
   {id: 'push', label: t.push, description: t.pushAbout, checked: push, onCheckedChange: requestPush, error: pushError}]}/>
@@ -3406,7 +3425,7 @@ Source: docs/installation.md
 HIG ships as one npm package, `@bloxwap/hig`. Every surface is a subpath export of it: tokens, contracts, React and React Native components, the chart adapter, feedback, native fonts and OG fonts. Local dry-run tarballs and CI artifacts remain available for testing unreleased changes. Registry releases verify the exact package hash and independent web, Next and native consumers.
 
 ```sh
-npm install @bloxwap/hig@0.11.2
+npm install @bloxwap/hig@0.11.3
 ```
 
 | Entry | Use |

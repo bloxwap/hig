@@ -1,5 +1,5 @@
 {
-  "version": "0.11.2",
+  "version": "0.11.3",
   "api": {
     "react": {
       "AnimatedNumberTrend": {
@@ -429,6 +429,22 @@
       "SettingAction": {
         "entry": "blocks",
         "signature": "export interface SettingAction {\n    label: string;\n    onSelect: () => void;\n    disabled?: boolean;\n    feedback?: boolean;\n}"
+      },
+      "SignalBlock": {
+        "entry": "blocks/signal-block",
+        "signature": "export declare function SignalBlock({ state, signals, label, size, className, style, ...rest }: SignalBlockProps): React.JSX.Element;"
+      },
+      "SignalBlockProps": {
+        "entry": "blocks/signal-block",
+        "signature": "export interface SignalBlockProps extends Omit<React.HTMLAttributes<HTMLDivElement>, 'children'> {\n    /** Two-bit centre state: 0b00 no position, 0b01 long, 0b10 short, 0b11 exit. */\n    state: SignalBlockState;\n    /** Signals one, two and three, in clockwise arc order from the top. Any subset may be live. */\n    signals: SignalBlockSignals;\n    /** Host words for the direction and live signals, such as `Long, 2 of 3 signals active`. */\n    label: string;\n    /** Width and height in CSS pixels. Defaults to 48 to fit a price-bar row. */\n    size?: number;\n}"
+      },
+      "SignalBlockSignals": {
+        "entry": "blocks/signal-block",
+        "signature": "export type SignalBlockSignals = readonly [boolean, boolean, boolean];"
+      },
+      "SignalBlockState": {
+        "entry": "blocks/signal-block",
+        "signature": "export type SignalBlockState = 0 | 1 | 2 | 3;"
       },
       "SignalsBlock": {
         "entry": "blocks/signals-block",
@@ -1967,6 +1983,22 @@
       "SettingAction": {
         "entry": "blocks",
         "signature": "export interface SettingAction {\n    label: string;\n    onSelect: () => void;\n    disabled?: boolean;\n    feedback?: boolean;\n}"
+      },
+      "SignalBlock": {
+        "entry": "signal-block",
+        "signature": "export declare function SignalBlock({ state, signals, label, size, style, testID, ...rest }: SignalBlockProps): React.JSX.Element;"
+      },
+      "SignalBlockProps": {
+        "entry": "signal-block",
+        "signature": "export interface SignalBlockProps extends Omit<ViewProps, 'children'> {\n    /** Two-bit centre state: 0b00 no position, 0b01 long, 0b10 short, 0b11 exit. */\n    state: SignalBlockState;\n    /** Signals one, two and three, in clockwise arc order from the top. Any subset may be live. */\n    signals: SignalBlockSignals;\n    /** Host words for the direction and live signals, such as `Long, 2 of 3 signals active`. */\n    label: string;\n    /** Width and height in dp. Defaults to 48 to fit a price-bar row. */\n    size?: number;\n}"
+      },
+      "SignalBlockSignals": {
+        "entry": "signal-block",
+        "signature": "export type SignalBlockSignals = readonly [boolean, boolean, boolean];"
+      },
+      "SignalBlockState": {
+        "entry": "signal-block",
+        "signature": "export type SignalBlockState = 0 | 1 | 2 | 3;"
       },
       "SignalsBlock": {
         "entry": "signals-block",

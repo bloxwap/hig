@@ -1187,6 +1187,20 @@ button.hig-list-row:active,a.hig-list-row:active { background:var(--hig-fill-rai
 .hig-assets-signal[data-signal='down'] { --hig-signal:var(--hig-negative); }
 /* The empty disc sits on the row's well once the row fills, so it steps up to the raised fill. */
 .hig-assets-row:is(:active,[aria-current='true'],[data-active]) .hig-assets-signal:not([data-signal]) { background:var(--hig-fill-raised); }
+.hig-signal-block { --hig-signal-tone:var(--hig-positive);position:relative;display:inline-grid;flex:none;place-items:center; }
+.hig-signal-block[data-state='short'] { --hig-signal-tone:var(--hig-negative); }
+.hig-signal-block[data-state='exit'] { --hig-signal-tone:var(--hig-warning); }
+.hig-signal-block[data-state='no-position'] { --hig-signal-tone:var(--hig-muted); }
+.hig-signal-block > svg,.hig-signal-symbol { grid-area:1/1;width:100%;height:100%; }
+.hig-signal-disc { fill:color-mix(in srgb,var(--hig-signal-tone) 12%,transparent); }
+.hig-signal-arc-track,.hig-signal-arc-live { fill:none;stroke-width:4;stroke-linecap:round; }
+.hig-signal-arc-track { stroke:var(--hig-fill-raised); }
+.hig-signal-arc-live { stroke:var(--hig-signal-tone);opacity:0;transition:opacity var(--hig-motion-duration-fast,180ms) var(--hig-motion-easing-standard,cubic-bezier(.22,1,.36,1)); }
+.hig-signal-arc[data-active] .hig-signal-arc-live { opacity:1; }
+.hig-signal-symbol { display:grid;place-items:center;color:var(--hig-signal-tone);pointer-events:none; }
+.hig-signal-symbol > svg { width:42%;height:42%; }
+@media (prefers-reduced-motion:reduce) { .hig-signal-arc-live { transition:none; } }
+[data-hig-motion='reduced'] .hig-signal-arc-live { transition:none; }
 .hig-assets-list > .hig-button { align-self:center; }
 .hig-assets-empty { margin:0;padding-block:32px;text-align:center;color:var(--hig-muted);font-size:.875rem;line-height:1.43; }
 /* Press decoration: the host layer HIGProvider pressDecoration draws inside a pressable control. Out of flow, so it changes no

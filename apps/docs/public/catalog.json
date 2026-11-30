@@ -1,5 +1,5 @@
 {
-  "version": "0.11.2",
+  "version": "0.11.3",
   "components": [
     {
       "name": "Button",
@@ -896,6 +896,7 @@
         "referral-discount",
         "tournament-invite",
         "trend",
+        "trend-v2",
         "swing",
         "live-activity",
         "push-notifications"
@@ -909,6 +910,19 @@
       "states": [
         "default",
         "return"
+      ]
+    },
+    {
+      "name": "SignalBlock",
+      "route": "components/signal-block",
+      "entry": "blocks",
+      "nativeSupport": "renderer",
+      "states": [
+        "default",
+        "converging",
+        "short",
+        "exit",
+        "no-position"
       ]
     },
     {

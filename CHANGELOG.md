@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.11.3
+
+- Add `SignalBlock` on React and React Native (`@bloxwap/hig/react/blocks/signal-block`, `@bloxwap/hig/native/signal-block`, and the `blocks` aggregates). Three independently controlled arcs light clockwise around a green long arrow, Bloxwap-pink short arrow or yellow exit X for an open position. `no-position` draws an empty grey disc when nothing is open. The default 48-unit size fits a price-bar row. `signals` takes exactly three booleans, two-bit `state` selects no position (`0b00`), long (`0b01`), short (`0b10`) or exit (`0b11`), and the host's required `label` describes the direction and live signals to assistive technology. Arc opacity follows the standard fast motion token and becomes immediate with reduced motion.
+- `ModalBlock` adds a Trend V2 explanation on React and React Native. It uses `SignalBlock` to show how three arcs converge and explains Long, Short, Exit and No position, alongside the existing Trend explanation. It is built from `Dialog` and the existing modal classes, with no new API.
+
 ## 0.11.2
 
 - `NumberFlow` and `AltimeterChart` add motion blur for fast-moving digits and ladder labels on web and native. Set `motionBlur={false}` to disable it. Labels stay sharp at rest and under reduced motion. Native digit trails wrap with the reel when a digit crosses zero.

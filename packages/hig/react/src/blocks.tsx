@@ -16,6 +16,7 @@ export {AssetsBlock,filterAssets,type AssetsBlockProps,type AssetItem,type Asset
 export {ProfileBlock,type ProfileBlockProps,type ProfileSection,type ProfileRow,type ProfileStatus,type ProfileAction,type ProfileFigure} from './blocks/profile-block.js';
 export {RewardBlock,rewardProgress,type RewardBlockProps,type RewardPromo,type RewardEntry} from './blocks/reward-block.js';
 export {SoundHapticsBlock,soundLevel,type SoundHapticsBlockProps,type SoundSection,type SoundVolume,type SettingAction} from './blocks/sound-haptics-block.js';
+export {SignalBlock,type SignalBlockProps,type SignalBlockSignals,type SignalBlockState} from './blocks/signal-block.js';
 export {SignalsBlock,type SignalsBlockProps,type SignalsGroup,type SignalsItem} from './blocks/signals-block.js';
 export {NotificationsBlock,type NotificationsBlockProps,type NotificationsItem} from './blocks/notifications-block.js';
 export {TradeHistoryListBlock,tradeHistorySide,type TradeHistoryListBlockProps,type TradeHistoryListLabels,type TradeHistoryItem} from './blocks/trade-history-list-block.js';

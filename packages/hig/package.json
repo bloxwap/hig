@@ -1,6 +1,6 @@
 {
   "name": "@bloxwap/hig",
-  "version": "0.11.2",
+  "version": "0.11.3",
   "description": "Bloxwap Human Interface Guidelines: tokens, contracts, React and React Native components, chart adapter, feedback and fonts in one package.",
   "type": "module",
   "license": "MIT",
@@ -403,6 +403,11 @@
       "import": "./react/dist/blocks/sound-haptics-block.js",
       "default": "./react/dist/blocks/sound-haptics-block.js"
     },
+    "./react/blocks/signal-block": {
+      "types": "./react/dist/blocks/signal-block.d.ts",
+      "import": "./react/dist/blocks/signal-block.js",
+      "default": "./react/dist/blocks/signal-block.js"
+    },
     "./react/blocks/signals-block": {
       "types": "./react/dist/blocks/signals-block.d.ts",
       "import": "./react/dist/blocks/signals-block.js",
@@ -577,6 +582,11 @@
       "types": "./native/dist/sound-haptics-block.d.ts",
       "import": "./native/dist/sound-haptics-block.js",
       "default": "./native/dist/sound-haptics-block.js"
+    },
+    "./native/signal-block": {
+      "types": "./native/dist/signal-block.d.ts",
+      "import": "./native/dist/signal-block.js",
+      "default": "./native/dist/signal-block.js"
     },
     "./native/signals-block": {
       "types": "./native/dist/signals-block.d.ts",

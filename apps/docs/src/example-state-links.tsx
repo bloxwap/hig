@@ -7,7 +7,7 @@ export function stateLabel(value:string,name?:string){
   if(value==='host-qr')return 'Host QR';
   value=value.replace('-',' ');
  }
- return value[0].toUpperCase()+value.slice(1);
+ return (value[0].toUpperCase()+value.slice(1)).replace(/\bv(\d+)\b/g,'V$1');
 }
 /** One link per example: each is a real URL (?state=…), so an example can be opened in a new tab, shared or cited. */
 export function StateLinks({entry,state,onStateChange}:{entry:Entry;state:string;onStateChange:(state:string)=>void}){

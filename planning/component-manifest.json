@@ -181,6 +181,7 @@
         "ProfileBlock",
         "ScreenHeader",
         "SoundHapticsBlock",
+        "SignalBlock",
         "SignalsBlock",
         "NotificationsBlock",
         "SwapBlock",

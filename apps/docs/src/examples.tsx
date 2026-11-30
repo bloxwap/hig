@@ -44,6 +44,7 @@ const BlocksReferralCodeBlockExamples=lazy(()=>import('./example-groups/blocks-r
 const BlocksSoundHapticsBlockExamples=lazy(()=>import('./example-groups/blocks-sound-haptics-block').then(module=>({default:module.Example})));
 const BlocksModalBlockExamples=lazy(()=>import('./example-groups/blocks-modal-block').then(module=>({default:module.Example})));
 const BlocksFeedbackBlockExamples=lazy(()=>import('./example-groups/blocks-feedback-block').then(module=>({default:module.Example})));
+const BlocksSignalBlockExamples=lazy(()=>import('./example-groups/blocks-signal-block').then(module=>({default:module.Example})));
 const BlocksSignalsBlockExamples=lazy(()=>import('./example-groups/blocks-signals-block').then(module=>({default:module.Example})));
 const BlocksNotificationsBlockExamples=lazy(()=>import('./example-groups/blocks-notifications-block').then(module=>({default:module.Example})));
 const BlocksTradeHistoryListBlockExamples=lazy(()=>import('./example-groups/blocks-trade-history-list-block').then(module=>({default:module.Example})));
@@ -151,6 +152,7 @@ const previews:Record<string,React.ComponentType<Props>>={
   "SoundHapticsBlock": BlocksSoundHapticsBlockExamples,
   "ModalBlock": BlocksModalBlockExamples,
   "FeedbackBlock": BlocksFeedbackBlockExamples,
+  "SignalBlock": BlocksSignalBlockExamples,
   "SignalsBlock": BlocksSignalsBlockExamples,
   "NotificationsBlock": BlocksNotificationsBlockExamples,
   "TradeHistoryListBlock": BlocksTradeHistoryListBlockExamples,

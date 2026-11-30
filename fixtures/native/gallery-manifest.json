@@ -723,6 +723,7 @@
         "referral-discount",
         "tournament-invite",
         "trend",
+        "trend-v2",
         "swing",
         "live-activity",
         "push-notifications"
@@ -736,6 +737,17 @@
         "return"
       ],
       "support": "alternative"
+    },
+    {
+      "name": "SignalBlock",
+      "states": [
+        "default",
+        "converging",
+        "short",
+        "exit",
+        "no-position"
+      ],
+      "support": "renderer"
     },
     {
       "name": "SignalsBlock",
