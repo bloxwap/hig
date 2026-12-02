@@ -1,14 +1,14 @@
 {
-  "version": "0.11.4",
+  "version": "0.11.5",
   "evidence": "automated (local tarball, clean temporary consumer)",
   "package": "@bloxwap/hig",
   "entry": "@bloxwap/hig/og-fonts",
-  "ogFontsGzipBytes": 840599,
+  "ogFontsGzipBytes": 840601,
   "tarball": {
-    "file": "bloxwap-hig-0.11.4.tgz",
-    "bytes": 5908381,
+    "file": "bloxwap-hig-0.11.5.tgz",
+    "bytes": 5908401,
     "unpackedBytes": 16814589,
-    "sha256": "81cb1eccc06216ad40648d48508a3d9c580c4be061d54f80ed3e9880cdb41c85",
+    "sha256": "78b1ab8af02e0546ccb4bc7812fbe41988b63ffe958358ad861cdc1a8d2d2649",
     "limit": 1000000
   },
   "fonts": [
@@ -31,10 +31,10 @@
     "A Next app/og/route.tsx handler (runtime nodejs, top-level loadOgFonts() as in docs/installation.md) built with Turbopack (default next build) and with next build --webpack and served by next start, plus Turbopack output: standalone and webpack output: standalone with serverExternalPackages, each copied to another directory with the consumer node_modules hidden: GET /og-fonts returns every face with its own manifest SHA-256 (all five, and the weight >= 700 subset); GET /og returns 200 image/png 1200x630 for each Sans weight, byte-identical to the plain Node render and different from the default font"
   ],
   "pngBytes": {
-    "400": 33735,
-    "500": 33738,
-    "700": 33458,
-    "900": 33162
+    "400": 33752,
+    "500": 33749,
+    "700": 33470,
+    "900": 33161
   },
   "nextRouteHandler": {
     "turbopack": {
@@ -45,12 +45,12 @@
       "contentType": "image/png",
       "faces": 5,
       "pngBytes": {
-        "400": 33735,
-        "500": 33738,
-        "700": 33458,
-        "900": 33162
+        "400": 33752,
+        "500": 33749,
+        "700": 33470,
+        "900": 33161
       },
-      "fallbackPngBytes": 34247
+      "fallbackPngBytes": 34435
     },
     "webpack": {
       "build": "next build --webpack",
@@ -60,12 +60,12 @@
       "contentType": "image/png",
       "faces": 5,
       "pngBytes": {
-        "400": 33735,
-        "500": 33738,
-        "700": 33458,
-        "900": 33162
+        "400": 33752,
+        "500": 33749,
+        "700": 33470,
+        "900": 33161
       },
-      "fallbackPngBytes": 34247
+      "fallbackPngBytes": 34435
     },
     "turbopack-standalone": {
       "build": "next build",
@@ -77,12 +77,12 @@
       "contentType": "image/png",
       "faces": 5,
       "pngBytes": {
-        "400": 33735,
-        "500": 33738,
-        "700": 33458,
-        "900": 33162
+        "400": 33752,
+        "500": 33749,
+        "700": 33470,
+        "900": 33161
       },
-      "fallbackPngBytes": 34247
+      "fallbackPngBytes": 34435
     },
     "webpack-standalone-external": {
       "build": "next build --webpack",
@@ -97,12 +97,12 @@
       "contentType": "image/png",
       "faces": 5,
       "pngBytes": {
-        "400": 33735,
-        "500": 33738,
-        "700": 33458,
-        "900": 33162
+        "400": 33752,
+        "500": 33749,
+        "700": 33470,
+        "900": 33161
       },
-      "fallbackPngBytes": 34247
+      "fallbackPngBytes": 34435
     }
   }
 }
