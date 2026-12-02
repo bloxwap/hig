@@ -1,6 +1,6 @@
 {
-  "version": "0.11.5",
-  "sourceCommit": "b8b03d4f9317bcb0c26d7a981c5b5d888cc5c84f",
+  "version": "0.11.6",
+  "sourceCommit": "25175f86ade51539611c0f54a02279a3ef80c314",
   "sourceTreeDirty": true,
   "nativeRuntime": {
     "react": "19.1.0",

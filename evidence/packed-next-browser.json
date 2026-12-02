@@ -1,5 +1,5 @@
 {
-  "version": "0.11.5",
+  "version": "0.11.6",
   "framework": "Next 16.4.0 webpack",
   "consumer": "packed tarballs in a clean temporary app",
   "checks": [
