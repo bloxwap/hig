@@ -6,7 +6,7 @@ import Svg, {Circle, Path} from 'react-native-svg';
 import {ArrowDown} from '@bloxwap/icons/native/arrow-down';
 import {ArrowUp} from '@bloxwap/icons/native/arrow-up';
 import {X} from '@bloxwap/icons/native/x';
-import {nativeMetrics, withAlpha} from '@bloxwap/hig/tokens';
+import {nativeMetrics} from '@bloxwap/hig/tokens';
 import {useColors, useFills, useMessageOverrides, useReducedMotion} from './provider.js';
 
 export type SignalBlockState = 0 | 1 | 2 | 3;
@@ -48,7 +48,7 @@ export function SignalBlock({state, signals, label, size = 48, style, testID, ..
   const Symbol = symbols[displayState];
   return <View {...rest} testID={testID} accessible accessibilityRole='image' accessibilityLabel={displayLabel} style={[{width: size, height: size}, style]}>
     <Svg width={size} height={size} viewBox='0 0 96 96' accessibilityElementsHidden importantForAccessibility='no-hide-descendants'>
-      <Circle cx='48' cy='48' r='30' fill={withAlpha(tone, .12)}/>
+      <Circle cx='48' cy='48' r='30' fill={fills.raised}/>
       {arcs.map(path => <Path key={path} d={path} fill='none' stroke={fills.raised} strokeWidth='4' strokeLinecap='round'/>)}
     </Svg>
     {arcs.map((path, index) => <Reanimated.View key={path} testID={testID && `${testID}-arc-${index + 1}`} pointerEvents='none' style={[StyleSheet.absoluteFill, {opacity: signals[index] ? 1 : 0}, !reducedMotion && arcMotion]}>

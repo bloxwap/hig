@@ -386,9 +386,8 @@ export const defaultMessages: Readonly<HIGMessages> = {close, cancel, dismiss, d
 /** Every message key, in documentation order. */
 export const messageKeys = /* @__PURE__ */ Object.keys(defaultMessages) as readonly (keyof HIGMessages)[];
 /**
- * Overlays host overrides on a base catalog (both may be partial). `undefined` entries keep the base copy, and a
- * value of the wrong kind (a string for a formatter key, or the reverse) is ignored, so a partial or untyped catalog
- * never blanks a label or throws while rendering. Providers opt into reusing the base object when every effective override matches it.
+ * Merge host overrides into a full or partial catalog, skipping undefined values and values of the wrong type.
+ * With reuseBase, return the original catalog when all effective overrides match.
  */
 export function resolveMessages<T extends Partial<HIGMessages>>(base: T, overrides?: Partial<HIGMessages>, reuseBase = false): T {
  if (!overrides) return base;
