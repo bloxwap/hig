@@ -1,6 +1,6 @@
 {
   "version": "0.11.5",
-  "sourceCommit": "b23a8996a0dffcab4334322f3575217b3d109bf6",
+  "sourceCommit": "b8b03d4f9317bcb0c26d7a981c5b5d888cc5c84f",
   "sourceTreeDirty": true,
   "nativeRuntime": {
     "react": "19.1.0",
@@ -117,8 +117,8 @@
       "@bloxwap/hig/native/reward-block": 220487
     },
     "docsJS": {
-      "raw": 2317264,
-      "gzip": 786821
+      "raw": 2316248,
+      "gzip": 786637
     },
     "docsCSS": {
       "raw": 227539
