@@ -1,5 +1,5 @@
 {
-  "version": "0.11.3",
+  "version": "0.11.4",
   "components": [
     {
       "name": "Button",
@@ -897,6 +897,7 @@
         "tournament-invite",
         "trend",
         "trend-v2",
+        "trend-v3",
         "swing",
         "live-activity",
         "push-notifications"

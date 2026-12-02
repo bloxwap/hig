@@ -5,7 +5,7 @@ const symbols=JSON.parse(readFileSync('planning/example-symbols.json','utf8'));
 // Let the TSX parser distinguish example variables from prop names and callback parameters.
 function exampleState(cases,platform){
  const hooks={checked:'false',value:"'buy'",range:'25',open:platform==='react'?'Boolean(previewDialog)':'false',amount:"'0.01'",message:"''",notices:"[{id:'1',message:'Demo copied',severity:'success' as const}]"};
- const values={choices:"[{value:'buy',label:'Buy'},{value:'sell',label:'Sell'}]",rows:"state==='empty'?[]:[{id:'btc',label:'Bitcoin (BTC)',value:67234.56}]",empty:"state==='empty'",busy:"state==='busy'",disabled:"state==='disabled'",error:"state==='error'?'Data unavailable. Retry when connected.':undefined"};
+ const values={colors:'C.useColors()',choices:"[{value:'buy',label:'Buy'},{value:'sell',label:'Sell'}]",rows:"state==='empty'?[]:[{id:'btc',label:'Bitcoin (BTC)',value:67234.56}]",empty:"state==='empty'",busy:"state==='busy'",disabled:"state==='disabled'",error:"state==='error'?'Data unavailable. Retry when connected.':undefined"};
  const setter=name=>'set'+name[0].toUpperCase()+name.slice(1);
  const names=[...Object.keys(hooks),...Object.keys(hooks).map(setter),...Object.keys(values),'state','previewDialog','trigger'];
  const define=Object.fromEntries(names.map(name=>[name,'exampleScope.'+name]));

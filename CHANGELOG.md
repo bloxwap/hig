@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.4
+
+- `ModalBlock` adds a Trend V3 explanation on React and React Native. It removes V2's signal rings and uses bare green up and pink down arrows for long and short entries, a yellow X for exiting an open position, and an empty no-position state. It is built from `Dialog` and the existing modal classes, with no new runtime API.
+
 ## 0.11.3
 
 - Add `SignalBlock` on React and React Native (`@bloxwap/hig/react/blocks/signal-block`, `@bloxwap/hig/native/signal-block`, and the `blocks` aggregates). Three independently controlled arcs light clockwise around a green long arrow, Bloxwap-pink short arrow or yellow exit X for an open position. `no-position` draws an empty grey disc when nothing is open. The default 48-unit size fits a price-bar row. `signals` takes exactly three booleans, two-bit `state` selects no position (`0b00`), long (`0b01`), short (`0b10`) or exit (`0b11`), and the host's required `label` describes the direction and live signals to assistive technology. Arc opacity follows the standard fast motion token and becomes immediate with reduced motion.
