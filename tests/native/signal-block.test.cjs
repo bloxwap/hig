@@ -29,7 +29,7 @@ it('decodes two state bits and draws independent live arcs and all four centre s
 
   act(() => root.update(h(HIGProvider, {}, h(SignalBlock, {...props, signals: [true, false, false]}))));
   expect(view.findByType(X).props.color).toBe(nativeSrgb.warning);
-  expect(host(view, 'signal').props.accessibilityLabel).toBe('Exit the open position');
+  expect(host(view, 'signal').props.accessibilityLabel).toBe('Exit signal');
 
   act(() => root.update(h(HIGProvider, {reducedMotion: false}, h(SignalBlock, {...props, state: 0b10, signals: [false, true, false]}))));
   expect([1, 2, 3].map(index => flat(host(view, `signal-arc-${index}`)).opacity)).toEqual([0, 1, 0]);

@@ -1,5 +1,7 @@
 'use client';
 import React from 'react';
+import {signalExit} from '@bloxwap/hig/contracts/messages';
+import {useMessageOverrides} from '../provider.js';
 import {ArrowDown} from '@bloxwap/icons/react/arrow-down';
 import {ArrowUp} from '@bloxwap/icons/react/arrow-up';
 import {X} from '@bloxwap/icons/react/x';
@@ -30,9 +32,10 @@ const arcs = [0, 1, 2].map(index => {
 
 /** Three converging signals around a circular long, short or exit mark, or an empty no-position disc. */
 export function SignalBlock({state, signals, label, size = 48, className, style, ...rest}: SignalBlockProps) {
+  const messages = useMessageOverrides();
   const singleLongSignal = state === 0b01 && signals.filter(Boolean).length === 1;
   const displayState = singleLongSignal ? 0b11 : state;
-  const displayLabel = singleLongSignal ? 'Exit the open position' : label;
+  const displayLabel = singleLongSignal ? (messages.signalExit ?? signalExit) : label;
   const Symbol = symbols[displayState];
   return <div {...rest} role='img' aria-label={displayLabel} className={['hig-signal-block', className].filter(Boolean).join(' ')} data-state={stateNames[displayState]} style={{width: size, height: size, ...style}}>
     <svg viewBox='0 0 96 96' aria-hidden='true' focusable='false'>

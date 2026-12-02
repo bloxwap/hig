@@ -1,4 +1,5 @@
 import React from 'react';
+import {signalExit} from '@bloxwap/hig/contracts/messages';
 import {StyleSheet, View, type ViewProps} from 'react-native';
 import Reanimated from 'react-native-reanimated';
 import Svg, {Circle, Path} from 'react-native-svg';
@@ -6,7 +7,7 @@ import {ArrowDown} from '@bloxwap/icons/native/arrow-down';
 import {ArrowUp} from '@bloxwap/icons/native/arrow-up';
 import {X} from '@bloxwap/icons/native/x';
 import {nativeMetrics, withAlpha} from '@bloxwap/hig/tokens';
-import {useColors, useFills, useReducedMotion} from './provider.js';
+import {useColors, useFills, useMessageOverrides, useReducedMotion} from './provider.js';
 
 export type SignalBlockState = 0 | 1 | 2 | 3;
 export type SignalBlockSignals = readonly [boolean, boolean, boolean];
@@ -38,9 +39,10 @@ const arcMotion = {
 
 /** Three converging signals around a circular long, short or exit mark, or an empty no-position disc. */
 export function SignalBlock({state, signals, label, size = 48, style, testID, ...rest}: SignalBlockProps) {
+  const messages = useMessageOverrides();
   const singleLongSignal = state === 0b01 && signals.filter(Boolean).length === 1;
   const displayState = singleLongSignal ? 0b11 : state;
-  const displayLabel = singleLongSignal ? 'Exit the open position' : label;
+  const displayLabel = singleLongSignal ? (messages.signalExit ?? signalExit) : label;
   const colors = useColors(), fills = useFills(), reducedMotion = useReducedMotion();
   const tone = displayState === 0b01 ? colors.positive : displayState === 0b10 ? colors.negative : displayState === 0b11 ? colors.warning : colors.muted;
   const Symbol = symbols[displayState];

@@ -239,6 +239,7 @@ Rules:
 | `signalWatch` | Watch | AssetsBlock: a row's watch signal, read after the market | — |
 | `signalUp` | Rising | AssetsBlock: a row's upward signal, read after the market | — |
 | `signalDown` | Falling | AssetsBlock: a row's downward signal, read after the market | — |
+| `signalExit` | Exit signal | SignalBlock: the yellow X shown for one active long signal | — |
 | `noPositions` | No open positions | AssetsBlock: empty Positions view | — |
 | `noTrend` | No trending markets | AssetsBlock: empty Trend view | — |
 | `opensIn` | Opens in | AssetsBlock: before the countdown to when a closed legacy market opens | — |
