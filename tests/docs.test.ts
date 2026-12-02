@@ -5,6 +5,21 @@ import {readFileSync,existsSync,readdirSync} from 'node:fs';
 import data from '../apps/docs/src/content.json';
 import examples from '../planning/examples.json';
 it('every catalog component has both platform code and a real versioned chapter',()=>{expect(data.catalog).toHaveLength(examples.examples.length);for(const entry of data.catalog){expect(existsSync(entry.source)).toBe(true);expect(examples.examples.find(e=>e.name===entry.name)?.native).toContain('C.');expect(data.pages.some(p=>p.route===entry.route)).toBe(true);}});
+it('Trend V3 uses bare entry and exit symbols without signal rings',()=>{
+ const modal=examples.examples.find(entry=>entry.name==='ModalBlock');
+ expect(modal?.states).toContain('trend-v3');
+ const variant=modal?.variants?.['trend-v3'];
+ for(const platform of ['web','native'] as const){
+  const source=variant?.[platform];
+  expect(source).toContain('<C.ArrowUp');
+  expect(source).toContain('<C.ArrowDown');
+  expect(source).toContain('<C.X');
+  expect(source).toContain('No position → Nothing to exit');
+  expect(source).not.toContain('SignalBlock');
+ }
+ expect(variant?.web).toContain('hig-modal-symbol');
+ expect(variant?.web).not.toContain('hig-modal-icon');
+});
 it('every generated static route is reachable with base-safe assets and metadata',()=>{for(const page of data.pages){const html=readFileSync(`apps/docs/dist/${page.route}/index.html`,'utf8');expect(html).toContain(`${basePath}/docs/`);expect(html).toContain(page.route+'/');}expect(existsSync('apps/docs/dist/catalog/index.html')).toBe(true);expect(readFileSync('apps/docs/dist/sitemap.xml','utf8')).toContain(`${origin}${basePath}/docs/components/button/`);});
 it('LLM/Markdown exports derive from the actual normative source',()=>{const text=rewriteLinks(readFileSync('docs/foundations/principles.md','utf8'),'docs/foundations/principles.md',`${origin}${basePath}`);expect(readFileSync('apps/docs/public/markdown/foundations/principles.md','utf8')).toBe(text);expect(readFileSync('apps/docs/public/llms.txt','utf8')).toContain(text);});
 it('Fumadocs exports every canonical guide and API page with static search',()=>{for(const page of data.pages){const html=readFileSync(`apps/docs/dist/docs/${page.route}/index.html`,'utf8');expect(html).toContain(`${basePath}/_next/`);expect(html).toContain('nd-docs-layout');expect(html).toContain(`${origin}${basePath}/docs/${page.route}/`);expect(html).toContain(page.title.replace(/ · HIG.*$/,'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;'));}expect(existsSync('apps/docs/dist/search.json')).toBe(true);expect(readFileSync('apps/docs/dist/docs/components/button/index.html','utf8')).toContain('API reference');});
