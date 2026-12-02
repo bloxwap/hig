@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.5
+
+- Update release-tooling dependency overrides to `cross-spawn` 7.1.0, `tar` 8.0.2 and patched `ws` 6.2.7, 7.5.14 and 8.23.0 releases, clearing the release-blocking High/Critical dependency advisories found after the 0.11.4 tag.
+
 ## 0.11.4
 
 - `ModalBlock` adds a Trend V3 explanation on React and React Native. It removes V2's signal rings and uses bare green up and pink down arrows for long and short entries, a yellow X for exiting an open position, and an empty no-position state. It is built from `Dialog` and the existing modal classes, with no new runtime API.

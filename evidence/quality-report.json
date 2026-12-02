@@ -1,6 +1,6 @@
 {
-  "version": "0.11.4",
-  "sourceCommit": "ed73fed3b93d0d8aa6bfa78bfc33e2c79ca10cc0",
+  "version": "0.11.5",
+  "sourceCommit": "723635a51134558edf700c7a9696fcd1e70e2546",
   "sourceTreeDirty": true,
   "nativeRuntime": {
     "react": "19.1.0",
@@ -118,7 +118,7 @@
     },
     "docsJS": {
       "raw": 2315016,
-      "gzip": 786245
+      "gzip": 786248
     },
     "docsCSS": {
       "raw": 227690
