@@ -91,7 +91,15 @@ for(const [engine,type] of Object.entries({chromium,webkit})){
     await page.evaluate(()=>{void window.confetti({particleCount:40,flat:true,scalar:3,shapes:['square'],startVelocity:8,gravity:0,ticks:600});});await frames(page,10);
     const wide=await page.evaluate(()=>{
      const canvas=document.querySelector('canvas[data-hig-confetti]'),context=canvas.getContext('2d'),{data}=context.getImageData(0,0,canvas.width,canvas.height,{colorSpace:'display-p3'});
-     let green=null;for(let at=0;at<data.length&&!green;at+=4)if(data[at+3]>250&&data[at+1]>250&&data[at]<10)green=[data[at],data[at+1],data[at+2]];
+     // Sample the dominant green shade. Antialiased particle edges can blend with other colors.
+     const shades=new Map();
+     for(let at=0;at<data.length;at+=4){
+      if(data[at+3]<=250||data[at+1]<=250||data[at]>=10)continue;
+      const rgb=data.slice(at,at+3).join(',');
+      shades.set(rgb,(shades.get(rgb)??0)+1);
+     }
+     const dominant=[...shades].sort((a,b)=>b[1]-a[1])[0];
+     const green=dominant?dominant[0].split(',').map(Number):null;
      return {colorSpace:context.getContextAttributes().colorSpace,green};
     });
     assert.equal(wide.colorSpace,'display-p3','chromium: Display P3 canvas');

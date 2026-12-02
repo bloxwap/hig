@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.11.6
+
+- Show a yellow exit X when one long signal remains in Trend V2 on web and native.
+- Compact the Trend, Trend V2 and Trend V3 explanations, align tinted signal chips with their cards, and show an empty gray chip for no position.
+- Display the HIG package version in the documentation dock.
+
 ## 0.11.5
 
 - Update release-tooling dependency overrides to `cross-spawn` 7.1.0, `tar` 8.0.2 and patched `ws` 6.2.7, 7.5.14 and 8.23.0 releases, clearing the release-blocking High/Critical dependency advisories found after the 0.11.4 tag.

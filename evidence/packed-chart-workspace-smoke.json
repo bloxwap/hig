@@ -1,5 +1,5 @@
 {
-  "version": "0.11.5",
+  "version": "0.11.6",
   "issue": "bloxwap/hig#96",
   "evidence": "automated (local tarballs, clean temporary npm workspaces); no publication",
   "platform": "darwin arm64",

@@ -1,5 +1,5 @@
 {
-  "version": "0.11.5",
+  "version": "0.11.6",
   "issue": "bloxwap/hig#95",
   "kind": "automated browser (headless Playwright); no physical-device claim",
   "platform": "darwin arm64",
