@@ -39,6 +39,17 @@ it('decodes two state bits and lights any subset of the three clockwise arcs', (
   expect(blocks.SignalBlock).toBe(SignalBlock);
 });
 
+it('shows the exit mark for any single active long signal', () => {
+  for (const slot of [0, 1, 2]) {
+    const signals = [slot === 0, slot === 1, slot === 2] as const;
+    const view = render(<SignalBlock state={1} signals={signals} label="Long"/>);
+    const signal = screen.getByRole('img', {name: 'Exit the open position'});
+    expect(signal.dataset.state).toBe('exit');
+    expect(signal.querySelector('[data-active]')?.getAttribute('data-signal')).toBe(String(slot + 1));
+    view.unmount();
+  }
+});
+
 it('uses the semantic direction colors and makes reduced-motion arc changes immediate', () => {
   const css = readFileSync('packages/hig/react/src/styles.css', 'utf8');
   expect(css).toContain(".hig-signal-block[data-state='short'] { --hig-signal-tone:var(--hig-negative); }");

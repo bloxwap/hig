@@ -30,8 +30,11 @@ const arcs = [0, 1, 2].map(index => {
 
 /** Three converging signals around a circular long, short or exit mark, or an empty no-position disc. */
 export function SignalBlock({state, signals, label, size = 48, className, style, ...rest}: SignalBlockProps) {
-  const Symbol = symbols[state];
-  return <div {...rest} role='img' aria-label={label} className={['hig-signal-block', className].filter(Boolean).join(' ')} data-state={stateNames[state]} style={{width: size, height: size, ...style}}>
+  const singleLongSignal = state === 0b01 && signals.filter(Boolean).length === 1;
+  const displayState = singleLongSignal ? 0b11 : state;
+  const displayLabel = singleLongSignal ? 'Exit the open position' : label;
+  const Symbol = symbols[displayState];
+  return <div {...rest} role='img' aria-label={displayLabel} className={['hig-signal-block', className].filter(Boolean).join(' ')} data-state={stateNames[displayState]} style={{width: size, height: size, ...style}}>
     <svg viewBox='0 0 96 96' aria-hidden='true' focusable='false'>
       <circle className='hig-signal-disc' cx='48' cy='48' r='30'/>
       {arcs.map((path, index) => <g key={path} className='hig-signal-arc' data-signal={index + 1} data-active={signals[index] || undefined}>

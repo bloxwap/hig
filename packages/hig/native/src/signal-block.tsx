@@ -38,10 +38,13 @@ const arcMotion = {
 
 /** Three converging signals around a circular long, short or exit mark, or an empty no-position disc. */
 export function SignalBlock({state, signals, label, size = 48, style, testID, ...rest}: SignalBlockProps) {
+  const singleLongSignal = state === 0b01 && signals.filter(Boolean).length === 1;
+  const displayState = singleLongSignal ? 0b11 : state;
+  const displayLabel = singleLongSignal ? 'Exit the open position' : label;
   const colors = useColors(), fills = useFills(), reducedMotion = useReducedMotion();
-  const tone = state === 0b01 ? colors.positive : state === 0b10 ? colors.negative : state === 0b11 ? colors.warning : colors.muted;
-  const Symbol = symbols[state];
-  return <View {...rest} testID={testID} accessible accessibilityRole='image' accessibilityLabel={label} style={[{width: size, height: size}, style]}>
+  const tone = displayState === 0b01 ? colors.positive : displayState === 0b10 ? colors.negative : displayState === 0b11 ? colors.warning : colors.muted;
+  const Symbol = symbols[displayState];
+  return <View {...rest} testID={testID} accessible accessibilityRole='image' accessibilityLabel={displayLabel} style={[{width: size, height: size}, style]}>
     <Svg width={size} height={size} viewBox='0 0 96 96' accessibilityElementsHidden importantForAccessibility='no-hide-descendants'>
       <Circle cx='48' cy='48' r='30' fill={withAlpha(tone, .12)}/>
       {arcs.map(path => <Path key={path} d={path} fill='none' stroke={fills.raised} strokeWidth='4' strokeLinecap='round'/>)}
