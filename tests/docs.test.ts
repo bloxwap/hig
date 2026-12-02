@@ -5,7 +5,7 @@ import {readFileSync,existsSync,readdirSync} from 'node:fs';
 import data from '../apps/docs/src/content.json';
 import examples from '../planning/examples.json';
 it('every catalog component has both platform code and a real versioned chapter',()=>{expect(data.catalog).toHaveLength(examples.examples.length);for(const entry of data.catalog){expect(existsSync(entry.source)).toBe(true);expect(examples.examples.find(e=>e.name===entry.name)?.native).toContain('C.');expect(data.pages.some(p=>p.route===entry.route)).toBe(true);}});
-it('Trend V3 uses bare entry and exit symbols without signal rings',()=>{
+it('Trend V3 places all four states on circular backgrounds',()=>{
  const modal=examples.examples.find(entry=>entry.name==='ModalBlock');
  expect(modal?.states).toContain('trend-v3');
  const variant=modal?.variants?.['trend-v3'];
@@ -17,8 +17,8 @@ it('Trend V3 uses bare entry and exit symbols without signal rings',()=>{
   expect(source).toContain('No position → Nothing to exit');
   expect(source).not.toContain('SignalBlock');
  }
- expect(variant?.web).toContain('hig-modal-symbol');
- expect(variant?.web).not.toContain('hig-modal-icon');
+ expect(variant?.web?.match(/hig-modal-icon/g)).toHaveLength(4);
+ expect(variant?.native?.match(/borderRadius:20/g)).toHaveLength(4);
 });
 it('every generated static route is reachable with base-safe assets and metadata',()=>{for(const page of data.pages){const html=readFileSync(`apps/docs/dist/${page.route}/index.html`,'utf8');expect(html).toContain(`${basePath}/docs/`);expect(html).toContain(page.route+'/');}expect(existsSync('apps/docs/dist/catalog/index.html')).toBe(true);expect(readFileSync('apps/docs/dist/sitemap.xml','utf8')).toContain(`${origin}${basePath}/docs/components/button/`);});
 it('LLM/Markdown exports derive from the actual normative source',()=>{const text=rewriteLinks(readFileSync('docs/foundations/principles.md','utf8'),'docs/foundations/principles.md',`${origin}${basePath}`);expect(readFileSync('apps/docs/public/markdown/foundations/principles.md','utf8')).toBe(text);expect(readFileSync('apps/docs/public/llms.txt','utf8')).toContain(text);});
