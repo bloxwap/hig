@@ -119,6 +119,7 @@
     "ReceiveBlock": "blocks"
   },
   "native": {
+    "withAlpha": "@bloxwap/hig/tokens",
     "ScreenHeader": "screen-header",
     "MarketRow": "blocks",
     "AccountBlock": "blocks",
