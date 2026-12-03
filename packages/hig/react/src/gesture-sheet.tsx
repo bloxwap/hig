@@ -96,9 +96,11 @@ function useDynamicHeight(open:boolean,reducedMotion:boolean){
   const card=content?.parentElement;if(!open||!content||!card)return;
   let previous:number|null=null;
   let running:{animation:Animation;from:number;to:number;minHeight:string}|null=null;
+  const inline=typeof MutationObserver==='undefined'?null:new MutationObserver(()=>{if(card.style.height)cancel();});
   const cancel=()=>{
    if(!running)return;
    const {animation,minHeight}=running;running=null;
+   inline?.disconnect();
    animation.onfinish=animation.oncancel=null;
    animation.cancel();card.style.minHeight=minHeight;
   };
@@ -119,11 +121,11 @@ function useDynamicHeight(open:boolean,reducedMotion:boolean){
    if(from>next)card.style.minHeight=`${extent}px`;
    const animation=card.animate([{translate:`0 ${sign*(extent-from)}px`},{translate:`0 ${sign*(extent-next)}px`}],{...VIEW_SWAP,fill:'both'});
    running={animation,from,to:next,minHeight};
+   // Only watch inline height while a resize animation is active; dragging writes `transform` every frame.
+   inline?.observe(card,{attributes:true,attributeFilter:['style']});
    animation.onfinish=animation.oncancel=()=>{if(running?.animation===animation)cancel();};
   };
   const resize=typeof ResizeObserver==='undefined'?null:new ResizeObserver(measure);resize?.observe(content,{box:'border-box'});measure();
-  // `repositionInputs` writes an inline height while the keyboard is up; the sheet is then sized by it, not by its content.
-  const inline=typeof MutationObserver==='undefined'?null:new MutationObserver(()=>{if(card.style.height)cancel();});inline?.observe(card,{attributes:true,attributeFilter:['style']});
   cleanup.current=()=>{resize?.disconnect();inline?.disconnect();cancel();};
  },[open,reducedMotion]);
 }

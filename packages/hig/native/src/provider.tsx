@@ -143,7 +143,7 @@ const RaisedContext=createContext(false);
 /** Marks content that sits on a Surface, Dialog or sheet. HIG has no resting strokes, so wells inside step up one fill to stay visible. */
 export function Raised({children,raised=true}:React.PropsWithChildren<{/** `false` keeps the enclosing elevation, so a host can toggle the step without remounting its content. Default `true`. */raised?:boolean}>){const parent=useContext(RaisedContext);return <RaisedContext.Provider value={raised||parent}>{children}</RaisedContext.Provider>;}
 /** Fills for the current elevation: `well` for inputs, tracks and neutral chips; `raised` for what sits on a well (a selected segment). On the page they are `surface` and `nested`; inside a Surface, Dialog or sheet, `nested` and `border`. */
-export function useFills():{well:string;raised:string}{const colors=useContext(ColorsContext);return useContext(RaisedContext)?{well:colors.nested,raised:colors.border}:{well:colors.surface,raised:colors.nested};}
+export function useFills():{well:string;raised:string}{const c=useContext(ColorsContext),r=useContext(RaisedContext);return useMemo(()=>r?{well:c.nested,raised:c.border}:{well:c.surface,raised:c.nested},[c,r]);}
 /** The nearest HIGProvider's colour table (sRGB by default). Every HIG native component paints through this; hosts may read it for their own views. */
 export function useColors():HIGColors{return useContext(ColorsContext);}
 /** Approved Bloxwap brand colours in the host's colour space, independent of a product accent. */
@@ -152,20 +152,21 @@ export function useColorSpace():HIGColorSpace{return useContext(Context).colorSp
 export function useBrandColors():Readonly<Record<HIGTableColorRole,string>>{return colorTable(useContext(Context).colorSpace);}
 export function useMessageOverrides(){return useContext(MessagesContext);}
 /** Complete built-in copy for the nearest HIGProvider: host translations over the English defaults. */
-export function useMessages():HIGMessages{const overrides=useMessageOverrides();return useMemo(()=>({...defaultMessages,...overrides}),[overrides]);}
+export function useMessages():HIGMessages{const overrides=useMessageOverrides();return useMemo(()=>Object.keys(overrides).length===0?defaultMessages:{...defaultMessages,...overrides},[overrides]);}
 /** Controlled values never silently switch to internal state. `intent: null` commits without provider feedback. */
 export function useControllable<T>(value:T|undefined,initial:T,onChange?: (value:T)=>void,intent:FeedbackIntent|null='selection'):[T,(next:T)=>void]{
  const [internal,setInternal]=useState(initial);const controlled=useRef(value!==undefined).current,last=useRef(initial),warned=useRef(false);
  if(controlled&&value!==undefined)last.current=value;
  const current=controlled?last.current:internal;
+ last.current=current;
  useEffect(()=>{if((value!==undefined)!==controlled&&!warned.current){warned.current=true;if(process.env.NODE_ENV!=='production')console.warn('HIG controlled state cannot change ownership after mount. Remount to reset it.');}},[controlled,value]);
  const feedback=useContext(FeedbackContext);const id=useId();const sequence=useRef(0);const pending=useRef<{value:T}|null>(null);
  useEffect(()=>{const request=pending.current;if(!request)return;pending.current=null;if(intent&&Object.is(current,request.value)){try{feedback?.emit({id:`${id}/${++sequence.current}`,source:id,intent,origin:'native'});}catch{/* Effects remain optional. */}}});
  const change=useCallback((next:T)=>{
-  if(Object.is(current,next))return;
+  if(Object.is(last.current,next))return;
   pending.current={value:next};
   if(!controlled)setInternal(next);
   onChange?.(next);
- },[controlled,current,onChange]);
+ },[controlled,onChange]);
  return [current,change];
 }

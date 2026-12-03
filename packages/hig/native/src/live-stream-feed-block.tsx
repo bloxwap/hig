@@ -1,4 +1,4 @@
-import React,{useEffect,useLayoutEffect,useRef,useState} from 'react';
+import React,{useCallback,useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {feedEnterDuration,feedFadeDuration,feedFrame,type LiveStreamChatMessage,type LiveStreamFeedBlockProps} from '@bloxwap/hig/contracts/live-stream';
 export type {LiveStreamFeedBlockProps,LiveStreamChatMessage,LiveStreamPlatform} from '@bloxwap/hig/contracts/live-stream';
 export {platformColors,platformIcons,platformMarks} from '@bloxwap/hig/contracts/live-stream';
@@ -48,7 +48,7 @@ export function LiveStreamFeedBlock({label,messages,maxVisible,lineDuration}:Liv
   if(next===undefined)return;
   const timer=setTimeout(()=>tick(count=>count+1),Math.max(0,next-Date.now()));
   return ()=>clearTimeout(timer);
- });
+ },[next]);
  const ids=lines.map(line=>line.message.id).join('\n');
  // New lines land at the bottom: start the list lower by their height, so they rise from under the edge and push the rest up.
  useLayoutEffect(()=>{
@@ -62,7 +62,7 @@ export function LiveStreamFeedBlock({label,messages,maxVisible,lineDuration}:Liv
   animation.start();
   return ()=>animation.stop();
  },[ids,reduced,rise]);
- const measure=(height:number)=>{if(height>0)rowHeight.current=height;};
+ const measure=useCallback((height:number)=>{if(height>0)rowHeight.current=height;},[]);
  return <View pointerEvents='none' accessibilityLabel={label} accessibilityLiveRegion='polite' style={{position:'absolute',left:0,right:0,bottom:0,padding:8,overflow:'hidden'}}>
   <Animated.View style={{gap:lineGap,alignItems:'flex-start',transform:[{translateY:rise}]}}>
    {lines.map(({message,opacity})=><FeedRow key={message.id} message={message} opacity={opacity} reduced={reduced} onHeight={measure}/>)}

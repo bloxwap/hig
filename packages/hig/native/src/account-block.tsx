@@ -109,16 +109,24 @@ export function accountRows(assets:readonly AccountAsset[],pinnedSymbol:string=u
  }
  const values=Float64Array.from(groups.keys()).sort();
  const rest:AccountAsset[]=[];
- let compare:((a:string,b:string)=>number)|undefined;
+ const compareNames=defaultNameCompare();
  for(let i=values.length-1;i>=0;i--){
   const group=groups.get(values[i])!;
   if(!Array.isArray(group)){rest.push(group);continue;}
-  compare??=typeof Intl!=='undefined' && typeof Intl.Collator==='function'?new Intl.Collator().compare:(a,b)=>a.localeCompare(b);
-  const compareNames=compare;
   group.sort((a,b)=>compareNames(a.name,b.name));
   for(const asset of group)rest.push(asset);
  }
  return {pinned,rest};
+}
+let cachedCollatorCtor:typeof Intl.Collator|undefined;
+let cachedNameCompare:((a:string,b:string)=>number)|undefined;
+function defaultNameCompare():(a:string,b:string)=>number{
+ const ctor=typeof Intl!=='undefined'&&typeof Intl.Collator==='function'?Intl.Collator:undefined;
+ if(!cachedNameCompare||ctor!==cachedCollatorCtor){
+  cachedCollatorCtor=ctor;
+  cachedNameCompare=ctor?new ctor().compare:(a,b)=>a.localeCompare(b);
+ }
+ return cachedNameCompare;
 }
 const sum=(assets:readonly AccountAsset[]):number|null=>{let total=0;for(const asset of assets){const value=assetValue(asset);if(value==null||!Number.isFinite(value))return null;total+=value;}return Number.isFinite(total)?total:null;};
 /** A section's total: its own `total`, or the sum of its asset values. */

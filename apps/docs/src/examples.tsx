@@ -64,6 +64,7 @@ const BlocksPositionsBlockExamples=lazy(()=>import('./example-groups/blocks-posi
 const BlocksClaimRewardBlockExamples=lazy(()=>import('./example-groups/blocks-claim-reward-block').then(module=>({default:module.Example})));
 const BlocksAdvancedBlockExamples=lazy(()=>import('./example-groups/blocks-advanced-block').then(module=>({default:module.Example})));
 const BlocksReceiveBlockExamples=lazy(()=>import('./example-groups/blocks-receive-block').then(module=>({default:module.Example})));
+const BlocksLiveActivityBlockExamples=lazy(()=>import('./example-groups/blocks-live-activity-block').then(module=>({default:module.Example})));
 const previews:Record<string,React.ComponentType<Props>>={
   "Button": ButtonExamples,
   "IconButton": ButtonExamples,
@@ -173,6 +174,7 @@ const previews:Record<string,React.ComponentType<Props>>={
   "ClaimRewardBlock": BlocksClaimRewardBlockExamples,
   "AdvancedBlock": BlocksAdvancedBlockExamples,
   "ReceiveBlock": BlocksReceiveBlockExamples,
+  "LiveActivityBlock": BlocksLiveActivityBlockExamples,
 };
 export const Example=React.memo(function Example(props:Props){
  const Preview=previews[props.name];

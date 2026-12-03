@@ -105,14 +105,19 @@ export function OutcomeChart({summary,paused=false,outcomes,feed=championsLeague
  const percent=useMemo(()=>new Intl.NumberFormat(locale,{style:'percent',maximumFractionDigits:0}),[locale]);
  // Where each capsule rests: at its outcome's chance, moved apart from close neighbors.
  // The ladder zooms to the range the chances occupy, and holds still until one leaves it.
- const held=useRef<OutcomeScale|null>(null),chances=shown.map(outcome=>outcomeChance(outcome.price));
- const scale=outcomeScale(chances,held.current??undefined);
- // Only a ladder fitted to real chances is worth holding; the whole ladder shown while waiting is not.
- held.current=chances.some(chance=>chance!=null)?scale:null;
+ const held=useRef<OutcomeScale|null>(null);
+ const chances=useMemo(()=>shown.map(outcome=>outcomeChance(outcome.price)),[shown]);
+ const scale=useMemo(()=>{
+  const next=outcomeScale(chances,held.current??undefined);
+  // Only a ladder fitted to real chances is worth holding; the whole ladder shown while waiting is not.
+  held.current=chances.some(chance=>chance!=null)?next:null;
+  return next;
+ },[chances]);
  const ticks=useMemo(()=>outcomeTicks(scale),[scale]);
  const gridRows=useMemo(()=>ticks.map(chance=>outcomeY(chance,height,INSET,scale)),[ticks,height,scale]);
- const bounds=labelBounds(height,CAPSULE,targetLabelInsets);
- const rest=capsuleCenters(shown.map(outcome=>outcomeY(outcomeChance(outcome.price)??scale.low,height,INSET,scale)),height,CAPSULE,6,false,bounds);
+ const insetTop=targetLabelInsets?.top,insetBottom=targetLabelInsets?.bottom;
+ const bounds=useMemo(()=>labelBounds(height,CAPSULE,insetTop===undefined&&insetBottom===undefined?undefined:{top:insetTop,bottom:insetBottom}),[height,insetTop,insetBottom]);
+ const rest=useMemo(()=>capsuleCenters(chances.map(chance=>outcomeY(chance??scale.low,height,INSET,scale)),height,CAPSULE,6,false,bounds),[chances,height,scale,bounds]);
  // The frame loop reads the newest props without restarting, so a re-render never clears the trails.
  const settings=useRef({shown,rest,scale,gridRows,colors,reducedMotion});
  const eased=useRef(new Map<string,{tween:ReturnType<typeof priceTween>;value:number;ticks:AltimeterTick[]}>());
@@ -154,11 +159,16 @@ export function OutcomeChart({summary,paused=false,outcomes,feed=championsLeague
   const observer=typeof ResizeObserver==='undefined'?undefined:new ResizeObserver(entries=>{width=entries[0].contentRect.width;});
   observer?.observe(container);
   const tracks=eased.current;
+  let lastShown:readonly Outcome[]|undefined;
+  const trails:OutcomeTrail[]=[];
   const step=(now:number)=>{
    const {shown,scale,gridRows,colors,reducedMotion}=settings.current,sample=now-sampled>=ALTIMETER_SAMPLE_MS,keep=(Math.max(width,0)/ALTIMETER_FLOW_PX)*1000+2000;
    // After a pause (a hidden tab stops the frames) the trails start flat again, so no line bridges the gap.
    if(sample&&now-sampled>2000)for(const track of tracks.values())track.ticks=[];
-   for(const id of tracks.keys())if(!shown.some(outcome=>outcome.id===id))tracks.delete(id);
+   if(shown!==lastShown){
+    lastShown=shown;
+    for(const id of tracks.keys())if(!shown.some(outcome=>outcome.id===id))tracks.delete(id);
+   }
    for(const outcome of shown){
     const target=outcomeChance(outcome.price);
     if(target==null){tracks.delete(outcome.id);continue;}
@@ -176,7 +186,12 @@ export function OutcomeChart({summary,paused=false,outcomes,feed=championsLeague
    if(surface.width!==w)surface.width=w;
    if(surface.height!==h)surface.height=h;
    context.setTransform(ratio,0,0,ratio,0,0);
-   drawOutcomes(context,{width,height,now,phase:reducedMotion?0:gridPhase(now),grid:colors.nested,scale,gridRows,trails:shown.flatMap((outcome,index)=>{const track=tracks.get(outcome.id);return track?[{color:outcome.color??outcomeColors[index%outcomeColors.length],ticks:track.ticks,value:track.value,capsule:centers[index]}]:[];})});
+   trails.length=0;
+   for(let index=0;index<shown.length;index++){
+    const outcome=shown[index]!,track=tracks.get(outcome.id);
+    if(track)trails.push({color:outcome.color??outcomeColors[index%outcomeColors.length],ticks:track.ticks,value:track.value,capsule:centers[index]!});
+   }
+   drawOutcomes(context,{width,height,now,phase:reducedMotion?0:gridPhase(now),grid:colors.nested,scale,gridRows,trails});
   };
   const frames=visibleFrames(container,step,initiallyPaused.current);
   pauseFrames.current=frames.setPaused;
@@ -190,10 +205,10 @@ export function OutcomeChart({summary,paused=false,outcomes,feed=championsLeague
     ?<p role='status' style={{position:'absolute',inset:0,margin:0,display:'grid',placeItems:'center',color:colors.muted,fontFamily:'var(--hig-font-sans, inherit)'}}>{stale?(messages.stale??en.stale):(messages.loadingChart??en.loadingChart)}</p>
     :<>
      <svg aria-hidden width={PAD} height={height} viewBox={`0 0 ${PAD} ${height}`} style={{position:'absolute',left:0,top:0}}>
-      {ticks.map(tick=>{const y=outcomeY(tick,height,INSET,scale);return <line key={tick} x1={PAD-8} x2={PAD} y1={y} y2={y} stroke={colors.muted} strokeWidth={1} strokeLinecap='round' opacity={.75}/>;})}
+      {ticks.map((tick,index)=>{const y=gridRows[index]!;return <line key={tick} x1={PAD-8} x2={PAD} y1={y} y2={y} stroke={colors.muted} strokeWidth={1} strokeLinecap='round' opacity={.75}/>;})}
      </svg>
      <svg aria-hidden data-hig-outcome-ladder width={LADDER} height={height} viewBox={`0 0 ${LADDER} ${height}`} style={{position:'absolute',right:0,top:0}}>
-      {ticks.map(tick=>{const y=outcomeY(tick,height,INSET,scale);return <g key={tick} opacity={.75}>
+      {ticks.map((tick,index)=>{const y=gridRows[index]!;return <g key={tick} opacity={.75}>
        <text x={LADDER-PAD-14} y={y} textAnchor='end' dominantBaseline='central' fill={colors.muted} fontSize={13}>{percent.format(tick)}</text>
        <line x1={LADDER-PAD} x2={LADDER-PAD+8} y1={y} y2={y} stroke={colors.muted} strokeWidth={1} strokeLinecap='round'/>
       </g>;})}

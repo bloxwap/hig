@@ -30,10 +30,12 @@ export const NumberReadout=React.memo(function NumberReadout({value,options,form
  const display=reading+staleSuffix;
  return <Text accessibilityLabel={label?`${label}: ${display}`:undefined} testID={testID} maxFontSizeMultiplier={maxFontSizeMultiplier} style={textStyle}>{display}</Text>;
 });
+const usdOpt:Intl.NumberFormatOptions={style:'currency',currency:'USD'};
+const pctOpt:Intl.NumberFormatOptions={maximumFractionDigits:3,style:'percent'};
 export function Usd(props:NumberProps){return <MemoizedUsd {...props}/>;}
-const MemoizedUsd=React.memo(function Usd(props:NumberProps){return <NumberReadout {...props} options={{style:'currency',currency:'USD',...props.options}}/>;});
+const MemoizedUsd=React.memo(function Usd(p:NumberProps){return <NumberReadout {...p} options={p.options?{...usdOpt,...p.options}:usdOpt}/>;});
 export function Percent(props:NumberProps){return <MemoizedPercent {...props}/>;}
-const MemoizedPercent=React.memo(function Percent(props:NumberProps){return <NumberReadout {...props} value={props.value==null?props.value:props.value/100} options={{maximumFractionDigits:Math.max(3,props.options?.minimumFractionDigits??0),...props.options,style:'percent'}}/>;});
+const MemoizedPercent=React.memo(function Percent(p:NumberProps){return <NumberReadout {...p} value={p.value==null?p.value:p.value/100} options={p.options?{maximumFractionDigits:Math.max(3,p.options.minimumFractionDigits??0),...p.options,style:'percent'}:pctOpt}/>;});
 export function Metric({label,value}: {label:string;value:React.ReactNode}){return <Surface><Text>{label}</Text>{value}</Surface>;}
 export const Stat=Metric;
 export function Row({children}:React.PropsWithChildren){return <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',flexWrap:'wrap',gap:12,paddingVertical:12}}>{children}</View>;}

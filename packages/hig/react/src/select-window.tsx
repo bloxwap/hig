@@ -1,4 +1,4 @@
-import React,{useEffect,useMemo,useState} from 'react';
+import React,{useEffect,useMemo,useRef,useState} from 'react';
 import type {ChoicesProps} from './selection.js';
 
 import {rowMeasurements} from './row-measurements.js';
@@ -11,41 +11,38 @@ export function SelectWindow({options,active,list,renderOption}:{
  options:ChoicesProps['options'];active:number;list:React.RefObject<HTMLDivElement|null>;
  renderOption:(option:ChoicesProps['options'][number],index:number)=>React.ReactElement;
 }){
- const [viewport,setViewport]=useState({top:0,height:320});
- const [,refresh]=useState(0);
  const rows=useMemo(()=>rowMeasurements(options.length,estimate),[options]);
- const start=Math.max(0,rows.rowAt(viewport.top)-overscan);
- const end=Math.min(options.length,rows.rowAt(viewport.top+viewport.height)+1+overscan);
+ const [range,setRange]=useState({start:0,end:12});
+ const [,refresh]=useState(0);
+ const start=Math.min(range.start,options.length),end=Math.min(range.end,options.length);
+ const rowObs=useRef<ResizeObserver|null>(null);
  useEffect(()=>{
-  const popup=list.current;
-  if(!popup)return;
+  const popup=list.current;if(!popup)return;
   let frame=0;
   const sample=()=>{
    frame=0;
-   const top=Math.max(0,popup.scrollTop-popup.clientTop),height=popup.clientHeight;
-   setViewport(previous=>previous.top===top&&previous.height===height?previous:{top,height});
+   const top=Math.max(0,popup.scrollTop-popup.clientTop),h=popup.clientHeight||320;
+   const s=Math.max(0,rows.rowAt(top)-overscan),e=Math.min(options.length,rows.rowAt(top+h)+1+overscan);
+   setRange(p=>p.start===s&&p.end===e?p:{start:s,end:e});
   };
   const schedule=()=>{if(!frame)frame=requestAnimationFrame(sample);};
   popup.addEventListener('scroll',schedule,{passive:true});
-  const observer=typeof ResizeObserver==='undefined'?undefined:new ResizeObserver(schedule);
-  observer?.observe(popup);schedule();
-  return ()=>{cancelAnimationFrame(frame);observer?.disconnect();popup.removeEventListener('scroll',schedule);};
- },[list]);
+  const hasRO=typeof ResizeObserver!=='undefined';
+  const observer=hasRO?new ResizeObserver(schedule):undefined;
+  observer?.observe(popup);sample();
+  const ro=hasRO?new ResizeObserver(entries=>{
+   let changed=false;
+   for(const e of entries){const i=Number(e.target.getAttribute('aria-posinset'))-1,h=e.borderBoxSize[0]?.blockSize;if(h>0&&options[i]&&rows.measure(i,h))changed=true;}
+   if(changed)refresh(v=>v+1);
+  }):null;
+  rowObs.current=ro;
+  return ()=>{cancelAnimationFrame(frame);observer?.disconnect();ro?.disconnect();rowObs.current=null;popup.removeEventListener('scroll',schedule);};
+ },[list,options,rows]);
  const pinned=active>=0&&active<options.length&&(active<start||active>=end)?active:-1;
  useEffect(()=>{
-  if(!list.current||typeof ResizeObserver==='undefined')return;
-  const observer=new ResizeObserver(entries=>{
-   let changed=false;
-   for(const entry of entries){
-    const index=Number(entry.target.getAttribute('aria-posinset'))-1;
-    const height=entry.borderBoxSize[0]?.blockSize;
-    if(height>0&&options[index]&&rows.measure(index,height))changed=true;
-   }
-   if(changed)refresh(value=>value+1);
-  });
-  list.current.querySelectorAll('[role="option"]').forEach(row=>observer.observe(row));
-  return ()=>observer.disconnect();
- },[list,options,rows,start,end,pinned]);
+  const o=rowObs.current,box=list.current;if(!o||!box)return;
+  o.disconnect();box.querySelectorAll('[role="option"]').forEach(n=>o.observe(n));
+ },[list,options,start,end,pinned]);
  const indices=Array.from({length:end-start},(_,index)=>start+index);
  if(pinned>=0&&pinned<start)indices.unshift(pinned);
  if(pinned>=end)indices.push(pinned);

@@ -51,13 +51,14 @@ function useMergedRef<T>(...refs:(React.Ref<T>|undefined)[]){
  const latest=useRef(refs);latest.current=refs;
  return useCallback((node:T|null)=>{for(const ref of latest.current){if(typeof ref==='function')ref(node);else if(ref)(ref as React.RefObject<T|null>).current=node;}},[]);
 }
+const tokenBalanceOptions:Intl.NumberFormatOptions={maximumFractionDigits:6};
 const TokenWindow=React.memo(RowWindow) as typeof RowWindow;
 const TokenPickerButton=React.memo(function TokenPickerButton({token,index,active,isSelected,selectedLabel,onSelect,setActive,tokenRowProps,zeroBalances}:
  Pick<PickerListProps,'onSelect'|'tokenRowProps'|'zeroBalances'>&{token:SwapToken;index:number;active:boolean;isSelected:boolean;selectedLabel:string;setActive:(index:number)=>void}){
- return <button {...rowAttributes(tokenRowProps?.(token))} type='button' className='hig-swap-row' data-active={active} data-selected={isSelected||undefined} aria-current={isSelected||undefined} onClick={()=>onSelect(token)} onPointerMove={()=>setActive(index)}>
+ return <button {...rowAttributes(tokenRowProps?.(token))} type='button' className='hig-swap-row' data-active={active} data-selected={isSelected||undefined} aria-current={isSelected||undefined} onClick={()=>onSelect(token)} onPointerMove={()=>{if(!active)setActive(index);}}>
   <TokenIcon token={token}/>
   <span className='hig-swap-row-text'><strong>{token.name}</strong><span>{token.detail??token.chain}{isSelected?' · '+selectedLabel:''}</span></span>
-  {showBalance(token,zeroBalances)&&<span className='hig-swap-row-balance'><strong><SwapNumber value={token.balance} options={{maximumFractionDigits:6}} suffix={token.unitsSuffix}/></strong>{(token.price??0)>0&&<SwapNumber {...usdNumber((token.balance??0)*(token.price??0))}/>}</span>}
+  {showBalance(token,zeroBalances)&&<span className='hig-swap-row-balance'><strong><SwapNumber value={token.balance} options={tokenBalanceOptions} suffix={token.unitsSuffix}/></strong>{(token.price??0)>0&&<SwapNumber {...usdNumber((token.balance??0)*(token.price??0))}/>}</span>}
   <PressDecoration kind='row'/>
  </button>;
 });

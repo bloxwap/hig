@@ -1,48 +1,43 @@
 // Display formatting for numbers, clocks and countdowns. Components that draw figures import this module; `./environment.js` holds
 // what every provider needs.
 const defaultNumberOptions: Intl.NumberFormatOptions = Object.freeze({});
+const defaultLeverageOptions: Intl.NumberFormatOptions = Object.freeze({style: 'decimal', maximumFractionDigits: 2});
+const defaultTickerOptions: Intl.NumberFormatOptions = Object.freeze({style: 'decimal'});
 const numberFormatters = new Map<string, Intl.NumberFormat>();
 let formatterConstructor: typeof Intl.NumberFormat | undefined;
 
-function numberFormatter(locale: string, options: Intl.NumberFormatOptions): Intl.NumberFormat {
- const ctor = Intl.NumberFormat;
- if (ctor !== formatterConstructor) {
-  numberFormatters.clear();
-  formatterConstructor = ctor;
- }
- let key: string;
- if (options === defaultNumberOptions && typeof locale === 'string') {
-  key = 'default:' + locale;
- } else {
-  const prototype = Object.getPrototypeOf(options);
-  if (typeof locale !== 'string' || (prototype !== Object.prototype && prototype !== null)) return new ctor(locale, options);
+function put<K, V>(m: Map<K, V>, k: K, v: V, n = 64): V {
+ if (m.size >= n) m.delete(m.keys().next().value!);
+ m.set(k, v);
+ return v;
+}
 
-  // Snapshot primitive options so callers can reuse or mutate their options object.
-  const parts: unknown[] = [locale];
-  for (const name of Object.getOwnPropertyNames(options)) {
-   const descriptor = Object.getOwnPropertyDescriptor(options, name)!;
-   if (!('value' in descriptor)) return new ctor(locale, options);
-   const value = descriptor.value;
-   if (value === undefined) continue;
-   if (typeof value !== 'string' && typeof value !== 'boolean' && !(typeof value === 'number' && Number.isFinite(value))) return new ctor(locale, options);
-   parts.push(name, value);
-  }
-  if (parts.length === 1) {
-   key = 'default:' + locale;
-  } else if (parts.length === 5 && parts[1] === 'style' && parts[2] === 'currency'
-    && parts[3] === 'currency' && typeof parts[4] === 'string' && parts[4].length === 3) {
-   // The fixed-width currency code keeps this key unambiguous for every locale.
-   key = 'currency:' + parts[4] + locale;
-  } else {
-   key = JSON.stringify(parts);
-  }
+function optionsParts(s: unknown[], o: object): unknown[] | null {
+ const p = Object.getPrototypeOf(o);
+ if (p !== Object.prototype && p !== null) return null;
+ for (const k of Object.getOwnPropertyNames(o)) {
+  const d = Object.getOwnPropertyDescriptor(o, k)!;
+  if (!('value' in d)) return null;
+  const v = d.value;
+  if (v !== undefined) { if (typeof v !== 'string' && typeof v !== 'boolean' && !(typeof v === 'number' && Number.isFinite(v))) return null; s.push(k, v); }
  }
- const cached = numberFormatters.get(key);
- if (cached) return cached;
- const formatter = new ctor(locale, options);
- if (numberFormatters.size >= 64) numberFormatters.delete(numberFormatters.keys().next().value!);
- numberFormatters.set(key, formatter);
- return formatter;
+ return s;
+}
+
+function numberFormatter(l: string, o: Intl.NumberFormatOptions): Intl.NumberFormat {
+ const C = Intl.NumberFormat;
+ if (C !== formatterConstructor) { numberFormatters.clear(); formatterConstructor = C; }
+ if (typeof l !== 'string') return new C(l, o);
+ let k: string;
+ if (o === defaultNumberOptions) k = 'd:' + l;
+ else if (o === defaultLeverageOptions) k = 'l:' + l;
+ else if (o === defaultTickerOptions) k = 't:' + l;
+ else {
+  const p = optionsParts([l], o);
+  if (!p) return new C(l, o);
+  k = p.length === 1 ? 'd:' + l : p.length === 5 && p[1] === 'style' && p[2] === 'currency' && p[3] === 'currency' && typeof p[4] === 'string' && p[4].length === 3 ? 'c:' + p[4] + l : JSON.stringify(p);
+ }
+ return numberFormatters.get(k) ?? put(numberFormatters, k, new C(l, o));
 }
 /**
  * Display only. Keep raw decimal strings in transaction logic. A `signDisplay` the runtime's Intl ignores (Hermes on iOS draws
@@ -120,40 +115,30 @@ export function formatSignedNumber(value: number | null | undefined, locale = 'e
  return `${minusSign.test(sign)?sign.replace(minusSign,'+'):'+'}${absolute??formatter.format(magnitude)}`;
 }
 /** Leverage multiplier display (`10×`). Never percent-styled; the `×` suffix is untranslated. Unknown → `—`. */
-export function formatLeverage(value: number | null | undefined, locale = 'en-US', options: Intl.NumberFormatOptions = {maximumFractionDigits: 2}): string {
- const amount = formatNumber(value, locale, {...options, style: 'decimal'});
+export function formatLeverage(value: number | null | undefined, locale = 'en-US', options?: Intl.NumberFormatOptions): string {
+ const amount = formatNumber(value, locale, options === undefined ? defaultLeverageOptions : {...options, style: 'decimal'});
  return amount === '—' ? amount : `${amount}×`;
 }
 /** Amount followed by an untranslated ticker such as `USDC` (not an ISO 4217 currency), joined by a no-break space. Unknown → `—`. */
-export function formatTicker(value: number | null | undefined, ticker: string, locale = 'en-US', options: Intl.NumberFormatOptions = {}): string {
- const amount = formatNumber(value, locale, {...options, style: 'decimal'});
+export function formatTicker(value: number | null | undefined, ticker: string, locale = 'en-US', options?: Intl.NumberFormatOptions): string {
+ const amount = formatNumber(value, locale, options === undefined ? defaultTickerOptions : {...options, style: 'decimal'});
  return amount === '—' ? amount : `${amount}\u00a0${ticker}`;
 }
 const clockFormatters = new Map<string, Intl.DateTimeFormat>();
 let clockConstructor: typeof Intl.DateTimeFormat | undefined;
-
-function defaultClockFormatter(locale: string, timeZone: string): Intl.DateTimeFormat {
- const ctor = Intl.DateTimeFormat;
- if (clockConstructor !== ctor) {
-  clockFormatters.clear();
-  clockConstructor = ctor;
- }
- const key = JSON.stringify([locale, timeZone]);
- const cached = clockFormatters.get(key);
- if (cached) return cached;
- const formatter = new ctor(locale, {timeZoneName: 'short', hour: 'numeric', minute: '2-digit', timeZone});
- if (clockFormatters.size >= 64) clockFormatters.delete(clockFormatters.keys().next().value!);
- clockFormatters.set(key, formatter);
- return formatter;
+function clockFormatter(l: string, tz: string, o?: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+ const C = Intl.DateTimeFormat;
+ if (clockConstructor !== C) { clockFormatters.clear(); clockConstructor = C; }
+ const p = o === undefined ? null : typeof l === 'string' && typeof tz === 'string' ? optionsParts([l, tz], o) : undefined;
+ if (o !== undefined && !p) return new C(l, {timeZoneName: 'short', ...o, timeZone: tz});
+ const k = o === undefined ? `${l}\0${tz}` : JSON.stringify(p);
+ return clockFormatters.get(k) ?? put(clockFormatters, k, new C(l, o === undefined ? {timeZoneName: 'short', hour: 'numeric', minute: '2-digit', timeZone: tz} : {timeZoneName: 'short', ...o, timeZone: tz}));
 }
 /** Clock display for funding and other protocol instants. The host must name the zone; the zone name is always shown. Unknown → `—`. */
 export function formatZonedTime(value: Date | number | null | undefined, locale: string, timeZone: string, options?: Intl.DateTimeFormatOptions): string {
  const time = value instanceof Date ? value.getTime() : value;
  if (time == null || !Number.isFinite(time) || Math.abs(time)>8640000000000000) return '—';
- try {
-  const formatter = options === undefined ? defaultClockFormatter(locale, timeZone) : new Intl.DateTimeFormat(locale, {timeZoneName: 'short', ...options, timeZone});
-  return formatter.format(time);
- } catch { return '—'; }
+ try { return clockFormatter(locale, timeZone, options).format(time); } catch { return '—'; }
 }
 /** Font 0.1.2 publishes CSS/Next loaders, native faces are derived by the optional pinned HIG font generator. */
 /** Formats one unit with Intl (`2 hours`, `1d`), falling back to plain digits and the unit name where the runtime lacks unit formatting. */
@@ -178,9 +163,7 @@ function countdownWords(total:number,days:number,hours:number,minutes:number,loc
  if(!formats){
   let list:Intl.ListFormat|null=null;
   try{if(listConstructor)list=new listConstructor(locale,{style:'narrow',type:'unit'});}catch{/* Use comma-separated units on older runtimes. */}
-  formats={list,readings:new Map()};
-  if(countdownLocales.size>=16)countdownLocales.delete(countdownLocales.keys().next().value!);
-  countdownLocales.set(locale,formats);
+  formats=put(countdownLocales,locale,{list,readings:new Map()},16);
  }
  // Sub-minute clocks speak seconds. All other readings are identical for one whole minute.
  const bucket=total<60?total:Math.floor(total/60)*60;
@@ -193,10 +176,7 @@ function countdownWords(total:number,days:number,hours:number,minutes:number,loc
  ].filter(Boolean);
  let spoken:string;
  try{spoken=formats.list?formats.list.format(words):words.join(', ');}catch{spoken=words.join(', ');}
- const result={spoken,dayPrefix:days?formatUnit(days,'day',locale,'narrow')+' ':''};
- if(formats.readings.size>=128)formats.readings.delete(formats.readings.keys().next().value!);
- formats.readings.set(bucket,result);
- return result;
+ return put(formats.readings,bucket,{spoken,dayPrefix:days?formatUnit(days,'day',locale,'narrow')+' ':''},128);
 }
 /**
  * Time left until a market opens, rounded up to the second. `visible` is a clock: `2:14:33`, or `1d 04:12:09` past a day.

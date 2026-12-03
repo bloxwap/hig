@@ -315,6 +315,8 @@ function SwapStage({view,children}:React.PropsWithChildren<{view:SwapView}>){
  const shown=useRef(view),travel=useRef(0);
  const [slide]=useState(()=>new Animated.Value(1));
  if(shown.current!==view)travel.current=(viewDepth(view)>=viewDepth(shown.current)?1:-1)*(direction==='rtl'?-1:1);
+ const travelOffset=travel.current*48;
+ const stageStyle=useMemo(()=>({opacity:slide,transform:[{translateX:slide.interpolate({inputRange:[0,1],outputRange:[travelOffset,0]})}]}),[slide,travelOffset]);
  useEffect(()=>{
   const changed=shown.current!==view;
   shown.current=view;
@@ -326,7 +328,7 @@ function SwapStage({view,children}:React.PropsWithChildren<{view:SwapView}>){
   return ()=>animation.stop();
  },[view,reducedMotion,slide]);
  return <View testID='swap-stage'>
-  <Animated.View style={{opacity:slide,transform:[{translateX:slide.interpolate({inputRange:[0,1],outputRange:[travel.current*48,0]})}]}}>{children}</Animated.View>
+  <Animated.View style={stageStyle}>{children}</Animated.View>
  </View>;
 }
 

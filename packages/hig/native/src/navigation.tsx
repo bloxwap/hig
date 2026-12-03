@@ -1,7 +1,7 @@
 import {usePickerWindow} from './picker-flat-list.js';
 import {memoizedRenderer} from './flat-list-options.js';
 import {assertUniqueKeys,paginationValue} from '@bloxwap/hig/contracts/invariants';
-import React,{useEffect,useRef,useState} from 'react';
+import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {Animated,Easing,FlatList,Platform,Pressable,View,useWindowDimensions} from 'react-native';
 import {tokens} from '@bloxwap/hig/tokens';
 import {ChevronIcon} from './icons.js';
@@ -25,10 +25,11 @@ export function Accordion({title,children,open,onOpenChange}:React.PropsWithChil
   animation.start();
   return ()=>animation.stop();
  },[current,reducedMotion,progress]);
+ const chevronStyle=useMemo(()=>({transform:[{rotate:progress.interpolate({inputRange:[0,1],outputRange:['0deg','180deg']})}]}),[progress]);
  return <Surface style={{padding:0}}>
   <Pressable accessibilityRole='button' accessibilityState={{expanded:current}} aria-expanded={current} onPress={()=>set(!current)} style={({pressed})=>({direction,flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:tokens.space.md,minHeight:48,padding:tokens.space.xl,opacity:pressed?.85:1})}>
    <Text style={{flex:1,minWidth:0,fontWeight:'600'}}>{title}</Text>
-   <Animated.View style={{transform:[{rotate:progress.interpolate({inputRange:[0,1],outputRange:['0deg','180deg']})}]}}><ChevronIcon color={colors.muted}/></Animated.View>
+   <Animated.View style={chevronStyle}><ChevronIcon color={colors.muted}/></Animated.View>
   </Pressable>
   {current&&<Animated.View style={{opacity:reducedMotion?1:progress,paddingHorizontal:tokens.space.xl,paddingBottom:tokens.space.xl}}>{children}</Animated.View>}
  </Surface>;
