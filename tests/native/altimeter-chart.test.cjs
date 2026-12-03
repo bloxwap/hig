@@ -1,7 +1,7 @@
 const React=require('react');
 const {create,act}=require('react-test-renderer');
 const {AppState,Platform}=require('react-native');
-const {Stop,Path,Text:SvgText}=require('react-native-svg');
+const {Stop,Path,Line,Text:SvgText}=require('react-native-svg');
 const {nativeSrgb}=require('@bloxwap/hig/tokens');
 const {AltimeterChart}=require('../../packages/hig/native/src/chart');
 const {NumberFlow}=require('../../packages/hig/native/src/animated-number');
@@ -385,4 +385,200 @@ describe('the ladder motion blur',()=>{
   expect(gpuLayers()).toHaveLength(0);
   expect(ladderRows().length).toBeGreaterThan(0);
  });
+});
+
+// Where something drawn sits on the chart: its own top and every transform between it and the chart's view.
+const chartTop=node=>{
+ let top=0;
+ for(let at=node;at&&at!==chartView();at=at.parent){
+  if(typeof at.type!=='string')continue;
+  for(const style of [at.props.style].flat(Infinity).filter(Boolean)){
+   if(typeof style.top==='number')top+=style.top;
+   for(const part of style.transform??[])if('translateY' in part)top+=part.translateY;
+  }
+ }
+ return top;
+};
+const targetText=color=>root.root.findAllByType(SvgText).filter(text=>text.props.fill===color&&text.props.stroke===undefined)[0];
+const targetRule=color=>root.root.findAllByType(Line).filter(line=>line.props.stroke===color)[0];
+const labelTop=color=>chartTop(targetText(color)),lineTop=color=>chartTop(targetRule(color))+2;
+/**
+ * Runs `test` with the UI thread's clock in hand. `display(now,props)` is one display frame at chart time `now` with no frame
+ * from the driver, so React draws only what it last drew; `drive(now,props)` is a frame of the driver's.
+ */
+function onDisplayFrames(test){
+ const reanimated=require('react-native-reanimated');
+ let tick;
+ jest.spyOn(reanimated,'useFrameCallback').mockImplementation(callback=>{tick=callback;return {setActive:jest.fn()};});
+ jest.useFakeTimers({now:5_000_000,doNotFake:['requestAnimationFrame','cancelAnimationFrame']});
+ const display=(now,props)=>{
+  jest.setSystemTime(4_999_000+now);
+  act(()=>{tick({timestamp:89_000+now,timeSincePreviousFrame:8,timeSinceFirstFrame:now-1000});});
+  act(()=>root.update(tree(props)));
+ };
+ const drive=(now,props)=>{jest.setSystemTime(4_999_000+now);act(()=>root.update(tree(props)));frame(now);act(()=>root.update(tree(props)));};
+ try{test(display,drive);}
+ finally{
+  if(root){act(()=>root.unmount());root=null;}
+  jest.useRealTimers();
+ }
+}
+it('keeps a target label where the chart holds it and moves a free one with its line, on every display frame',()=>onDisplayFrames((display,drive)=>{
+ // Three rows above the price, so the line is on the chart at 28 and its label wants 36; the top inset holds it at 100.
+ const targets=[{id:'take',price:100.03,label:'Take profit',color:'#00aa55'}],targetLabelInsets={top:100,bottom:60};
+ let props={price:100,targets,targetLabelInsets};
+ mount(props);
+ drive(1000,props);
+ expect(lineTop('#00aa55')).toBe(28);
+ expect(labelTop('#00aa55')).toBe(100);
+ // The price rises a row. The driver draws one frame as it starts; the UI thread then carries the ladder down alone.
+ props={...props,price:100.01};
+ drive(1033,props);
+ const seen=[];
+ for(const now of [1083,1133,1183,1233,1283,1333]){
+  display(now,props);
+  seen.push(lineTop('#00aa55'));
+  // The line is still above the inset, so the label does not move with it.
+  expect(labelTop('#00aa55')).toBe(100);
+ }
+ expect(seen[0]).toBeGreaterThan(28);expect(seen.at(-1)).toBe(72);
+ // Another row and the line passes the inset: from there the label is at its line's side on every frame, 8 below it.
+ props={...props,price:100.02};
+ drive(1400,props);
+ let left=false;
+ for(const now of [1450,1500,1550,1600,1650,1700]){
+  display(now,props);
+  expect(labelTop('#00aa55')).toBeCloseTo(Math.max(100,lineTop('#00aa55')+8),5);
+  if(labelTop('#00aa55')>100)left=true;
+ }
+ expect(left).toBe(true);
+ expect(labelTop('#00aa55')).toBe(124);
+}));
+it('moves a label its neighbour holds with that neighbour, and keeps one whose line is off the chart at the edge',()=>onDisplayFrames((display,drive)=>{
+ // Two lines 9px apart, so the lower label is pushed a label and a gap below the upper; a third target is far above the chart.
+ const targets=[{id:'take',price:100.02,label:'Take profit',color:'#00aa55'},{id:'even',price:100.018,label:'Break even',color:'#0055aa'},{id:'far',price:100.2,label:'Far',color:'#aa5500'}];
+ let props={price:100,targets};
+ mount(props);
+ drive(1000,props);
+ expect(labelTop('#aa5500')).toBe(8);
+ // A line that far away is not drawn; its label is.
+ expect(targetRule('#aa5500')).toBeUndefined();
+ expect(lineTop('#00aa55')).toBe(72);
+ expect(labelTop('#00aa55')).toBe(80);expect(labelTop('#0055aa')).toBe(104);
+ props={...props,price:100.01};
+ drive(1033,props);
+ for(const now of [1083,1133,1183,1233,1283,1333]){
+  display(now,props);
+  expect(labelTop('#aa5500')).toBe(8);
+  expect(labelTop('#00aa55')).toBeCloseTo(lineTop('#00aa55')+8,5);
+  expect(labelTop('#0055aa')).toBeCloseTo(labelTop('#00aa55')+24,5);
+ }
+ expect(labelTop('#00aa55')).toBe(124);
+}));
+it('draws a target line before it reaches the chart, so the UI thread can bring it in',()=>onDisplayFrames((display,drive)=>{
+ // Five rows above the price on a chart 320 tall: 60px above its top edge.
+ const targets=[{id:'take',price:100.05,label:'Take profit',color:'#00aa55'}];
+ let props={price:100,targets};
+ mount(props);
+ drive(1000,props);
+ expect(lineTop('#00aa55')).toBe(-60);
+ expect(labelTop('#00aa55')).toBe(8);
+ props={...props,price:100.03};
+ drive(1033,props);
+ const rule=targetRule('#00aa55');
+ for(const now of [1133,1233,1333])display(now,props);
+ // Three rows on, the line is two rows above the price. It came onto the chart on the UI thread's frames: the same view, moved.
+ expect(targetRule('#00aa55')).toBe(rule);
+ expect(lineTop('#00aa55')).toBe(72);
+ expect(labelTop('#00aa55')).toBe(80);
+}));
+it('places the labels from the driver under reduced motion, and takes a label away with its target',()=>{
+ const targets=[{id:'take',price:100.03,label:'Take profit',color:'#00aa55'}],targetLabelInsets={top:100,bottom:60};
+ mount({price:100,targets,targetLabelInsets},true);
+ frame(1000);act(()=>root.update(tree({price:100,targets,targetLabelInsets},true)));
+ expect(labelTop('#00aa55')).toBe(100);
+ // Two rows up at once: the line is at 116 and the label beside it.
+ act(()=>root.update(tree({price:100.02,targets,targetLabelInsets},true)));frame(1200);act(()=>root.update(tree({price:100.02,targets,targetLabelInsets},true)));
+ expect(lineTop('#00aa55')).toBe(116);
+ expect(labelTop('#00aa55')).toBe(124);
+ act(()=>root.update(tree({price:100.02,targets:[],targetLabelInsets},true)));frame(1400);
+ expect(targetText('#00aa55')).toBeUndefined();expect(targetRule('#00aa55')).toBeUndefined();
+});
+it('moves a target\'s line, label and text together when the host moves the target, even across a pause',()=>onDisplayFrames((display,drive)=>{
+ let props={price:100,targets:[{id:'take',price:100.02,label:'Take profit',color:'#00aa55'}]};
+ mount(props);
+ drive(1000,props);
+ expect(lineTop('#00aa55')).toBe(72);expect(labelTop('#00aa55')).toBe(80);
+ // Paused under an overlay, the host moves the target a row down. Nothing is drawn while paused, so the line and the label
+ // stay together where they were, and the label still reads the price it is beside.
+ props={...props,paused:true,targets:[{id:'take',price:100.01,label:'Take profit',color:'#00aa55'}]};
+ act(()=>root.update(tree(props)));
+ expect(labelTop('#00aa55')).toBe(lineTop('#00aa55')+8);
+ expect(targetText('#00aa55').props.children).toMatch(/100\.02/);
+ // Uncovered, the first frame takes both to the new price at once.
+ props={...props,paused:false};
+ drive(1400,props);
+ expect(lineTop('#00aa55')).toBe(116);expect(labelTop('#00aa55')).toBe(124);
+ expect(targetText('#00aa55').props.children).toMatch(/100\.01/);
+}));
+it('places a label whatever its target\'s ID, one that names an object property included',()=>onDisplayFrames((display,drive)=>{
+ const props={price:100,targets:[{id:'__proto__',price:100.02,label:'Odd',color:'#00aa55'},{id:'constructor',price:99.98,label:'Odder',color:'#0055aa'}]};
+ mount(props);
+ drive(1000,props);
+ display(1100,props);
+ expect(labelTop('#00aa55')).toBe(80);
+ expect(labelTop('#0055aa')).toBe(226);
+}));
+it('keeps a label beside its line when a paused chart is resized',()=>onDisplayFrames((display,drive)=>{
+ let props={price:100,targets:[{id:'take',price:100.02,label:'Take profit',color:'#00aa55'}]};
+ mount(props);
+ drive(1000,props);
+ expect(lineTop('#00aa55')).toBe(72);expect(labelTop('#00aa55')).toBe(80);
+ // Paused, the chart grows to 400: its middle, and the line with it, moves down 40.
+ props={...props,paused:true,height:400};
+ // The mock evaluates animated styles on render, so a second render reads what the commit wrote.
+ act(()=>root.update(tree(props)));act(()=>root.update(tree(props)));
+ expect(lineTop('#00aa55')).toBe(112);
+ expect(labelTop('#00aa55')).toBe(120);
+}));
+it('draws a line that a paused chart grows to show',()=>onDisplayFrames((display,drive)=>{
+ // Eight rows up on a chart 320 tall: 192 above it, past the rows drawn outside the chart.
+ let props={price:100,targets:[{id:'take',price:100.08,label:'Take profit',color:'#00aa55'}]};
+ mount(props);
+ drive(1000,props);
+ expect(targetRule('#00aa55')).toBeUndefined();
+ props={...props,paused:true,height:800};
+ act(()=>root.update(tree(props)));act(()=>root.update(tree(props)));
+ expect(lineTop('#00aa55')).toBe(48);
+ expect(labelTop('#00aa55')).toBe(56);
+}));
+it('paints a label without a colour in the action colour, and hides it when the host takes the chart\'s height away',()=>onDisplayFrames((display,drive)=>{
+ const targets=[{id:'plain',price:100.02,label:'Plain'}];
+ mount({price:100,targets});
+ drive(1000,{price:100,targets});
+ display(1100,{price:100,targets});
+ expect(labelTop(nativeSrgb.action)).toBe(80);
+ // A height that is not a number leaves the label no place; it is hidden rather than moved by a transform that is not a number.
+ const layer=()=>{let node=targetText(nativeSrgb.action);for(;;){node=node.parent;const style=Object.assign({},...[node.props.style].flat(Infinity).filter(Boolean));if('opacity' in style)return style;}};
+ expect(layer()).toMatchObject({opacity:1});
+ act(()=>root.update(tree({price:100,targets,height:NaN})));act(()=>root.update(tree({price:100,targets,height:NaN})));
+ expect(layer()).toMatchObject({opacity:0});
+}));
+it('draws no target line while the chart has no height to place targets in',()=>{
+ mount({price:100,height:0,targets:[{id:'take',price:100.02,label:'Take profit',color:'#00aa55'}]},true);
+ frame(1000);
+ expect(targetRule('#00aa55')).toBeUndefined();
+});
+it('leaves the labels where they are while the driver empties the space they were placed in',()=>{
+ const targets=[{id:'take',price:100.03,label:'Take profit',color:'#00aa55'}];
+ const step=(price,now)=>{act(()=>root.update(tree({price,targets},true)));frame(now);act(()=>root.update(tree({price,targets},true)));};
+ mount({price:100,targets},true);
+ step(100,1000);
+ // Far off its scale, the price moves the ladder into the second space; the labels follow it there.
+ step(101,2000);step(101,3000);
+ const before=labelTop('#00aa55');
+ // After a long gap the driver starts again in the first space and empties the second before React moves the labels' stage.
+ act(()=>root.update(tree({price:100,targets},true)));frame(9000);
+ expect(before).toEqual(expect.any(Number));
+ expect(labelTop('#00aa55')).toBe(before);
 });

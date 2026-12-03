@@ -1,5 +1,5 @@
 import {it,expect} from 'vitest';
-import {placeTargets,targetLayout,targetCrossings,validTargets} from '../packages/hig/chart/src/altimeter-targets';
+import {placeTargets,targetLabelTops,targetLayout,targetCrossings,validTargets} from '../packages/hig/chart/src/altimeter-targets';
 
 it('ignores invalid prices and duplicate IDs while retaining optional labels and CSS colors',()=>{
  const target={id:'entry',price:100,color:'var(--entry)'};
@@ -188,4 +188,44 @@ it('skips scans when departing an exact alert and fires again on return',()=>{
  reads=0;
  expect(tracker.update(998,levels)).toEqual([]);
  expect(reads).toBe(0);
+});
+
+it('places labels between layouts exactly as the layout does, through side changes, stacks and insets',()=>{
+ const layout=targetLayout(),targets=[{id:'high',price:100.001,label:'High'},{id:'entry',price:100,label:'Entry'},{id:'rule',price:100.02},{id:'low',price:99.99,label:'Low'}],insets={top:40,bottom:30};
+ for(let frame=0;frame<180;frame++){
+  const now=frame*16,positions=layout.update(targets,100+Math.sin(frame/20)*.06,.01,200,now,false,insets);
+  const labels=layout.labels();
+  // Only labelled targets, highest price first, as they stack.
+  expect(labels.map(label=>label.id)).toEqual(['high','entry','low']);
+  const tops=targetLabelTops(labels,labels.map(label=>positions.get(label.id)!.y),now,200,insets);
+  labels.forEach((label,index)=>expect(tops[index]).toBeCloseTo(positions.get(label.id)!.labelTop!,9));
+ }
+});
+
+it('hands a renderer the same labels until one changes its price or its side',()=>{
+ const layout=targetLayout(),targets=[{id:'entry',price:100,label:'Entry'}];
+ expect(layout.labels()).toEqual([]);
+ layout.update(targets,99.99,.01,200,1000);
+ const resting=layout.labels();
+ expect(resting).toEqual([{id:'entry',price:100,from:8,to:8,start:1000}]);
+ // The price moves and the line with it, but the label is on the same side: nothing new to hand over.
+ layout.update(targets,99.995,.01,200,1016);layout.update(targets,99.999,.01,200,1032,true);
+ expect(layout.labels()).toBe(resting);
+ // Crossing the line starts the label's move to the other side, from where it is.
+ layout.update(targets,100.001,.01,200,1048);
+ const crossing=layout.labels();
+ expect(crossing).toEqual([{id:'entry',price:100,from:8,to:-22,start:1048}]);
+ layout.update(targets,100.002,.01,200,1064);
+ expect(layout.labels()).toBe(crossing);
+ // Between the two layouts the label is part of the way there, wherever its line is drawn.
+ const [top]=targetLabelTops(crossing,[90],1178,200);
+ expect(top-90).toBeLessThan(8);expect(top-90).toBeGreaterThan(-22);
+ expect(targetLabelTops(crossing,[90],1048+260,200)[0]).toBeCloseTo(68);
+ // A new price for the target is a new label; no price on the chart, or a reset, leaves none.
+ layout.update([{id:'entry',price:100.01,label:'Entry'}],100.002,.01,200,1400);
+ expect(layout.labels()[0]).toMatchObject({price:100.01});
+ layout.update(targets,NaN,.01,200,1416);
+ expect(layout.labels()).toEqual([]);
+ layout.update(targets,99.99,.01,200,1432);expect(layout.labels()).toHaveLength(1);
+ layout.reset();expect(layout.labels()).toEqual([]);
 });
