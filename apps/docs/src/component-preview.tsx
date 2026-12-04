@@ -1,4 +1,4 @@
-import React,{lazy,Suspense,useMemo,useState} from 'react';
+import React,{lazy,Suspense,useEffect,useMemo,useRef,useState} from 'react';
 import {SegmentedControl,Select} from '@bloxwap/hig/react/selection';
 import {Tabs} from '@bloxwap/hig/react/navigation';
 import {Badge} from '@bloxwap/hig/react/status';
@@ -6,6 +6,18 @@ import {ExampleCode,type Entry} from './example-code';
 import {StateLinks,stateLabel} from './example-state-links';
 import type {PreviewComponent} from './demo';
 const ToastAlternatives=lazy(()=>import('./toast-alternatives/gallery'));
+function DeferredToastAlternatives(){
+ const host=useRef<HTMLDivElement>(null);
+ const [visible,setVisible]=useState(false);
+ useEffect(()=>{
+  if(visible||!host.current)return;
+  if(typeof IntersectionObserver==='undefined'){setVisible(true);return;}
+  const observer=new IntersectionObserver(([entry])=>{if(entry.isIntersecting){setVisible(true);observer.disconnect();}},{rootMargin:'320px'});
+  observer.observe(host.current);
+  return ()=>observer.disconnect();
+ },[visible]);
+ return <div ref={host}>{visible?<Suspense fallback={<p>Loading alternatives…</p>}><ToastAlternatives/></Suspense>:null}</div>;
+}
 const addressChains=['ethereum','solana','bitcoin'].map(value=>({value,label:stateLabel(value)}));
 const addressOrientations=['vertical','horizontal'].map(value=>({value,label:stateLabel(value)}));
 function AddressLockupControls({state,onChange}:{state:string;onChange:(state:string)=>void}){
@@ -33,7 +45,7 @@ export function ComponentPreview({entry,state,onStateChange,density,Preview}: {e
    ]}/></div>},
    {value:'native',label:'React Native',content:<div className='native-example-note'><p>{entry.nativeSupport==='renderer'?'Run this native example in the Expo gallery.':'Use the documented native alternative in the Expo gallery.'} Physical-device review is pending.</p>{platform==='native'&&<ExampleCode key={entry.name} entry={entry} platform='native' density={density} state={state}/>}</div>},
   ]}/></div>
-  {entry.name==='Toast'&&<Suspense fallback={<p>Loading alternatives…</p>}><ToastAlternatives/></Suspense>}
+  {entry.name==='Toast'&&<DeferredToastAlternatives/>}
   <p className='example-note'>Demo data · Physical-device review pending</p>
  </section>;
 }

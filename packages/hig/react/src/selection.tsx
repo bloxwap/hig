@@ -13,7 +13,7 @@ export interface ChoicesProps {label:string;options:readonly Choice[];value?:str
 export interface SegmentedControlOption extends Choice {testID?:string}
 export interface SegmentedControlProps extends Omit<ChoicesProps,'options'> {options:readonly SegmentedControlOption[];/** Keeps `label` as the group's accessible name but does not draw it, for a control whose heading or row already names it. */hideLabel?:boolean;/** The group's `data-testid`; each segment's radio then takes `<testID>-<value>` unless the option sets its own `testID`, as on native. Omitted, only options with a `testID` set one. */testID?:string}
 /** One segment: a label around its radio, with the provider's press decoration aimed at that radio. */
-const Segment=React.memo(function Segment({name,option,checked,blocked,testID,selection}:{name:string;option:Choice;checked:boolean;blocked:boolean;testID?:string;selection:React.RefObject<(value:string)=>void>}){
+const Segment=/* @__PURE__ */ React.memo(function Segment({name,option,checked,blocked,testID,selection}:{name:string;option:Choice;checked:boolean;blocked:boolean;testID?:string;selection:React.RefObject<(value:string)=>void>}){
  const input=useRef<HTMLInputElement>(null);
  return <label className='hig-segment'><input ref={input} type='radio' name={name} value={option.value} checked={checked} disabled={option.disabled} data-testid={testID} onChange={()=>{if(!blocked)selection.current(option.value);}}/><span>{option.label}</span><PressDecoration kind='segment' disabled={blocked} input={input}/></label>;
 });
@@ -45,7 +45,7 @@ export function SegmentedControl({label,options,value,defaultValue='',disabled,h
 }
 export interface FilterOption extends Choice {/** Image URL shown in the option's circle until it is selected. */icon?:string}
 export interface FilterProps {/** Accessible name of the group; not drawn. */label:string;options:readonly FilterOption[];value?:string;defaultValue?:string;disabled?:boolean;onValueChange?:(value:string)=>void;/** Pixels the row scrolls out past its container on each side (`--hig-filter-bleed`), so the capsules are cut by the container's edge, while the first and last capsule rest this far in: pass the container's side padding. Default 0, or what an ancestor sets in `--hig-filter-bleed`. */bleed?:number}
-const FilterChip=React.memo(function FilterChip({name,option,checked,blocked,selection}:{
+const FilterChip=/* @__PURE__ */ React.memo(function FilterChip({name,option,checked,blocked,selection}:{
  name:string;option:FilterOption;checked:boolean;blocked:boolean;selection:React.RefObject<(value:string)=>void>;
 }){
  return <label className='hig-filter-chip'>

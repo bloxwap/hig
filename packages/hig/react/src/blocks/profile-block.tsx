@@ -1,8 +1,9 @@
 "use client";
 import { PenLine } from '@bloxwap/icons/react/pen-line';
+import { X } from '@bloxwap/icons/react/x';
 import React,{useRef} from 'react';
 import * as en from '@bloxwap/hig/contracts/messages';
-import {PressDecoration,useHIG} from '../provider.js';
+import {PressDecoration,useMessageOverrides} from '../provider.js';
 import {useStickyHeader} from './sticky-header.js';
 import {Button,IconButton} from '../button.js';
 import {ListGroup,ListRow} from '../list-group.js';
@@ -10,7 +11,7 @@ import {NumberFlow} from '../animated-number.js';
 import {figureProps,type Figure} from '../figure.js';
 import type {AssetArtwork} from '../asset-balance-row.js';
 import {qrIcon} from './screen-header.js';
-import {SwapIcon,addressGradient} from './swap/shared.js';
+import {addressGradient} from './swap/shared.js';
 /** A row value that can change while the profile is shown, such as a balance: formatted with `options` between `prefix` and `suffix`, and updated place by place. `null` reads as unknown. */
 export type ProfileFigure=Figure;
 /** One row of a profile section. With `onSelect` it opens something and shows a chevron; with `onCheckedChange` it is a switch. */
@@ -94,14 +95,14 @@ function ProfileSwitchRow({row}:{row:ProfileRow}){
 }
 /** A person's profile as one screen: who they are (avatar, status, name), then grouped rows that open their accounts, history, rewards and settings. */
 export function ProfileBlock({name,nameAccessory,address,avatar,onAvatarPress,avatarLabel,status,onEditName,onShowAddress,onClose,action,sections,footer,stickyHeader,headingId,className,...rest}:ProfileBlockProps){
- const {messages}=useHIG();const bar=useRef<HTMLDivElement>(null);
+ const messages=useMessageOverrides();const bar=useRef<HTMLDivElement>(null);
  useStickyHeader(bar,!!stickyHeader);
  const artwork=typeof avatar==='string'?<img src={avatar} alt=''/>:avatar??(address?null:name?.slice(0,2));
  return <section {...rest} className={`hig-profile-block${className?` ${className}`:''}`}>
   <div ref={bar} className='hig-profile-bar' data-sticky={stickyHeader||undefined}>
    <span>{onShowAddress&&<IconButton intent='ghost' label={messages.showAddress??en.showAddress} onClick={onShowAddress}>{qrIcon}</IconButton>}</span>
    <h2 className="hig-screen-title">{messages.profile??en.profile}</h2>
-   <span>{onClose&&<IconButton intent='ghost' label={messages.close??en.close} onClick={onClose}><SwapIcon name='close'/></IconButton>}</span>
+   <span>{onClose&&<IconButton intent='ghost' label={messages.close??en.close} onClick={onClose}><X className='hig-swap-icon' size={20}/></IconButton>}</span>
   </div>
   <div className='hig-profile-identity'>
    <span className='hig-profile-avatar' style={avatar==null&&address?{background:addressGradient(address)}:undefined}>

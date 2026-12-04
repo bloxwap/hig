@@ -22,7 +22,7 @@ export function LiveStreamFeedBlock({label,messages,maxVisible,lineDuration}:Liv
   if(next===undefined)return;
   const timer=setTimeout(()=>tick(count=>count+1),Math.max(0,next-Date.now()));
   return ()=>clearTimeout(timer);
- });
+ },[next]);
  const ids=lines.map(line=>line.message.id).join('\n');
  // New lines land at the bottom: start the list lower by their height, so they rise from under the edge and push the rest up.
  useLayoutEffect(()=>{

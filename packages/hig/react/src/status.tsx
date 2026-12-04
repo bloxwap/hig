@@ -14,7 +14,7 @@ import {useMessageOverrides} from './provider.js';
 export type BadgeTone='neutral'|'positive'|'negative'|'warning'|'info';
 export interface BadgeProps extends React.HTMLAttributes<HTMLSpanElement>{/** Explicit meaning; never inferred from text or a number's sign. */tone?:BadgeTone;/** A 6px status dot in the label colour on the leading edge, hidden from assistive technology. */dot?:boolean}
 /** A quiet status label. The host owns announcements and may supply typography or an accessible name. */
-export const Badge=React.forwardRef<HTMLSpanElement,BadgeProps>(function Badge({children,tone='neutral',dot,className,...props},ref){const accent=['positive','negative','warning','info'].includes(tone)?tone:undefined;return <span {...props} ref={ref} className={['hig-badge',className].filter(Boolean).join(' ')} data-tone={accent}>{dot&&<span className='hig-badge-dot' aria-hidden='true'/>}{children}</span>;});
+export const Badge=/* @__PURE__ */ React.forwardRef<HTMLSpanElement,BadgeProps>(function Badge({children,tone='neutral',dot,className,...props},ref){const accent=['positive','negative','warning','info'].includes(tone)?tone:undefined;return <span {...props} ref={ref} className={['hig-badge',className].filter(Boolean).join(' ')} data-tone={accent}>{dot&&<span className='hig-badge-dot' aria-hidden='true'/>}{children}</span>;});
 /** `note` and `tip` are documentation callout severities: note uses the `info` token role and tip the `positive` role, like info and success. `default` is the neutral variant: a faint `text` tint with the title in `text`. */
 export type AlertSeverity='default'|'info'|'success'|'warning'|'error'|'note'|'tip';
 /** Severity tints the fill 10% and colours the title from a token role (info/note → info, success/tip → positive, warning → warning, error → negative; default → 6% of text), with no stroke or glow. The title may be any inline node, such as text with a code span. */
@@ -42,7 +42,7 @@ export function InlineNotice({severity='info',icon,title,description}:InlineNoti
 export interface Notice {id:string;message:string;severity:'info'|'success'|'warning'|'error';action?:React.ReactNode}
 const noticeSymbol={info:Info,success:CircleCheck,warning:TriangleAlert,error:CircleX};
 export type ToastNoticeAccent='up'|'down';
-const ToastAccentContext=React.createContext<'primary'|'secondary'>('primary');
+const ToastAccentContext=/* @__PURE__ */ React.createContext<'primary'|'secondary'>('primary');
 export interface ToastNoticeProps {
  message:React.ReactNode;
  /** A second line under the message, smaller and muted. With one the capsule keeps a fixed corner radius, not a full pill. */
@@ -91,7 +91,7 @@ export function ToastAction({children,icon,onClick,...props}:React.ButtonHTMLAtt
  const rank=React.useContext(ToastAccentContext);
  return <button type='button' {...props} className={['hig-toast-action',props.className].filter(Boolean).join(' ')} data-rank={rank} onClick={onClick}>{icon&&<span aria-hidden='true' className='hig-toast-action-icon'>{icon}</span>}{children}</button>;
 }
-const PersistentNotice = React.memo(function PersistentNotice({
+const PersistentNotice = /* @__PURE__ */ React.memo(function PersistentNotice({
  id, message, severity, action, dismiss, formatDismiss, onDismiss
 }: Notice & {dismiss:string; formatDismiss:typeof en.dismissNotice; onDismiss:(id:string)=>void}) {
  return <ToastNotice message={message} severity={severity} action={action}
@@ -130,7 +130,7 @@ export function Spinner({label,hideLabel}:SpinnerProps){
  </span>;
 }
 export function Skeleton({label}: {label?:string}){const messages=useMessageOverrides();return <div className='hig-skeleton' aria-label={label??messages.loadingContent??en.loadingContent} role='status'/>;}
-const emptySymbol=<Inbox size={48}/>;
+const emptySymbol=/* @__PURE__ */ React.createElement(Inbox,{size:48});
 /** Centred stack: symbol, title, optional description, optional action. Decorative `illustration` replaces the default symbol (same prop as native); `null` omits it. */
 export function EmptyState({title,description,action,illustration}: {title:string;description?:string;action?:React.ReactNode;illustration?:React.ReactNode}){return <section className='hig-surface hig-empty-state'>{illustration!==null&&<span className='hig-empty-state-icon' aria-hidden='true'>{illustration??emptySymbol}</span>}<h3>{title}</h3>{description&&<p>{description}</p>}{action}</section>;}
 export function StatusIndicator({label,state}: {label:string;state:'online'|'offline'|'stale'}){const messages=useMessageOverrides();const text={online:messages.statusOnline??en.statusOnline,offline:messages.statusOffline??en.statusOffline,stale:messages.statusStale??en.statusStale}[state]??state;return <span className='hig-status-indicator' data-state={state}>{label}: {text}</span>;}

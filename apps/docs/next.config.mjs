@@ -49,6 +49,11 @@ const config=createMDX()({
     test:/[\\/](?:cn[\\/]dist[\\/]engine\.js|docs[\\/](?:lib[\\/]docs-classes|\.source[\\/]cn-tables)\.mjs)$/,
     name:'docs-classes',chunks:'all',minChunks:2,minSize:0,priority:45,reuseExistingChunk:true,
    };
+   // Share small HIG primitives and icons reused across 4+ async preview chunks instead of duplicating them dozens of times.
+   config.optimization.splitChunks.cacheGroups.sharedPrimitives={
+    test:/[\\/](?:packages[\\/]hig|node_modules[\\/]@bloxwap[\\/]icons)[\\/]/,
+    name:'hig-shared',chunks:'async',minChunks:4,minSize:0,reuseExistingChunk:true,priority:20,
+   };
    // Share small modules used across independently loaded gallery previews.
    config.optimization.splitChunks.cacheGroups.sharedPreviews={
     test:/[\\/](?:packages[\\/]hig|node_modules)[\\/]/,
@@ -64,7 +69,7 @@ const config=createMDX()({
   // LoginBlock and its sheet header draw SVG shapes. Resolve them directly to the SVG
   // library's browser shapes so its XML, URI loader and Buffer stay out.
   config.module.rules.push({
-   test:/[\\/]native[\\/]dist[\\/](?:login-block|sheet-header-glow)\.js$/,
+   test:/[\\/]native[\\/]dist[\\/](?:login-block|sheet-header-glow|live-activity-block)\.js$/,
    resolve:{alias:{'react-native-svg$':createRequire(import.meta.url).resolve('react-native-svg/lib/module/elements.web.js')}},
   });
   // Native previews use the shared icons' browser renderer.

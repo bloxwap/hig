@@ -1,10 +1,10 @@
 'use client';
 
-import {useLayoutEffect,useRef} from 'react';
+import {useEffect,useRef} from 'react';
 
 export function GuideContainment(){
   const marker=useRef<HTMLSpanElement>(null);
-  useLayoutEffect(()=>{
+  useEffect(()=>{
     const guide=marker.current?.parentElement;
     // Leave deep-link placement and restored scroll positions to the browser on entry.
     if(!guide||location.hash||window.scrollY>0||typeof ResizeObserver==='undefined')return;

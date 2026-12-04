@@ -38,6 +38,7 @@ const ButtonContext=createContext<Pick<HIGContext,'density'|'onAccepted'|'feedba
 export function useButtonEnvironment(){return useContext(ButtonContext);}
 const FeedbackContext=createContext<FeedbackSink|undefined>(undefined);
 const DecorationContext=createContext<DrawPressLayer|undefined>(undefined);
+const ThemeContext=createContext<{style?:React.CSSProperties;primaryColor?:string}>({});
 const Context=createContext<HIGContext&{drawPress?:DrawPressLayer;provided?:boolean}>({...defaultEnvironment,messages:{}});
 const marketColor=(value:unknown)=>typeof value==='string'&&value!==''?value:undefined;
 const motionReaders=new Set<(reduced:boolean)=>void>();
@@ -66,22 +67,24 @@ export function HIGProvider({children,density,locale,direction,reducedMotion,onA
  const [osReduced,setOSReduced]=useState(false);
  useEffect(()=>parent.provided?undefined:subscribeOSMotion(setOSReduced),[parent.provided]);
  const reduced=reducedMotion??(parent.provided?parent.reducedMotion:osReduced),format=numberFormat??parent.numberFormat;
- // One context value for as long as nothing in it changes. A provider that renders again (a host state change above it) then
- // re-renders no component that reads the context: measured over 500 generated avatars, 25,000 face renders per 50 provider renders became none.
- const value=useMemo(()=>({provided:true,density,locale,direction,reducedMotion:reduced,onAccepted,feedback,primaryColor:accent,messages:resolved,pressDecoration:decorate,numberFormat:format,marketColors:inheritedMarket,drawPress}),[density,locale,direction,reduced,onAccepted,feedback,accent,resolved,decorate,format,inheritedMarket,drawPress]);
- const busy=resolved.busy;
- const button=useMemo(()=>({density,onAccepted,feedback,drawPress,busy}),[density,onAccepted,feedback,drawPress,busy]);
- // Readouts subscribe to the presentation fields, so recreating an inline options object costs no reader render.
+ // Readouts and Context subscribe to the presentation fields, so recreating an inline options object costs no reader render.
  const hasFormat=format!==undefined;
  const formatLocale=format?.locale,currencyDisplay=format?.currencyDisplay,useGrouping=format?.useGrouping;
  const presentation=useMemo(()=>hasFormat?{locale:formatLocale,currencyDisplay,useGrouping}:undefined,
   [hasFormat,formatLocale,currencyDisplay,useGrouping]);
+ // One context value for as long as nothing in it changes. A provider that renders again (a host state change above it) then
+ // re-renders no component that reads the context: measured over 500 generated avatars, 25,000 face renders per 50 provider renders became none.
+ const value=useMemo(()=>({provided:true,density,locale,direction,reducedMotion:reduced,onAccepted,feedback,primaryColor:accent,messages:resolved,pressDecoration:decorate,numberFormat:presentation,marketColors:inheritedMarket,drawPress}),[density,locale,direction,reduced,onAccepted,feedback,accent,resolved,decorate,presentation,inheritedMarket,drawPress]);
+ const busy=resolved.busy;
+ const button=useMemo(()=>({density,onAccepted,feedback,drawPress,busy}),[density,onAccepted,feedback,drawPress,busy]);
  const numericLocale=numberLocale(locale,presentation);
  const staleLabel=resolved.stale;
  const plainReadout=useMemo(()=>({locale:numericLocale,staleLabel}),[numericLocale,staleLabel]);
  const readout=useMemo(()=>({locale:numericLocale,numberFormat:presentation,staleLabel}),[numericLocale,presentation,staleLabel]);
+ const themeValue=useMemo(()=>({style:theme,primaryColor:accent}),[theme,accent]);
  return (
   <Context.Provider value={value}>
+   <ThemeContext.Provider value={themeValue}>
    <ButtonContext.Provider value={button}>
    <ReducedMotionContext.Provider value={reduced}>
    <DirectionContext.Provider value={direction}>
@@ -107,6 +110,7 @@ export function HIGProvider({children,density,locale,direction,reducedMotion,onA
    </DirectionContext.Provider>
    </ReducedMotionContext.Provider>
    </ButtonContext.Provider>
+   </ThemeContext.Provider>
   </Context.Provider>
  );
 }
@@ -159,25 +163,26 @@ function marketStyle(style:React.CSSProperties|undefined,up?:string,down?:string
  return {...style,...(up!==undefined?{'--hig-up':up}:{}),...(down!==undefined?{'--hig-down':down}:{})} as React.CSSProperties;
 }
 /** Scoped primary and market colour variables for host-owned portals outside the provider's DOM. */
-export function useThemeStyle():React.CSSProperties|undefined {const {primaryColor,marketColors}=useHIG();return useMemo(()=>marketStyle(primaryStyle(primaryColor),marketColors?.up,marketColors?.down),[primaryColor,marketColors]);}
+export function useThemeStyle():React.CSSProperties|undefined {return useContext(ThemeContext).style;}
 /** Resolved sRGB roles for canvas and host-drawn content. CSS retains the default wide-gamut palette. */
-export function useColors():Readonly<Record<keyof typeof nativeSrgb,string>> {const {primaryColor}=useHIG();return useMemo(()=>primaryColor===undefined?nativeSrgb:{...nativeSrgb,...resolvePrimaryColor(primaryColor)},[primaryColor]);}
+export function useColors():Readonly<Record<keyof typeof nativeSrgb,string>> {const {primaryColor}=useContext(ThemeContext);return useMemo(()=>primaryColor===undefined?nativeSrgb:{...nativeSrgb,...resolvePrimaryColor(primaryColor)},[primaryColor]);}
 export function useMessageOverrides(){return useContext(MessagesContext);}
 /** Complete built-in copy for the nearest HIGProvider: host translations over the English defaults. */
-export function useMessages():HIGMessages{const overrides=useMessageOverrides();return useMemo(()=>({...defaultMessages,...overrides}),[overrides]);}
+export function useMessages():HIGMessages{const overrides=useMessageOverrides();return useMemo(()=>Object.keys(overrides).length===0?defaultMessages:{...defaultMessages,...overrides},[overrides]);}
 /** Controlled values never silently switch to internal state. `intent: null` commits without provider feedback. */
 export function useControllable<T>(value:T|undefined,initial:T,onChange?: (value:T)=>void,intent:FeedbackIntent|null='selection'):[T,(next:T)=>void]{
  const [internal,setInternal]=useState(initial);const controlled=useRef(value!==undefined).current,last=useRef(initial),warned=useRef(false);
  if(controlled&&value!==undefined)last.current=value;
  const current=controlled?last.current:internal;
+ last.current=current;
  useEffect(()=>{if((value!==undefined)!==controlled&&!warned.current){warned.current=true;if(process.env.NODE_ENV!=='production')console.warn('HIG controlled state cannot change ownership after mount. Remount to reset it.');}},[controlled,value]);
  const feedback=useContext(FeedbackContext);const id=useId();const sequence=useRef(0);const pending=useRef<{value:T}|null>(null);
  useEffect(()=>{const request=pending.current;if(!request)return;pending.current=null;if(intent&&Object.is(current,request.value)){try{feedback?.emit({id:`${id}/${++sequence.current}`,source:id,intent,origin:'programmatic'});}catch{/* Effects remain optional. */}}});
  const change=useCallback((next:T)=>{
-  if(Object.is(current,next))return;
+  if(Object.is(last.current,next))return;
   pending.current={value:next};
   if(!controlled)setInternal(next);
   onChange?.(next);
- },[controlled,current,onChange]);
+ },[controlled,onChange]);
  return [current,change];
 }

@@ -2,7 +2,7 @@
 import React from 'react';
 import * as Modal from '@radix-ui/react-dialog';
 import * as en from '@bloxwap/hig/contracts/messages';
-import {useHIG,useThemeStyle} from './provider.js';
+import {useHIG,useMessageOverrides,useThemeStyle} from './provider.js';
 import {Button} from './button.js';
 /** Layout, focus and dismissal events on the owned Radix content element. */
 export type DialogContentProps = Omit<React.ComponentPropsWithoutRef<typeof Modal.Content>,
@@ -54,4 +54,4 @@ function DialogFrame({open,onOpenChange,title,description,trigger,children,close
 export function Dialog(props:DialogProps){return <DialogFrame {...props}/>;}
 export const Sheet=Dialog;
 /** Critical confirmation stays open on outside interaction and requires an explicit decision. */
-export function AlertDialog({cancelLabel,...props}:AlertDialogProps){const {messages}=useHIG();return <DialogFrame {...props} alert closeLabel={cancelLabel??messages.cancel??en.cancel}/>;}
+export function AlertDialog({cancelLabel,...props}:AlertDialogProps){const messages=useMessageOverrides();return <DialogFrame {...props} alert closeLabel={cancelLabel??messages.cancel??en.cancel}/>;}

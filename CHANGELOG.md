@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.12.0
+
+- Add `LiveActivityBlock` on React and React Native (`@bloxwap/hig/react/blocks/live-activity-block`, `@bloxwap/hig/native/live-activity-block`, the `blocks` aggregates, and `@bloxwap/hig/contracts/live-activity`). Renders up to five open positions across three iOS Live Activity presentations: `lock-screen` (Bloxwap mark, title, winning/losing summary counts, progress rings with directional arrows, asset marks, ticker and side/leverage), `compact` (Dynamic Island pill with brand mark and status dots), and `minimal` (circular segmented arc ring). Yellow liquidation/stop-loss warning badges (`!` on lock screen, yellow outer ring on compact) appear only on losing positions at or past the 50% threshold (`LIVE_ACTIVITY_WARNING_THRESHOLD = 0.5`), or when overridden per position.
+- Optimize bundle size, runtime performance, and docs/build tooling across `@bloxwap/hig` and `apps/docs`: split shared docs chunks, subset docs WOFF2 fonts by Unicode range, slim generated docs search/content payloads, remove the unused duplicate `apps/docs/public/code.json`, optimize React/Native/chart hot paths, and parallelize docs link verification.
+
 ## 0.11.6
 
 - Show a yellow exit X when one long signal remains in Trend V2 on web and native.

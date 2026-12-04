@@ -52,7 +52,9 @@ const MODE_BITS:Readonly<Record<QRMode,number>>={numeric:1,alphanumeric:2,byte:4
 const COUNT_BITS:Readonly<Record<QRMode,readonly number[]>>={numeric:[10,12,14],alphanumeric:[9,11,13],byte:[8,16,16]};
 /** Table 5: the alphanumeric alphabet in value order. */
 export const QR_ALPHANUMERIC='0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $%*+-./:';
-const alphanumericValue=(code:number)=>code<128?QR_ALPHANUMERIC.indexOf(String.fromCharCode(code)):-1;
+const ALPHANUMERIC_VALUE=new Int8Array(128).fill(-1);
+for(let i=0;i<QR_ALPHANUMERIC.length;i++)ALPHANUMERIC_VALUE[QR_ALPHANUMERIC.charCodeAt(i)]=i;
+const alphanumericValue=(code:number)=>code<128?ALPHANUMERIC_VALUE[code]!:-1;
 /** Modules that carry data and error correction in a version: the symbol less its function patterns. */
 function rawModules(version:number):number{
  let bits=(16*version+128)*version+64;
@@ -86,28 +88,30 @@ export function qrVersionBits(version:number):number{
 // GF(2^8) over x^8 + x^4 + x^3 + x^2 + 1. The exponent table is doubled so a product needs no modulo.
 const EXP=new Uint8Array(510),LOG=new Uint8Array(256);
 for(let i=0,x=1;i<255;i++){EXP[i]=x;EXP[i+255]=x;LOG[x]=i;x<<=1;if(x&0x100)x^=0x11d;}
-const generators=new Map<number,Uint8Array>();
-/** Coefficients of the Reed–Solomon generator polynomial of a degree, highest power first, without the leading 1. */
-function generator(degree:number):Uint8Array{
- const known=generators.get(degree);if(known)return known;
+const generatorLogs=new Map<number,Uint8Array>();
+/** Logarithms of the Reed–Solomon generator polynomial coefficients of a degree, highest power first, without the leading 1. */
+function generatorLog(degree:number):Uint8Array{
+ const known=generatorLogs.get(degree);if(known)return known;
  const poly=new Uint8Array(degree);poly[degree-1]=1;
  for(let i=0;i<degree;i++){
   const root=EXP[i]!;
   for(let j=0;j<degree;j++){const c=poly[j]!;poly[j]=(c?EXP[LOG[c]!+LOG[root]!]!:0)^(j+1<degree?poly[j+1]!:0);}
  }
- generators.set(degree,poly);return poly;
+ const logs=new Uint8Array(degree);
+ for(let j=0;j<degree;j++)logs[j]=poly[j]?LOG[poly[j]!]!:255;
+ generatorLogs.set(degree,logs);return logs;
 }
 /** Error correction codewords of one block: the remainder of the data polynomial divided by the generator. */
-function remainder(data:Uint8Array,gen:Uint8Array):Uint8Array{
- const degree=gen.length,result=new Uint8Array(degree);
+function remainder(data:Uint8Array,genLogs:Uint8Array):Uint8Array{
+ const degree=genLogs.length,result=new Uint8Array(degree);
  for(let i=0;i<data.length;i++){
   const factor=data[i]!^result[0]!;result.copyWithin(0,1);result[degree-1]=0;
-  if(factor){const log=LOG[factor]!;for(let j=0;j<degree;j++){const g=gen[j]!;if(g)result[j]=result[j]!^EXP[LOG[g]!+log]!;}}
+  if(factor){const log=LOG[factor]!;for(let j=0;j<degree;j++){const g=genLogs[j]!;if(g!==255)result[j]=result[j]!^EXP[g+log]!;}}
  }
  return result;
 }
 /** The Reed–Solomon error correction codewords of one block: `count` codewords for the data codewords given. */
-export function qrErrorCorrectionCodewords(data:Uint8Array,count:number):Uint8Array{return remainder(data,generator(count));}
+export function qrErrorCorrectionCodewords(data:Uint8Array,count:number):Uint8Array{return remainder(data,generatorLog(count));}
 /** UTF-8 bytes of a string; an unpaired surrogate becomes U+FFFD, as `TextEncoder` writes it. */
 export function qrUtf8(text:string):Uint8Array{
  const bytes:number[]=[];
@@ -147,7 +151,7 @@ function codewords(value:string,bytes:Uint8Array|null,mode:QRMode,version:number
  used+=Math.min(4,plan.data*8-used);
  for(let i=Math.ceil(used/8),pad=0;i<plan.data;i++,pad^=1)data[i]=pad?0x11:0xec;
  // Split into blocks (the short ones first), then interleave data codewords and error correction codewords.
- const gen=generator(plan.ecc),blocks:Uint8Array[]=[],parity:Uint8Array[]=[];
+ const gen=generatorLog(plan.ecc),blocks:Uint8Array[]=[],parity:Uint8Array[]=[];
  for(let i=0,start=0;i<plan.blocks;i++){const size=plan.shortData+(i<plan.short?0:1),block=data.subarray(start,start+size);blocks.push(block);parity.push(remainder(block,gen));start+=size;}
  const result=new Uint8Array(plan.total);let out=0;
  for(let i=0;i<=plan.shortData;i++)for(const block of blocks)if(i<block.length)result[out++]=block[i]!;
@@ -260,9 +264,14 @@ function template(version:number):{modules:Uint8Array;reserved:Uint8Array}{
  * both as `pack` writes them. No rule takes points away, so a candidate is given up, and `limit` returned, as soon as its
  * score reaches `limit`: it cannot be lower than a score already found.
  */
-function maskPenalty(lines:Int32Array,free:Int32Array,size:number,mask:number,limit:number):number{
- const words=Math.ceil(size/SPAN),inside=new Int32Array(words),above=new Int32Array(2*words),patterns=maskPatterns();
+function insideMask(size:number):Int32Array{
+ const words=Math.ceil(size/SPAN),inside=new Int32Array(words);
  for(let word=0;word<words;word++){const cells=size+1-word*SPAN;inside[word]=(cells<32?(1<<cells)-1:-1)&(word?-1:-2);}
+ return inside;
+}
+function maskPenalty(lines:Int32Array,free:Int32Array,size:number,mask:number,limit:number,inside=insideMask(size),above=new Int32Array(2*inside.length)):number{
+ const words=inside.length,patterns=maskPatterns();
+ above.fill(0);
  let score=0,dark=0,at=0;
  // Along the rows: runs, finder-like sequences, 2×2 blocks against the row above, and the dark count.
  for(let row=0;row<size;row++){
@@ -320,8 +329,8 @@ export function encodeQR(value:string,options:QREncodeOptions={}):QRMatrix{
  // The candidates are scored from the symbol as bits; only the mask that wins is applied to the modules.
  let mask=options.mask;
  if(mask===undefined){
-  const {lines,free}=pack(modules,reserved,size);let lowest=Infinity;mask=0;
-  for(let candidate=0;candidate<8;candidate++){const score=maskPenalty(lines,free,size,candidate,lowest);if(score<lowest){lowest=score;mask=candidate;}}
+  const {lines,free}=pack(modules,reserved,size),inside=insideMask(size),above=new Int32Array(2*inside.length);let lowest=Infinity;mask=0;
+  for(let candidate=0;candidate<8;candidate++){const score=maskPenalty(lines,free,size,candidate,lowest,inside,above);if(score<lowest){lowest=score;mask=candidate;}}
  }
  // A row's pattern words hold its columns 21 a word, from bit 1: the mask inverts each cell that is not reserved.
  const patterns=maskPatterns();

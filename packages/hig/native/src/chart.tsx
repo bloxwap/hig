@@ -233,7 +233,7 @@ export function AltimeterChart({summary,paused=false,price,feed=bitcoinPrice,hei
  const control=useSharedValue<Control>(idleControl),wallLead=useSharedValue(NaN);
  const x0=useSharedValue(0),y0=useSharedValue(0),x1=useSharedValue(0),y1=useSharedValue(0),gridX=useSharedValue(0);
  // Motion blur: the space the ladder is drawn in (set by React), and how far that ladder moves in one shutter (set each frame).
- const ladderSpace=useSharedValue(0),ladderTravel=useSharedValue(0),ladderLast=useSharedValue({space:-1,y:0});
+ const ladderSpace=useSharedValue(0),ladderTravel=useSharedValue(0),ladderLastSpace=useSharedValue(-1),ladderLastY=useSharedValue(0),ladderBlurActive=useSharedValue(false);
  useEffect(()=>{settings.current={width,height,reducedMotion,degen,levels,targetLabelInsets,basis};if(controlled)latest.current=validPrice(price)?price:null;wake.current?.();},[width,height,reducedMotion,degen,levels,targetLabelInsets,basis,controlled,price]);
  useEffect(()=>{
   if(controlled||!active){setStale(false);return;}
@@ -389,11 +389,18 @@ export function AltimeterChart({summary,paused=false,price,feed=bitcoinPrice,hei
   if(state.live[1]){const to=trailScroll(state.spaces[1],at,shown,pixel);if(x1.value!==to.x)x1.value=to.x;if(y1.value!==to.y)y1.value=to.y;}
   if(state.live[0]||state.live[1]){const to=gridOffset(at,pixel);if(gridX.value!==to)gridX.value=to;}
   // A frame whose ladder changed space, or jumped by more than a row (a new origin), moved nothing the eye can follow.
-  const space=ladderSpace.value,y=space===0?y0.value:y1.value,prior=ladderLast.value,moved=y-prior.y;
-  const travel=prior.space===space&&Math.abs(moved)<ALTIMETER_TICK_PX?motionBlurTravel(moved,info.timeSincePreviousFrame??0):0;
-  if(ladderTravel.value!==travel)ladderTravel.value=travel;
-  ladderLast.value={space,y};
- },[control,wallLead,x0,y0,x1,y1,gridX,pixel,ladderSpace,ladderTravel,ladderLast]);
+  if(ladderBlurActive.value){
+   const space=ladderSpace.value,y=space===0?y0.value:y1.value,priorSpace=ladderLastSpace.value,priorY=ladderLastY.value;
+   if(priorSpace!==space||priorY!==y){
+    const moved=y-priorY;
+    const travel=priorSpace===space&&Math.abs(moved)<ALTIMETER_TICK_PX?motionBlurTravel(moved,info.timeSincePreviousFrame??0):0;
+    if(ladderTravel.value!==travel)ladderTravel.value=travel;
+    ladderLastSpace.value=space;ladderLastY.value=y;
+   }else if(ladderTravel.value!==0){
+    ladderTravel.value=0;
+   }
+  }
+ },[control,wallLead,x0,y0,x1,y1,gridX,pixel,ladderSpace,ladderTravel,ladderLastSpace,ladderLastY,ladderBlurActive]);
  const clock=useFrameCallback(advance,false);
  useEffect(()=>{uiMoves.current=scrolling;clock.setActive(scrolling);return ()=>{uiMoves.current=false;clock.setActive(false);};},[clock,scrolling]);
  const trail0=useAnimatedStyle(()=>({transform:[{translateX:x0.value},{translateY:y0.value}]}));
@@ -405,15 +412,13 @@ export function AltimeterChart({summary,paused=false,price,feed=bitcoinPrice,hei
  const blurLadder=motionBlur&&scrolling;
  const GpuLayer=motionBlurView;
  const gpuLadder=!!GpuLayer&&blurLadder;
+ const softBlurLadder=blurLadder&&!gpuLadder;
  useEffect(()=>{ladderSpace.value=frame.space;},[frame.space,ladderSpace]);
- useEffect(()=>{if(!blurLadder)ladderTravel.value=0;},[blurLadder,ladderTravel]);
- const ladderGhost=useAnimatedStyle(()=>{
-  const copy=motionBlurCopy(ladderTravel.value,1,1),y=ladderSpace.value===0?y0.value:y1.value;
-  return {opacity:copy.opacity,transform:[{translateY:y+copy.offset}]};
- });
+ useEffect(()=>{ladderBlurActive.value=softBlurLadder;if(!softBlurLadder){ladderTravel.value=0;ladderLastSpace.value=-1;}},[softBlurLadder,ladderBlurActive,ladderTravel,ladderLastSpace]);
 
  const digits=labelDecimalsFor(spacing,display);
- const optionsKey=JSON.stringify(priceOptions??{});
+ const optionsKey=priceOptions?JSON.stringify(priceOptions):'{}';
+ const pillNumberStyle=useMemo(()=>({fontFamily:monoFontFamily,fontSize:16,fontWeight:'600' as const}),[monoFontFamily]);
  const format=useMemo(()=>new Intl.NumberFormat(locale,{style:'currency',currency:'USD',minimumFractionDigits:digits,maximumFractionDigits:digits,...priceOptions}),[locale,digits,optionsKey]);
  const capsule=position?.capsule;
  const mode=typeof capsule==='object'?'percent':capsule==='pnl'?'pnl':'price';
@@ -528,11 +533,7 @@ export function AltimeterChart({summary,paused=false,price,feed=bitcoinPrice,hei
      </Reanimated.View>}
     </View>}
     {/* The ladder's motion blur: its ticks and prices once more, behind it, faded by how fast it moves. */}
-    {blurLadder&&!gpuLadder&&ladder.length>0&&<Reanimated.View pointerEvents="none" style={[styles.layer,{top:center},ladderGhost]}>
-     <LadderTicks rows={ladder.length} left={10} top={ladder[0].y} color={colors.muted}/>
-     <LadderTicks rows={ladder.length} left={width-18} top={ladder[0].y} color={colors.muted}/>
-     {ladder.map((row,index)=><LadderLabel key={row.tick} y={row.y} label={row.label} hidden={hidden?.[index]??false} right={width-32} color={colors.muted} font={monoFontFamily}/>)}
-    </Reanimated.View>}
+    {softBlurLadder&&ladder.length>0&&<LadderGhostLayer center={center} width={width} ladder={ladder} hidden={hidden} color={colors.muted} font={monoFontFamily} ladderTravel={ladderTravel} ladderSpace={ladderSpace} y0={y0} y1={y1}/>}
     {/* The ladder and the target lines that follow the price, in the space this frame was drawn in. */}
     {[rows0,rows1].map((motion,space)=>{
      const content=frame.space===space&&ladder.length>0?<>
@@ -566,11 +567,23 @@ export function AltimeterChart({summary,paused=false,price,feed=bitcoinPrice,hei
     {mark==null?<View pointerEvents="none" style={[styles.layer,{width,height,alignItems:'center',justifyContent:'center'}]}><Text style={{color:colors.muted}}>{status}</Text></View>:
     /* The pill is a native rounded box, not a canvas, and its figure is native text so its digits can roll. */
     <Reanimated.View pointerEvents="none" testID="altimeter-pill" style={[{position:'absolute',left:end,top:center-18,width:pillWidth,height:36,borderRadius:18,borderWidth:1,borderColor:pillColor,backgroundColor:colors.background,alignItems:'center',justifyContent:'center'},shake]}>
-     <NumberFlow value={value} options={pillOptions} tone={pillTone} maxFontSizeMultiplier={1} motionBlur={motionBlur} style={{fontFamily:monoFontFamily,fontSize:16,fontWeight:'600'}}/>
+     <NumberFlow value={value} options={pillOptions} tone={pillTone} maxFontSizeMultiplier={1} motionBlur={motionBlur} style={pillNumberStyle}/>
     </Reanimated.View>}</>}
   </View>
  </View>;
 }
+
+const LadderGhostLayer=React.memo(function LadderGhostLayer({center,width,ladder,hidden,color,font,ladderTravel,ladderSpace,y0,y1}:{center:number;width:number;ladder:readonly {tick:number;y:number;label:string}[];hidden?:readonly boolean[]|null;color:string;font?:string;ladderTravel:SharedValue<number>;ladderSpace:SharedValue<number>;y0:SharedValue<number>;y1:SharedValue<number>}){
+ const ghost=useAnimatedStyle(()=>{
+  const copy=motionBlurCopy(ladderTravel.value,1,1),y=ladderSpace.value===0?y0.value:y1.value;
+  return {opacity:copy.opacity,transform:[{translateY:y+copy.offset}]};
+ });
+ return <Reanimated.View pointerEvents="none" style={[styles.layer,{top:center},ghost]}>
+  <LadderTicks rows={ladder.length} left={10} top={ladder[0].y} color={color}/>
+  <LadderTicks rows={ladder.length} left={width-18} top={ladder[0].y} color={color}/>
+  {ladder.map((row,index)=><LadderLabel key={row.tick} y={row.y} label={row.label} hidden={hidden?.[index]??false} right={width-32} color={color} font={font}/>)}
+ </Reanimated.View>;
+});
 
 const styles=StyleSheet.create({
  layer:{position:'absolute',left:0,top:0},
