@@ -115,7 +115,7 @@ export function LiveActivityBlock({
 
  if (mode === 'compact') {
   return (
-   <View {...rest} testID={testID} accessible accessibilityRole='image' accessibilityLabel={label} style={[styles.compact, style]}>
+   <View {...rest} testID={testID} accessible accessibilityRole='image' accessibilityLabel={label} style={[styles.compact, {backgroundColor: colors.background}, style]}>
     {brand ?? <BrandCircle size={22} space={space}/>}
     <View style={styles.dots} accessibilityElementsHidden importantForAccessibility='no-hide-descendants'>
      {visible.map(position => {
@@ -136,10 +136,10 @@ export function LiveActivityBlock({
  if (mode === 'minimal') {
   const arcs = liveActivityMinimalArcs(visible.length);
   return (
-   <View {...rest} testID={testID} accessible accessibilityRole='image' accessibilityLabel={label} style={[styles.minimal, style]}>
+   <View {...rest} testID={testID} accessible accessibilityRole='image' accessibilityLabel={label} style={[styles.minimal, {backgroundColor: colors.background}, style]}>
     <Svg width={LIVE_ACTIVITY_MINIMAL_SIZE} height={LIVE_ACTIVITY_MINIMAL_SIZE} viewBox={`0 0 ${LIVE_ACTIVITY_MINIMAL_SIZE} ${LIVE_ACTIVITY_MINIMAL_SIZE}`} accessibilityElementsHidden importantForAccessibility='no-hide-descendants'>
      {arcs.length === 0
-      ? <Circle cx={LIVE_ACTIVITY_MINIMAL_CENTER} cy={LIVE_ACTIVITY_MINIMAL_CENTER} r={LIVE_ACTIVITY_MINIMAL_RADIUS} fill='none' stroke='rgba(255,255,255,0.2)' strokeWidth={LIVE_ACTIVITY_MINIMAL_STROKE}/>
+      ? <Circle cx={LIVE_ACTIVITY_MINIMAL_CENTER} cy={LIVE_ACTIVITY_MINIMAL_CENTER} r={LIVE_ACTIVITY_MINIMAL_RADIUS} fill='none' stroke={withAlpha(colors.text, .2)} strokeWidth={LIVE_ACTIVITY_MINIMAL_STROKE}/>
       : arcs.map((d, index) => (
         <Path key={visible[index].id} d={d} fill='none' stroke={toneFor(visible[index].trend)} strokeWidth={LIVE_ACTIVITY_MINIMAL_STROKE} strokeLinecap='round'/>
       ))}
@@ -150,11 +150,11 @@ export function LiveActivityBlock({
 
  const counts = summary ?? liveActivitySummary(positions);
  return (
-  <View {...rest} testID={testID} accessible accessibilityRole='summary' accessibilityLabel={label} style={[styles.lockScreen, style]}>
+  <View {...rest} testID={testID} accessible accessibilityRole='summary' accessibilityLabel={label} style={[styles.lockScreen, {backgroundColor: colors.background}, style]}>
    <View style={styles.head}>
     <View style={styles.lead}>
      {brand ?? <BrandCircle size={24} space={space}/>}
-     {title ? <Text numberOfLines={1} style={styles.title}>{title}</Text> : null}
+     {title ? <Text numberOfLines={1} style={[styles.title, {color: colors.text}]}>{title}</Text> : null}
     </View>
     <View style={styles.counts}>
      <View style={styles.count}>
@@ -181,28 +181,28 @@ export function LiveActivityBlock({
          {arc.full ? (
           <>
            <Circle cx={LIVE_ACTIVITY_RING_CENTER} cy={LIVE_ACTIVITY_RING_CENTER} r={LIVE_ACTIVITY_RING_RADIUS} fill='none' stroke={tone} strokeWidth={LIVE_ACTIVITY_RING_STROKE}/>
-           <Path d={arc.tipPath} fill='none' stroke='rgba(0,0,0,0.35)' strokeWidth={LIVE_ACTIVITY_RING_STROKE} strokeLinecap='round' translateX={1} translateY={1}/>
+           <Path d={arc.tipPath} fill='none' stroke={withAlpha(colors.background, .35)} strokeWidth={LIVE_ACTIVITY_RING_STROKE} strokeLinecap='round' translateX={1} translateY={1}/>
            <Path d={arc.tipPath} fill='none' stroke={tone} strokeWidth={LIVE_ACTIVITY_RING_STROKE} strokeLinecap='round'/>
           </>
          ) : arc.path ? (
           <Path d={arc.path} fill='none' stroke={tone} strokeWidth={LIVE_ACTIVITY_RING_STROKE} strokeLinecap='round'/>
          ) : null}
-         <Path d={arrow} fill='none' stroke='#0a0a0a' strokeWidth={1.5} strokeLinecap='round' strokeLinejoin='round'/>
-         <Circle cx={LIVE_ACTIVITY_RING_CENTER} cy={LIVE_ACTIVITY_RING_CENTER} r={18} fill='#1c1c1e'/>
+         <Path d={arrow} fill='none' stroke={colors.background} strokeWidth={1.5} strokeLinecap='round' strokeLinejoin='round'/>
+         <Circle cx={LIVE_ACTIVITY_RING_CENTER} cy={LIVE_ACTIVITY_RING_CENTER} r={18} fill={colors.surface}/>
          {warning ? (
           <G>
-           <Circle cx={59} cy={13} r={9.5} fill='#0a0a0a'/>
+           <Circle cx={59} cy={13} r={9.5} fill={colors.background}/>
            <Circle cx={59} cy={13} r={8} fill={colors.warning}/>
-           <Path d='M59 8.8v4.5' stroke='#0a0a0a' strokeWidth={2.1} strokeLinecap='round'/>
-           <Circle cx={59} cy={16.3} r={1.2} fill='#0a0a0a'/>
+           <Path d='M59 8.8v4.5' stroke={colors.background} strokeWidth={2.1} strokeLinecap='round'/>
+           <Circle cx={59} cy={16.3} r={1.2} fill={colors.background}/>
           </G>
          ) : null}
         </Svg>
         <View style={styles.center} pointerEvents='none' accessibilityElementsHidden importantForAccessibility='no-hide-descendants'>
-         {position.icon ?? <Text style={styles.centerText}>{liveActivityMark(position)}</Text>}
+         {position.icon ?? <Text style={[styles.centerText, {color: colors.text}]}>{liveActivityMark(position)}</Text>}
         </View>
        </View>
-       <Text numberOfLines={1} style={styles.symbol}>{position.symbol}</Text>
+       <Text numberOfLines={1} style={[styles.symbol, {color: colors.text}]}>{position.symbol}</Text>
        <View style={styles.leverage}>
         <Triangle up={position.side === 'long'} size={7} color={colors.muted}/>
         <Text style={[styles.leverageText, {color: colors.muted}, mono ? {fontFamily: mono} : undefined]}>{formatLeverage(position.leverage, locale)}</Text>
@@ -216,10 +216,10 @@ export function LiveActivityBlock({
 }
 
 const styles = StyleSheet.create({
- lockScreen: {width: '100%', maxWidth: 420, paddingHorizontal: 18, paddingTop: 16, paddingBottom: 14, borderRadius: 28, backgroundColor: '#0a0a0a'},
+ lockScreen: {width: '100%', maxWidth: 420, paddingHorizontal: 18, paddingTop: 16, paddingBottom: 14, borderRadius: 28},
  head: {flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 14},
  lead: {flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1},
- title: {color: '#ffffff', fontSize: 17, lineHeight: 20, fontWeight: '700'},
+ title: {fontSize: 17, lineHeight: 20, fontWeight: '700'},
  counts: {flexDirection: 'row', alignItems: 'center', gap: 12},
  count: {flexDirection: 'row', alignItems: 'center', gap: 4},
  countText: {fontSize: 16, lineHeight: 20, fontWeight: '700', fontVariant: ['tabular-nums']},
@@ -227,13 +227,13 @@ const styles = StyleSheet.create({
  item: {flex: 1, alignItems: 'center', minWidth: 0},
  ringBox: {width: ringSize, height: ringSize, alignItems: 'center', justifyContent: 'center'},
  center: {...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center'},
- centerText: {color: '#ffffff', fontSize: 15, lineHeight: 18, fontWeight: '700'},
- symbol: {marginTop: 6, color: '#ffffff', fontSize: 13, lineHeight: 16, fontWeight: '700'},
+ centerText: {fontSize: 15, lineHeight: 18, fontWeight: '700'},
+ symbol: {marginTop: 6, fontSize: 13, lineHeight: 16, fontWeight: '700'},
  leverage: {marginTop: 2, flexDirection: 'row', alignItems: 'center', gap: 3},
  leverageText: {fontSize: 11, lineHeight: 14, fontVariant: ['tabular-nums']},
- compact: {flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 24, minWidth: 224, height: 36, paddingLeft: 8, paddingRight: 12, borderRadius: 9999, backgroundColor: '#000000', alignSelf: 'flex-start'},
+ compact: {flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 24, minWidth: 224, height: 36, paddingLeft: 8, paddingRight: 12, borderRadius: 9999, alignSelf: 'flex-start'},
  dots: {flexDirection: 'row', alignItems: 'center', gap: 6},
  dot: {width: 8, height: 8, borderRadius: 4},
  dotHalo: {width: 15, height: 15, borderRadius: 7.5, borderWidth: 1.75, alignItems: 'center', justifyContent: 'center'},
- minimal: {width: 38, height: 38, borderRadius: 19, backgroundColor: '#000000', alignItems: 'center', justifyContent: 'center', alignSelf: 'flex-start'},
+ minimal: {width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', alignSelf: 'flex-start'},
 });
