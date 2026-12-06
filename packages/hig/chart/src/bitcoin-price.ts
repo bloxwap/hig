@@ -14,7 +14,7 @@ export const bitcoinPrice:AltimeterFeed=(onPrice,onStale)=>{
  const open=()=>{
   if(stopped)return;
   const current=socket=new WebSocket(HYPERLIQUID_WS);
-  const arm=()=>{clearTimeout(deadline);deadline=setTimeout(()=>{if(!stopped&&socket===current)current.close();},30_000);};arm();
+  const arm=()=>{clearTimeout(deadline);deadline=setTimeout(()=>current.close(),30_000);};arm();
   current.onopen=()=>current.send(JSON.stringify({method:'subscribe',subscription:{type:'bbo',coin:'BTC'}}));
   current.onmessage=event=>{
    if(stopped||socket!==current)return;

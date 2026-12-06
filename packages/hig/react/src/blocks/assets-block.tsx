@@ -134,7 +134,7 @@ const signalIcons:Record<AssetSignal,React.ReactNode>={
 /** Controlled when `value` is set, otherwise local. No feedback: the filter and segmented control emit their own, and typing emits none. */
 function useHostState<T>(value:T|undefined,initial:T,onChange?:(value:T)=>void):[T,(next:T)=>void]{
  const [local,setLocal]=useState(initial);const current=value===undefined?local:value;
- const set=React.useCallback((next:T)=>{if(Object.is(next,current))return;if(value===undefined)setLocal(next);onChange?.(next);},[current,value,onChange]);
+ const set=React.useCallback((next:T)=>{if(value===undefined)setLocal(next);onChange?.(next);},[value,onChange]);
  return [current,set];
 }
 const secondLine=(asset:AssetItem)=>asset.detail?`${asset.symbol} · ${asset.detail}`:asset.symbol;
@@ -205,7 +205,7 @@ export function AssetsBlock({title,onClose,assets,categories,onSelect,selectedId
  },[assets,categories,currentView,currentCategory]);
  const sections=sectionsFor(filterQuery);
  function currentSections(){
-  if(waiting)setPending(null);
+  setPending(null);
   return sectionsFor(currentQuery);
  }
  // The clock runs only while a section on screen has an opening still ahead.

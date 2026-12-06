@@ -54,7 +54,7 @@ const COUNT_BITS:Readonly<Record<QRMode,readonly number[]>>={numeric:[10,12,14],
 export const QR_ALPHANUMERIC='0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $%*+-./:';
 const ALPHANUMERIC_VALUE=new Int8Array(128).fill(-1);
 for(let i=0;i<QR_ALPHANUMERIC.length;i++)ALPHANUMERIC_VALUE[QR_ALPHANUMERIC.charCodeAt(i)]=i;
-const alphanumericValue=(code:number)=>code<128?ALPHANUMERIC_VALUE[code]!:-1;
+const alphaVal=(code:number)=>code<128?ALPHANUMERIC_VALUE[code]!:-1;
 /** Modules that carry data and error correction in a version: the symbol less its function patterns. */
 function rawModules(version:number):number{
  let bits=(16*version+128)*version+64;
@@ -85,51 +85,58 @@ export function qrVersionBits(version:number):number{
  for(let i=0;i<12;i++)remainder=remainder<<1^(remainder>>>11)*0x1f25;
  return version<<12|remainder;
 }
-// GF(2^8) over x^8 + x^4 + x^3 + x^2 + 1. The exponent table is doubled so a product needs no modulo.
-const EXP=new Uint8Array(510),LOG=new Uint8Array(256);
+// GF(2^8) over x^8 + x^4 + x^3 + x^2 + 1. Doubled so products need no modulo, plus 255 zeros so log 510 multiplies to 0 branchlessly.
+const EXP=new Uint8Array(765),LOG=new Uint8Array(256);
 for(let i=0,x=1;i<255;i++){EXP[i]=x;EXP[i+255]=x;LOG[x]=i;x<<=1;if(x&0x100)x^=0x11d;}
-const generatorLogs=new Map<number,Uint8Array>();
-/** Logarithms of the Reed–Solomon generator polynomial coefficients of a degree, highest power first, without the leading 1. */
-function generatorLog(degree:number):Uint8Array{
- const known=generatorLogs.get(degree);if(known)return known;
+const genLogs=new Map<number,Uint16Array>();
+function genLog(degree:number):Uint16Array{
+ const known=genLogs.get(degree);if(known)return known;
  const poly=new Uint8Array(degree);poly[degree-1]=1;
  for(let i=0;i<degree;i++){
   const root=EXP[i]!;
   for(let j=0;j<degree;j++){const c=poly[j]!;poly[j]=(c?EXP[LOG[c]!+LOG[root]!]!:0)^(j+1<degree?poly[j+1]!:0);}
  }
- const logs=new Uint8Array(degree);
- for(let j=0;j<degree;j++)logs[j]=poly[j]?LOG[poly[j]!]!:255;
- generatorLogs.set(degree,logs);return logs;
+ const logs=new Uint16Array(degree);
+ for(let j=0;j<degree;j++)logs[j]=poly[j]?LOG[poly[j]!]!:510;
+ genLogs.set(degree,logs);return logs;
 }
-/** Error correction codewords of one block: the remainder of the data polynomial divided by the generator. */
-function remainder(data:Uint8Array,genLogs:Uint8Array):Uint8Array{
- const degree=genLogs.length,result=new Uint8Array(degree);
+function rem(data:Uint8Array,g:Uint16Array):Uint8Array{
+ const d=g.length,last=d-1,out=new Uint8Array(d);
  for(let i=0;i<data.length;i++){
-  const factor=data[i]!^result[0]!;result.copyWithin(0,1);result[degree-1]=0;
-  if(factor){const log=LOG[factor]!;for(let j=0;j<degree;j++){const g=genLogs[j]!;if(g!==255)result[j]=result[j]!^EXP[g+log]!;}}
+  const f=data[i]!^out[0]!;
+  if(f){const l=LOG[f]!;for(let j=0;j<last;j++)out[j]=out[j+1]!^EXP[g[j]!+l]!;out[last]=EXP[g[last]!+l]!;}
+  else{for(let j=0;j<last;j++)out[j]=out[j+1]!;out[last]=0;}
  }
- return result;
+ return out;
 }
 /** The Reed–Solomon error correction codewords of one block: `count` codewords for the data codewords given. */
-export function qrErrorCorrectionCodewords(data:Uint8Array,count:number):Uint8Array{return remainder(data,generatorLog(count));}
+export function qrErrorCorrectionCodewords(data:Uint8Array,count:number):Uint8Array{return rem(data,genLog(count));}
 /** UTF-8 bytes of a string; an unpaired surrogate becomes U+FFFD, as `TextEncoder` writes it. */
 export function qrUtf8(text:string):Uint8Array{
- const bytes:number[]=[];
- for(let i=0;i<text.length;i++){
-  let code=text.charCodeAt(i);
-  if(code>=0xd800&&code<=0xdbff&&i+1<text.length){const low=text.charCodeAt(i+1);if(low>=0xdc00&&low<=0xdfff){code=0x10000+(code-0xd800<<10)+(low-0xdc00);i++;}}
-  if(code>=0xd800&&code<=0xdfff)code=0xfffd;
-  if(code<0x80)bytes.push(code);
-  else if(code<0x800)bytes.push(0xc0|code>>6,0x80|code&63);
-  else if(code<0x10000)bytes.push(0xe0|code>>12,0x80|code>>6&63,0x80|code&63);
-  else bytes.push(0xf0|code>>18,0x80|code>>12&63,0x80|code>>6&63,0x80|code&63);
+ const len=text.length,out=new Uint8Array(len);
+ for(let i=0;i<len;i++){
+  const c=text.charCodeAt(i);
+  if(c>=0x80){
+   const buf=new Uint8Array(i+(len-i)*3);buf.set(out.subarray(0,i));let p=i;
+   for(let j=i;j<len;j++){
+    let code=text.charCodeAt(j);
+    if(code>=0xd800&&code<=0xdbff&&j+1<len){const low=text.charCodeAt(j+1);if(low>=0xdc00&&low<=0xdfff){code=0x10000+(code-0xd800<<10)+(low-0xdc00);j++;}}
+    if(code>=0xd800&&code<=0xdfff)code=0xfffd;
+    if(code<0x80)buf[p++]=code;
+    else if(code<0x800){buf[p++]=0xc0|code>>6;buf[p++]=0x80|code&63;}
+    else if(code<0x10000){buf[p++]=0xe0|code>>12;buf[p++]=0x80|code>>6&63;buf[p++]=0x80|code&63;}
+    else{buf[p++]=0xf0|code>>18;buf[p++]=0x80|code>>12&63;buf[p++]=0x80|code>>6&63;buf[p++]=0x80|code&63;}
+   }
+   return buf.subarray(0,p);
+  }
+  out[i]=c;
  }
- return Uint8Array.from(bytes);
+ return out;
 }
 /** The densest mode that holds every character of a value: digits are `numeric`, the Table 5 alphabet `alphanumeric`, anything else `byte`. */
 export function qrMode(value:string):QRMode{
  let mode:QRMode='numeric';
- for(let i=0;i<value.length;i++){const v=alphanumericValue(value.charCodeAt(i));if(v<0)return 'byte';if(v>9)mode='alphanumeric';}
+ for(let i=0;i<value.length;i++){const v=alphaVal(value.charCodeAt(i));if(v<0)return 'byte';if(v>9)mode='alphanumeric';}
  return mode;
 }
 const countBits=(mode:QRMode,version:number)=>COUNT_BITS[mode][Math.floor((version+7)/17)]!;
@@ -144,15 +151,15 @@ function codewords(value:string,bytes:Uint8Array|null,mode:QRMode,version:number
  push(MODE_BITS[mode],4);push(length,countBits(mode,version));
  if(bytes)for(let i=0;i<length;i++)push(bytes[i]!,8);
  else if(mode==='numeric')for(let i=0;i<length;i+=3){const digits=Math.min(3,length-i);push(Number(value.slice(i,i+digits)),[0,4,7,10][digits]!);}
- else{for(let i=0;i+1<length;i+=2)push(alphanumericValue(value.charCodeAt(i))*45+alphanumericValue(value.charCodeAt(i+1)),11);if(length&1)push(alphanumericValue(value.charCodeAt(length-1)),6);}
+ else{for(let i=0;i+1<length;i+=2)push(alphaVal(value.charCodeAt(i))*45+alphaVal(value.charCodeAt(i+1)),11);if(length&1)push(alphaVal(value.charCodeAt(length-1)),6);}
  // Terminator (up to four zero bits), zero bits to the next codeword, then the two pad codewords in turn.
  let used=position*8+heldBits;
  if(heldBits)data[position]=held<<8-heldBits&0xff;
  used+=Math.min(4,plan.data*8-used);
  for(let i=Math.ceil(used/8),pad=0;i<plan.data;i++,pad^=1)data[i]=pad?0x11:0xec;
  // Split into blocks (the short ones first), then interleave data codewords and error correction codewords.
- const gen=generatorLog(plan.ecc),blocks:Uint8Array[]=[],parity:Uint8Array[]=[];
- for(let i=0,start=0;i<plan.blocks;i++){const size=plan.shortData+(i<plan.short?0:1),block=data.subarray(start,start+size);blocks.push(block);parity.push(remainder(block,gen));start+=size;}
+ const gen=genLog(plan.ecc),blocks:Uint8Array[]=[],parity:Uint8Array[]=[];
+ for(let i=0,start=0;i<plan.blocks;i++){const size=plan.shortData+(i<plan.short?0:1),block=data.subarray(start,start+size);blocks.push(block);parity.push(rem(block,gen));start+=size;}
  const result=new Uint8Array(plan.total);let out=0;
  for(let i=0;i<=plan.shortData;i++)for(const block of blocks)if(i<block.length)result[out++]=block[i]!;
  for(let i=0;i<plan.ecc;i++)for(const block of parity)result[out++]=block[i]!;
@@ -202,54 +209,57 @@ function maskPatterns():Int32Array{
  }
  return words;
 }
-/** A symbol as words, its rows and then its columns: `lines` holds the modules and `free` the cells that are not reserved, which a mask may invert. */
-function pack(modules:Uint8Array,reserved:Uint8Array,size:number):{lines:Int32Array;free:Int32Array}{
- const words=Math.ceil(size/SPAN),lines=new Int32Array(2*size*words),free=new Int32Array(2*size*words);
+/** Packs `src` (with optional `xor` bit inversion) into overlapping 21-cell words for rows then columns into `out`. */
+function packBits(src:Uint8Array,size:number,xor:number,out:Int32Array):Int32Array{
+ const words=Math.ceil(size/SPAN);
  for(let pass=0,at=0;pass<2;pass++){
   const step=pass?size:1,stride=pass?1:size;
   for(let line=0;line<size;line++,at+=words){
-   // Each cell is read once, into its word's own bits; a word then takes the cell before them and the ten after from its neighbours.
    for(let word=0,cell=0,index=line*stride;word<words;word++){
-    let dark=0,open=0;
-    for(let bit=1,end=Math.min(cell+SPAN,size);cell<end;cell++,bit++,index+=step){dark|=modules[index]!<<bit;open|=(reserved[index]!^1)<<bit;}
-    lines[at+word]=dark;free[at+word]=open;
+    let bits=0;
+    for(let bit=1,end=Math.min(cell+SPAN,size);cell<end;cell++,bit++,index+=step)bits|=(src[index]!^xor)<<bit;
+    out[at+word]=bits;
    }
    for(let word=at,last=at+words-1;word<=last;word++){
-    if(word>at){lines[word]=lines[word]!|lines[word-1]!>>>SPAN&1;free[word]=free[word]!|free[word-1]!>>>SPAN&1;}
-    if(word<last){lines[word]=lines[word]!|(lines[word+1]!&0x7fe)<<SPAN;free[word]=free[word]!|(free[word+1]!&0x7fe)<<SPAN;}
+    if(word>at)out[word]=out[word]!|out[word-1]!>>>SPAN&1;
+    if(word<last)out[word]=out[word]!|(out[word+1]!&0x7fe)<<SPAN;
    }
   }
  }
- return {lines,free};
+ return out;
 }
 /** How many bits of a word are set. */
 function count(word:number):number{word-=word>>>1&0x55555555;word=(word&0x33333333)+(word>>>2&0x33333333);return Math.imul(word+(word>>>4)&0x0f0f0f0f,0x01010101)>>>24;}
-/**
- * Points of one word of a line for the runs (rule 1) and finder-like sequences (rule 3) that start in its own cells. `equal` has a
- * bit for each cell that matches the next, `inside` one for each cell of the word that is in the symbol.
- */
-function wordPenalty(word:number,equal:number,inside:number):number{
+/** Points of one word of a line for runs (rule 1) and finder-like sequences (rule 3) that start in its own cells. */
+function wordPenalty(word:number,equal:number,in10:number):number{
  let score=0;
- // A run of n ≥ 5 modules holds n−4 windows of five equal modules and scores n−2: one a window, and two more where the run starts.
  const five=equal&equal>>>1&equal>>>2&equal>>>3&OWN;
  if(five)score=count(five)+2*count(five&~(equal<<1));
- // 1011101 with four light modules after it or before it, all eleven inside the symbol.
  const core=word&~(word>>>1)&word>>>2&word>>>3&word>>>4&~(word>>>5)&word>>>6;
- if(core){const light=~(word|word>>>1|word>>>2|word>>>3),found=(core&light>>>7|light&core>>>4)&inside>>>10&OWN;if(found)score+=40*count(found);}
+ if(core){const light=~(word|word>>>1|word>>>2|word>>>3),found=(core&light>>>7|light&core>>>4)&in10;if(found)score+=40*count(found);}
  return score;
 }
-/** The function patterns of a version and the cells they reserve: finders, separators, alignment and timing patterns, with the format and version cells left light. */
-function template(version:number):{modules:Uint8Array;reserved:Uint8Array}{
+interface InsideMasks {eq:Int32Array;in10:Int32Array}
+function insideMasks(size:number):InsideMasks{
+ const words=Math.ceil(size/SPAN),eq=new Int32Array(words),in10=new Int32Array(words);
+ for(let word=0;word<words;word++){const cells=size+1-word*SPAN,v=(cells<32?(1<<cells)-1:-1)&(word?-1:-2);eq[word]=v&v>>>1;in10[word]=v>>>10&OWN;}
+ return {eq,in10};
+}
+interface QRTemplate {modules:Uint8Array;reserved:Uint8Array;free:Int32Array;masks:InsideMasks;order:Int32Array}
+const templates:Array<QRTemplate|undefined>=new Array(41);
+/** Cached function patterns of a version and their prepacked mask metadata. */
+function template(version:number):QRTemplate{
+ const cached=templates[version];if(cached)return cached;
  const size=17+4*version,modules=new Uint8Array(size*size),reserved=new Uint8Array(size*size);
- const set=(column:number,row:number,dark:boolean|number)=>{modules[row*size+column]=dark?1:0;reserved[row*size+column]=1;};
+ const set=(c:number,r:number,dark:boolean|number)=>{modules[r*size+c]=dark?1:0;reserved[r*size+c]=1;};
  for(const [left,top] of [[0,0],[size-7,0],[0,size-7]] as const)for(let dy=-1;dy<8;dy++)for(let dx=-1;dx<8;dx++){
-  const column=left+dx,row=top+dy;if(column<0||row<0||column>=size||row>=size)continue;
-  const ring=Math.max(Math.abs(dx-3),Math.abs(dy-3));set(column,row,ring!==2&&ring<4);
+  const c=left+dx,r=top+dy;if(c<0||r<0||c>=size||r>=size)continue;
+  const ring=Math.max(Math.abs(dx-3),Math.abs(dy-3));set(c,r,ring!==2&&ring<4);
  }
  const centres=qrAlignmentCentres(version);
- for(const row of centres)for(const column of centres){
-  if(reserved[row*size+column])continue;
-  for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++)set(column+dx,row+dy,Math.max(Math.abs(dx),Math.abs(dy))!==1);
+ for(const r of centres)for(const c of centres){
+  if(reserved[r*size+c])continue;
+  for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++)set(c+dx,r+dy,Math.max(Math.abs(dx),Math.abs(dy))!==1);
  }
  for(let i=0;i<size;i++){if(!reserved[6*size+i])set(i,6,i%2===0);if(!reserved[i*size+6])set(6,i,i%2===0);}
  for(let i=0;i<9;i++){
@@ -257,37 +267,32 @@ function template(version:number):{modules:Uint8Array;reserved:Uint8Array}{
   if(i<8){set(size-1-i,8,0);set(8,size-1-i,0);}
  }
  if(version>=7)for(let i=0;i<18;i++){const a=size-11+i%3,b=Math.floor(i/3);set(a,b,0);set(b,a,0);}
- return {modules,reserved};
+ const words=Math.ceil(size/SPAN),free=packBits(reserved,size,1,new Int32Array(2*size*words)),masks=insideMasks(size),order=new Int32Array(rawModules(version));
+ for(let right=size-1,step=-size,k=0;right>=1;right-=2,step=-step){
+  if(right===6)right=5;
+  for(let i=0,at=(step<0?size-1:0)*size+right;i<size;i++,at+=step)for(let cell=at;cell>at-2;cell--)if(!reserved[cell])order[k++]=cell;
+ }
+ return templates[version]={modules,reserved,free,masks,order};
 }
-/**
- * The penalty of a symbol under a mask pattern. `lines` is the symbol before masking and `free` the cells the mask may invert,
- * both as `pack` writes them. No rule takes points away, so a candidate is given up, and `limit` returned, as soon as its
- * score reaches `limit`: it cannot be lower than a score already found.
- */
-function insideMask(size:number):Int32Array{
- const words=Math.ceil(size/SPAN),inside=new Int32Array(words);
- for(let word=0;word<words;word++){const cells=size+1-word*SPAN;inside[word]=(cells<32?(1<<cells)-1:-1)&(word?-1:-2);}
- return inside;
-}
-function maskPenalty(lines:Int32Array,free:Int32Array,size:number,mask:number,limit:number,inside=insideMask(size),above=new Int32Array(2*inside.length)):number{
- const words=inside.length,patterns=maskPatterns();
- above.fill(0);
+let scratchLines=new Int32Array(0),scratchAbove=new Int32Array(0);
+function maskPenalty(lines:Int32Array,free:Int32Array,size:number,mask:number,limit:number,masks:InsideMasks):number{
+ const {eq,in10}=masks,words=eq.length,patterns=maskPatterns(),need=2*words;
+ if(scratchAbove.length<need)scratchAbove=new Int32Array(need);
+ const above=scratchAbove;above.fill(0,0,need);
  let score=0,dark=0,at=0;
- // Along the rows: runs, finder-like sequences, 2×2 blocks against the row above, and the dark count.
- for(let row=0;row<size;row++){
-  const pattern=(mask*12+row%12)*2;
+ for(let row=0,r12=0;row<size;row++,r12=r12===11?0:r12+1){
+  const pattern=(mask*12+r12)*2;
   for(let word=0;word<words;word++,at++){
-   const cells=lines[at]!^patterns[pattern+(word&1)]!&free[at]!,valid=inside[word]!,equal=~(cells^cells>>>1)&valid&valid>>>1;
+   const cells=lines[at]!^patterns[pattern+(word&1)]!&free[at]!,equal=~(cells^cells>>>1)&eq[word]!;
    const blocks=equal&above[words+word]!&~(cells^above[word]!)&OWN;
    if(blocks)score+=3*count(blocks);
-   above[word]=cells;above[words+word]=equal;dark+=count(cells&OWN);score+=wordPenalty(cells,equal,valid);
+   above[word]=cells;above[words+word]=equal;dark+=count(cells&OWN);score+=wordPenalty(cells,equal,in10[word]!);
   }
   if(score>=limit)return limit;
  }
- // Down the columns: runs and finder-like sequences.
- for(let column=0;column<size;column++){
-  const pattern=MASK_COLUMNS+(mask*6+column%6)*4;
-  for(let word=0;word<words;word++,at++){const cells=lines[at]!^patterns[pattern+(word&3)]!&free[at]!,valid=inside[word]!;score+=wordPenalty(cells,~(cells^cells>>>1)&valid&valid>>>1,valid);}
+ for(let col=0,c6=0;col<size;col++,c6=c6===5?0:c6+1){
+  const pattern=MASK_COLUMNS+(mask*6+c6)*4;
+  for(let word=0;word<words;word++,at++){const cells=lines[at]!^patterns[pattern+(word&3)]!&free[at]!;score+=wordPenalty(cells,~(cells^cells>>>1)&eq[word]!,in10[word]!);}
   if(score>=limit)return limit;
  }
  const total=size*size;
@@ -298,7 +303,10 @@ function maskPenalty(lines:Int32Array,free:Int32Array,size:number,mask:number,li
  * dark modules. `encodeQR` scores each candidate with its format and version cells still light, as the `qr` encoder behind Cuer
  * and python-qrcode do, so HIG picks the same mask they pick.
  */
-export function qrPenalty(modules:Uint8Array,size:number):number{const {lines,free}=pack(modules,new Uint8Array(size*size).fill(1),size);return maskPenalty(lines,free,size,0,Infinity);}
+export function qrPenalty(modules:Uint8Array,size:number):number{
+ const n=2*size*Math.ceil(size/SPAN);
+ return maskPenalty(packBits(modules,size,0,new Int32Array(n)),new Int32Array(n),size,0,Infinity,insideMasks(size));
+}
 /** Why a value cannot be encoded: it is longer than a version 40 symbol (or the requested version) holds at the level. */
 export class QRCapacityError extends RangeError {constructor(message:string){super(message);this.name='QRCapacityError';}}
 /**
@@ -311,7 +319,7 @@ export function encodeQR(value:string,options:QREncodeOptions={}):QRMatrix{
  if(!LEVELS.includes(level))throw new RangeError(`Unknown QR error correction: ${String(level)}`);
  const mode=options.mode??qrMode(value);
  if(!(mode in MODE_BITS))throw new RangeError(`Unknown QR mode: ${String(mode)}`);
- if(mode!=='byte'){const limit=mode==='numeric'?10:45;for(let i=0;i<value.length;i++){const v=alphanumericValue(value.charCodeAt(i));if(v<0||v>=limit)throw new RangeError(`QR ${mode} mode cannot hold ${JSON.stringify(value[i])}`);}}
+ if(mode!=='byte'){const limit=mode==='numeric'?10:45;for(let i=0;i<value.length;i++){const v=alphaVal(value.charCodeAt(i));if(v<0||v>=limit)throw new RangeError(`QR ${mode} mode cannot hold ${JSON.stringify(value[i])}`);}}
  if(options.version!==undefined&&(!Number.isInteger(options.version)||options.version<1||options.version>40))throw new RangeError('QR version must be an integer from 1 to 40');
  if(options.mask!==undefined&&(!Number.isInteger(options.mask)||options.mask<0||options.mask>7))throw new RangeError('QR mask must be an integer from 0 to 7');
  const bytes=mode==='byte'?qrUtf8(value):null,length=bytes?bytes.length:value.length,payload=payloadBits(mode,length);
@@ -319,18 +327,18 @@ export function encodeQR(value:string,options:QREncodeOptions={}):QRMatrix{
  let version=options.version??1;
  if(options.version===undefined)while(version<=40&&!fits(version))version++;
  if(version>40||!fits(version))throw new QRCapacityError(`QR value of ${length} ${mode==='byte'?'bytes':'characters'} does not fit ${options.version===undefined?'a version 40 symbol':`version ${version}`} at ${level} error correction`);
- const size=17+4*version,{modules,reserved}=template(version),stream=codewords(value,bytes,mode,version,level);
- // Two-module columns from the right edge, alternately upward and downward, skipping the vertical timing column. Each cell
- // that is not reserved takes the next bit of the stream; the remainder bits past the last codeword stay light.
- for(let right=size-1,step=-size,bit=0,bits=stream.length*8;right>=1;right-=2,step=-step){
-  if(right===6)right=5;
-  for(let i=0,at=(step<0?size-1:0)*size+right;i<size;i++,at+=step)for(let cell=at;cell>at-2;cell--)if(!reserved[cell]){if(bit<bits)modules[cell]=stream[bit>>>3]!>>>(7-(bit&7))&1;bit++;}
+ const size=17+4*version,base=template(version),modules=base.modules.slice(),reserved=base.reserved,stream=codewords(value,bytes,mode,version,level),order=base.order;
+ for(let i=0;i<stream.length;i++){
+  const byte=stream[i]!,b=i<<3;
+  modules[order[b]!]=byte>>>7&1;modules[order[b+1]!]=byte>>>6&1;modules[order[b+2]!]=byte>>>5&1;modules[order[b+3]!]=byte>>>4&1;
+  modules[order[b+4]!]=byte>>>3&1;modules[order[b+5]!]=byte>>>2&1;modules[order[b+6]!]=byte>>>1&1;modules[order[b+7]!]=byte&1;
  }
  // The candidates are scored from the symbol as bits; only the mask that wins is applied to the modules.
  let mask=options.mask;
  if(mask===undefined){
-  const {lines,free}=pack(modules,reserved,size),inside=insideMask(size),above=new Int32Array(2*inside.length);let lowest=Infinity;mask=0;
-  for(let candidate=0;candidate<8;candidate++){const score=maskPenalty(lines,free,size,candidate,lowest,inside,above);if(score<lowest){lowest=score;mask=candidate;}}
+  const need=base.free.length;if(scratchLines.length<need)scratchLines=new Int32Array(need);
+  const lines=packBits(modules,size,0,scratchLines);let lowest=Infinity;mask=0;
+  for(let candidate=0;candidate<8;candidate++){const score=maskPenalty(lines,base.free,size,candidate,lowest,base.masks);if(score<lowest){lowest=score;mask=candidate;}}
  }
  // A row's pattern words hold its columns 21 a word, from bit 1: the mask inverts each cell that is not reserved.
  const patterns=maskPatterns();
@@ -385,6 +393,8 @@ function roundedSquare(x:number,y:number,edge:number,radius:number,clockwise:boo
   ?`M${x+radius} ${y}h${side}a${r} 0 0 1 ${radius} ${radius}v${side}a${r} 0 0 1 ${-radius} ${radius}h${-side}a${r} 0 0 1 ${-radius} ${-radius}v${-side}a${r} 0 0 1 ${radius} ${-radius}z`
   :`M${x+radius} ${y}a${r} 0 0 0 ${-radius} ${radius}v${side}a${r} 0 0 0 ${radius} ${radius}h${side}a${r} 0 0 0 ${radius} ${-radius}v${-side}a${r} 0 0 0 ${-radius} ${-radius}z`;
 }
+const colStarts:string[]=[],rowTails:string[]=[],finderPaths=new Map<number,string>();
+const dotArc=`a${QR_DOT_RADIUS} ${QR_DOT_RADIUS} 0 1 0 `;
 /**
  * The Cuer look as one path: round dots for the data modules and rounded finder patterns, with the centre left clear when an
  * arena is drawn. The ring is Cuer's one-module stroke around a 6×6 square of radius 1.25, written as a filled outline (7×7,
@@ -392,22 +402,22 @@ function roundedSquare(x:number,y:number,edge:number,radius:number,clockwise:boo
  */
 export function qrGeometry(matrix:Pick<QRMatrix,'size'|'modules'>,options:QRGeometryOptions={}):QRGeometry{
  const {size,modules}=matrix,far=size-QR_FINDER,cleared=options.arena?qrArenaSize(size):0,origin=(size-cleared)/2,diameter=QR_DOT_RADIUS*2;
- const arc=`a${QR_DOT_RADIUS} ${QR_DOT_RADIUS} 0 1 0 `;
- // One circle is two half arcs. Every dot of a column starts with the same text and every dot of a row ends with the same text, so each
- // is written once: no number is formatted a dot. Tenths of a module are exact enough in a double to print without rounding noise.
- const starts:string[]=[];for(let column=0;column<size;column++)starts.push(`M${(column*10+1)/10} `);
+ for(let i=colStarts.length;i<size;i++){colStarts.push(`M${(i*10+1)/10} `);rowTails.push(`${i+0.5}${dotArc}${diameter} 0${dotArc}${-diameter} 0`);}
  let path='',dots=0;
  for(let row=0;row<size;row++){
-  const tail=`${row+0.5}${arc}${diameter} 0${arc}${-diameter} 0`,hole=cleared>0&&row>=origin&&row<origin+cleared;
-  // The columns of a finder pattern are skipped in the rows it spans, and the arena's in the rows it clears.
-  for(let column=row<QR_FINDER||row>=far?QR_FINDER:0,end=row<QR_FINDER?far:size,at=row*size;column<end;column++){
-   if(hole&&column===origin)column+=cleared;
-   if(modules[at+column]){path+=starts[column]!+tail;dots++;}
-  }
+  const tail=rowTails[row]!,at=row*size,start=row<QR_FINDER||row>=far?QR_FINDER:0,end=row<QR_FINDER?far:size;
+  if(cleared>0&&row>=origin&&row<origin+cleared){
+   for(let c=start;c<origin;c++)if(modules[at+c]){path+=colStarts[c]!+tail;dots++;}
+   for(let c=origin+cleared;c<end;c++)if(modules[at+c]){path+=colStarts[c]!+tail;dots++;}
+  }else for(let c=start;c<end;c++)if(modules[at+c]){path+=colStarts[c]!+tail;dots++;}
  }
  const finders=[{x:0,y:0},{x:far,y:0},{x:0,y:far}];
- for(const {x,y} of finders)path+=roundedSquare(x,y,7,1.75,true)+roundedSquare(x+1,y+1,5,0.75,false)+roundedSquare(x+2,y+2,3,0.5,true);
- return {size,path,dots,finders,arena:cleared?{origin,size:cleared}:null};
+ let fp=finderPaths.get(far);
+ if(fp===undefined){
+  fp='';for(const {x,y} of finders)fp+=roundedSquare(x,y,7,1.75,true)+roundedSquare(x+1,y+1,5,0.75,false)+roundedSquare(x+2,y+2,3,0.5,true);
+  finderPaths.set(far,fp);
+ }
+ return {size,path:path+fp,dots,finders,arena:cleared?{origin,size:cleared}:null};
 }
 export interface QRCodeOptions {
  /** Error correction level. Omitted, `high` with an arena and `medium` without; under an arena `low` and `medium` are raised to `quartile`. */

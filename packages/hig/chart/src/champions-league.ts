@@ -18,7 +18,9 @@ export function nextChampionsLeagueQuestion(questions:readonly Question[]):Quest
 }
 /** What is left for every unlisted club once each listed club has a price: one minus their sum, never below zero. */
 export function remainder(prices:readonly (number|null)[]):number|null{
- return prices.every(price=>price!=null)?Math.max(0,1-prices.reduce<number>((sum,price)=>sum+(price??0),0)):null;
+ let sum=0;
+ for(const price of prices){if(price==null)return null;sum+=price;}
+ return Math.max(0,1-sum);
 }
 /**
  * OutcomeChart's default feed: the winner of the UEFA Champions League on Hyperliquid's outcome markets, the
@@ -34,14 +36,14 @@ export const championsLeagueWinner:OutcomeFeed=(onOutcomes,onStale)=>{
  const snapshot=()=>{const listed=outcomes.filter(outcome=>outcome.id!==OTHER);return outcomes.map(outcome=>outcome.id===OTHER?{...outcome,price:remainder(listed.map(o=>o.price))}:{...outcome});};
  const report=()=>{
   if(stopped||pending)return;
-  pending=setTimeout(()=>{pending=undefined;reported=Date.now();if(!stopped)onOutcomes(snapshot());},Math.max(0,reported+REPORT_MS-Date.now()));
+  pending=setTimeout(()=>{pending=undefined;reported=Date.now();onOutcomes(snapshot());},Math.max(0,reported+REPORT_MS-Date.now()));
  };
  let deadline:ReturnType<typeof setTimeout>|undefined,reconnect:ReturnType<typeof setTimeout>|undefined;
  const listen=()=>{
-  if(stopped)return;
+  clearTimeout(deadline);
   socket?.close();
   const live=socket=new WebSocket(STREAM);
-  const arm=()=>{clearTimeout(deadline);deadline=setTimeout(()=>{if(!stopped&&socket===live)live.close();},30_000);};arm();
+  const arm=()=>{clearTimeout(deadline);deadline=setTimeout(()=>live.close(),30_000);};arm();
   live.onopen=()=>{for(const outcome of outcomes)if(outcome.id!==OTHER)live.send(JSON.stringify({method:'subscribe',subscription:{type:'l2Book',coin:outcome.id}}));};
   live.onmessage=event=>{
    if(stopped||socket!==live)return;

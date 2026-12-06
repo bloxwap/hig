@@ -17,10 +17,16 @@ export interface AvatarProps extends AvatarFrameProps {
 }
 const beamBox=`0 0 ${beamSize} ${beamSize}`;
 const samePalette=(a?:readonly string[],b?:readonly string[])=>a===b||(a!=null&&b!=null&&a.length===b.length&&a.every((color,index)=>color===b[index]));
+const roleDefaults=new WeakMap<ReturnType<typeof useColors>,{palette:readonly string[];ink:{dark:string;light:string}}>();
+function defaultsFor(roles:ReturnType<typeof useColors>){
+ let entry=roleDefaults.get(roles);
+ if(!entry){entry={palette:avatarColorRoles.map(role=>roles[role]),ink:{dark:roles.background,light:roles.text}};roleDefaults.set(roles,entry);}
+ return entry;
+}
 /** The generated face in react-native-svg. Memoised on what it draws, so a list that re-renders with the same seeds and colours costs nothing here. */
 const BeamFace=React.memo(function BeamFace({seed,size,colors,faceColor}: {seed:string;size:number;colors?:readonly string[];faceColor?:string}){
- const roles=useColors();
- const face=beamAvatar(seed,colors&&colors.length>0?colors:avatarColorRoles.map(role=>roles[role]),{dark:roles.background,light:roles.text});
+ const roles=useColors(),defaults=defaultsFor(roles);
+ const face=beamAvatar(seed,colors&&colors.length>0?colors:defaults.palette,defaults.ink);
  const ink=faceColor??face.faceColor,mouthFill=face.mouthStroked?'none':ink,mouthStroke=face.mouthStroked?ink:'none';
  return <Svg width={size} height={size} viewBox={beamBox}>
   <Rect width={beamSize} height={beamSize} fill={face.backgroundColor}/>

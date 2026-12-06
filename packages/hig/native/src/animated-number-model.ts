@@ -29,28 +29,27 @@ export function safeNumberLayout(text:string,direction:string):boolean{
 }
 
 const asciiDigits:readonly string[]=['0','1','2','3','4','5','6','7','8','9'];
-// What Intl says about a locale and a set of options does not depend on the value: the numbering system, its ten digits, the
-// formatter whose parts spell the reading and the decimal separator. A readout asked for all of it again on every render (five
-// formatters and some twenty calls), and building a formatter is the dear part, so each answer is asked for once per format
-// and kept. A different `Intl.NumberFormat` (a polyfill installed later, a test double) starts over, and so does a host that
-// goes through more formats than fit. Nothing that failed is kept, so it is asked again as before.
-interface KeptFormat {unsigned:Intl.NumberFormat;numberingSystem?:string|null;digits?:readonly string[]|null;parts?:Intl.NumberFormat|null;separators?:Map<readonly string[],string|null>}
-let latestFormat:KeptFormat|undefined;
+// Cache Intl metadata per format (cleared if Intl.NumberFormat is replaced or over 64 entries).
+interface KeptFormat {unsigned:Intl.NumberFormat;numberingSystem?:string|null;digits?:readonly string[]|null;parts?:Intl.NumberFormat|null;separators?:Map<readonly string[],string|null>;decimalModels?:NumberReelModel[]}
+let latestFormat:KeptFormat|undefined,latestLocale='',latestOptions:Intl.NumberFormatOptions|undefined;
 const keptFormats=new Map<string,KeptFormat>(),keptLocaleDigits=new Map<string,readonly string[]>();let keptFor:unknown;
-const keptSystemDigits=new Map<string,readonly string[]>();
-const keptSeparators=new Map<string,string>();
-function current(){if(keptFor!==Intl.NumberFormat){keptFormats.clear();keptLocaleDigits.clear();keptSystemDigits.clear();keptSeparators.clear();keptFor=Intl.NumberFormat;}}
+const keptSystemDigits=new Map<string,readonly string[]>(),keptSeparators=new Map<string,string>();
+function current(){if(keptFor!==Intl.NumberFormat){keptFormats.clear();keptLocaleDigits.clear();keptSystemDigits.clear();keptSeparators.clear();latestFormat=undefined;latestLocale='';latestOptions=undefined;keptFor=Intl.NumberFormat;}}
+export function sameOptions(a:Intl.NumberFormatOptions|undefined,b:Intl.NumberFormatOptions|undefined):boolean{
+ if(a===b)return true;if(!a||!b)return false;
+ let n=0;for(const k in a){if(!Object.is((a as Record<string,unknown>)[k],(b as Record<string,unknown>)[k]))return false;n++;}
+ for(const _ in b)n--;return n===0;
+}
 function formatFor(locale:string,options:Intl.NumberFormatOptions|undefined):KeptFormat{
- current();const key=`${locale}\u0000${options?JSON.stringify(options):''}`;let kept=keptFormats.get(key);
+ current();
+ if(latestFormat!==undefined&&locale===latestLocale&&sameOptions(options,latestOptions))return latestFormat;
+ const key=`${locale}\u0000${options?JSON.stringify(options):''}`;let kept=keptFormats.get(key);
  if(!kept){
-  // The numbering system is the unsigned format's: Hermes on iOS ignores `signDisplay`, and HIG composes the sign itself.
-  const {signDisplay:_sign,...rest}=options??{},unsigned=new Intl.NumberFormat(locale,rest);kept={unsigned};
+  const {signDisplay:_sign,...rest}=options??{};kept={unsigned:new Intl.NumberFormat(locale,rest)};
   if(keptFormats.size>=64)keptFormats.delete(keptFormats.keys().next().value!);
   keptFormats.set(key,kept);
- }else if(keptFormats.size===64&&kept!==latestFormat){
-  keptFormats.delete(key);keptFormats.set(key,kept);
- }
- latestFormat=kept;
+ }else if(keptFormats.size===64&&kept!==latestFormat){keptFormats.delete(key);keptFormats.set(key,kept);}
+ latestFormat=kept;latestLocale=locale;latestOptions=options?{...options}:undefined;
  return kept;
 }
 /** The ten digit glyphs of a locale's numbering system, or `null` when Intl cannot name them one character each. */
@@ -71,24 +70,25 @@ function localeDigits(locale:string):readonly string[]|null{
  */
 export function createFormattedReelModel(text:string,locale:string,direction:string):NumberReelModel|null{
  if(!text||!safeNumberLayout(text,direction))return null;
- let count=0;
- for(let index=0;index<text.length;index++){
-  const code=text.charCodeAt(index);
-  if(code>=48&&code<=57)count++;
+ let count=0;for(let i=0;i<text.length;i++){const c=text.charCodeAt(i);if(c>=48&&c<=57)count++;}
+ const tokens:NumberReelToken[]=[];let seen=0;
+ if(count){
+  let s=-1;
+  for(let i=0;i<text.length;i++){
+   const d=text.charCodeAt(i)-48;
+   if(d<0||d>9){if(s<0)s=i;continue;}
+   if(s>=0){tokens.push({key:`static:${tokens.length}`,kind:'static',type:'literal',value:text.slice(s,i),partIndex:tokens.length});s=-1;}
+   const place=count-++seen;tokens.push({key:`digit:${place}`,kind:'digit',type:'integer',value:asciiDigits[d],partIndex:tokens.length,digit:d,place});
+  }
+  if(s>=0)tokens.push({key:`static:${tokens.length}`,kind:'static',type:'literal',value:text.slice(s),partIndex:tokens.length});
+  return {canonical:text,digits:asciiDigits,tokens};
  }
- const digits=count?asciiDigits:localeDigits(locale);if(!digits)return null;
- if(!count)for(const character of text)if(digits.includes(character))count++;
+ const digits=localeDigits(locale);if(!digits)return null;
+ for(const c of text)if(digits.includes(c))count++;
  if(!count)return null;
- const tokens:NumberReelToken[]=[];let run='',seen=0;
- const flush=()=>{if(run){tokens.push({key:`static:${tokens.length}`,kind:'static',type:'literal',value:run,partIndex:tokens.length});run='';}};
- for(const character of text){
-  const digit=digits===asciiDigits?character.charCodeAt(0)-48:digits.indexOf(character);
-  if(digit<0||digit>9){run+=character;continue;}
-  flush();const place=count-++seen;
-  tokens.push({key:`digit:${place}`,kind:'digit',type:'integer',value:character,partIndex:tokens.length,digit,place});
- }
- flush();
- return {canonical:text,digits,tokens};
+ let run='';const flush=()=>{if(run){tokens.push({key:`static:${tokens.length}`,kind:'static',type:'literal',value:run,partIndex:tokens.length});run='';}};
+ for(const c of text){const d=digits.indexOf(c);if(d<0){run+=c;continue;}flush();const place=count-++seen;tokens.push({key:`digit:${place}`,kind:'digit',type:'integer',value:c,partIndex:tokens.length,digit:d,place});}
+ flush();return {canonical:text,digits,tokens};
 }
 interface NumberPart {type:string;value:string}
 const minusSign=/[-−‐-―﹣－]/u;
@@ -111,7 +111,8 @@ function systemDigits(locale:string,numberingSystem:string):readonly string[]|nu
  });
  if(!digits.every(Boolean)||new Set(digits).size!==10)return null;
  if(keptSystemDigits.size>=64)keptSystemDigits.clear();
- keptSystemDigits.set(key,digits);return digits;
+ const resolved=digits.every((glyph,index)=>glyph===asciiDigits[index])?asciiDigits:digits;
+ keptSystemDigits.set(key,resolved);return resolved;
 }
 /** Intl's own parts for the value, when the runtime has `formatToParts` and they spell `text` with at least one integer digit. */
 function intlParts(value:number,locale:string,options:Intl.NumberFormatOptions|undefined,text:string,kept:KeptFormat):NumberPart[]|null{
@@ -142,12 +143,7 @@ function decimalSeparator(locale:string,options:Intl.NumberFormatOptions|undefin
  if(keptSeparators.size>=64)keptSeparators.clear();
  keptSeparators.set(key,separator);return separator;
 }
-/**
- * Parts read from formatted text, for runtimes without `formatToParts` (Hermes on iOS): digits before the locale's decimal
- * separator are the integer, digits after it the fraction, anything else between the first and last digit a group separator,
- * and what lies outside them the sign (`-`, `−`, `+`) or literal text (currency, percent, compact and unit signs, spaces).
- * Scientific and engineering notation are left to Intl's parts.
- */
+// Fallback part parser for runtimes without formatToParts (Hermes iOS); scientific/engineering stay static.
 function textParts(text:string,locale:string,options:Intl.NumberFormatOptions|undefined,digits:readonly string[],kept:KeptFormat):NumberPart[]|null{
  if(options?.notation==='scientific'||options?.notation==='engineering')return null;
  const characters=nonAscii.test(text)?Array.from(text):text;
@@ -182,44 +178,52 @@ function textParts(text:string,locale:string,options:Intl.NumberFormatOptions|un
  }
  return parts;
 }
+function matchDecimalModel(p:NumberReelModel,c:string):NumberReelModel|null{
+ if(p.canonical===c)return p;
+ if(p.canonical.length!==c.length)return null;
+ const pt=p.tokens,n=pt.length,ts:NumberReelToken[]=new Array(n);let o=0;
+ for(let i=0;i<n;i++){
+  const t=pt[i];
+  if(t.kind==='digit'){
+   const d=c.charCodeAt(o)-48;if(d<0||d>9)return null;
+   ts[i]=d===t.digit?t:{key:t.key,kind:'digit',type:t.type,value:asciiDigits[d],partIndex:t.partIndex,digit:d,place:t.place};o++;
+  }else{
+   const v=t.value;if(v.length===1?c.charCodeAt(o)!==v.charCodeAt(0):!c.startsWith(v,o))return null;
+   ts[i]=t;o+=v.length;
+  }
+ }
+ return {canonical:c,digits:asciiDigits,tokens:ts};
+}
 /** The reels of a reading, or `null` where it is drawn static. `reading` is the readout's own text for the value (`formatNumberReadout(...).core`) when the caller already has it, so it is not formatted twice. */
 export function createNumberReelModel(value:number|null|undefined,locale:string,options:Intl.NumberFormatOptions|undefined,formattedValue:string|undefined,direction:string,animateFormatted=false,reading?:string):NumberReelModel|null{
  if(typeof value==='number'&&Number.isFinite(value)&&formattedValue&&animateFormatted&&typeof Intl!=='undefined')return createFormattedReelModel(formattedValue,locale,direction);
  if(typeof value!=='number'||!Number.isFinite(value)||formattedValue||direction!=='ltr'||typeof Intl==='undefined'||typeof Intl.NumberFormat!=='function')return null;
  try{
-  // The reels draw the readout's own text, whose sign HIG composes (Hermes on iOS ignores `signDisplay`). Intl's parts are used
-  // when they spell exactly that text; otherwise (no `formatToParts`, or parts without the composed sign) the parts are read
-  // from the text itself, so iOS and Android roll the same reels.
-  const canonical=reading??formatNumberReadout(value,locale,options).core,kept=formatFor(locale,options);
+  const kept=formatFor(locale,options),sign=options?.signDisplay;
+  const canonical=reading!==undefined?reading:sign===undefined||sign==='auto'?kept.unsigned.format(value):formatNumber(value,locale,options);
+  const cached=kept.decimalModels;
+  if(cached)for(let i=cached.length-1;i>=0;i--){const m=matchDecimalModel(cached[i],canonical);if(m)return m;}
   const digits=reelDigits(locale,kept,canonical);
   if(!digits||!safeNumberLayout(canonical,direction))return null;
   const parts=intlParts(value,locale,options,canonical,kept)??textParts(canonical,locale,options,digits,kept);if(!parts)return null;
-  // Each validated glyph is one code point. Count places from the right, including supplementary-plane digits.
   let integerCount=0,exponentCount=0;
-  const glyphWidth=digits[0].length,uniformWidth=digits.every(glyph=>glyph.length===glyphWidth);
-  for(const part of parts){
-   if(part.type!=='integer'&&part.type!=='exponentInteger')continue;
-   const count=uniformWidth?part.value.length/glyphWidth:Array.from(part.value).length;
-   if(part.type==='integer')integerCount+=count;
-   else exponentCount+=count;
-  }
-  let integerIndex=0,fractionIndex=0,exponentIndex=0;
-  const tokens:NumberReelToken[]=[];
-  for(let partIndex=0;partIndex<parts.length;partIndex++){
-   const part=parts[partIndex];if(!supportedParts.has(part.type))return null;
-   if(part.type!=='integer'&&part.type!=='fraction'&&part.type!=='exponentInteger'){
-    tokens.push({key:`part:${partIndex}:${part.type}`,kind:'static',type:part.type,value:part.value,partIndex});continue;
-   }
-   for(const character of part.value){
-    const digit=digits.indexOf(character);if(digit<0)return null;
-    let key:string,place:number;
-    if(part.type==='integer'){place=integerCount-integerIndex++-1;key=`integer:${place}`;}
-    else if(part.type==='fraction'){place=fractionIndex++;key=`fraction:${place}`;}
-    else{place=exponentCount-exponentIndex++-1;key=`exponentInteger:${place}`;}
-    tokens.push({key,kind:'digit',type:part.type,value:character,partIndex,digit,place});
+  const isAscii=digits===asciiDigits,w=digits[0].length;
+  for(const p of parts){if(p.type==='integer')integerCount+=p.value.length/w;else if(p.type==='exponentInteger')exponentCount+=p.value.length/w;}
+  let ii=0,fi=0,ei=0;const tokens:NumberReelToken[]=[];
+  for(let pi=0;pi<parts.length;pi++){
+   const part=parts[pi];if(!supportedParts.has(part.type))return null;
+   if(part.type!=='integer'&&part.type!=='fraction'&&part.type!=='exponentInteger'){tokens.push({key:`part:${pi}:${part.type}`,kind:'static',type:part.type,value:part.value,partIndex:pi});continue;}
+   for(const ch of part.value){
+    const d=isAscii?ch.charCodeAt(0)-48:digits.indexOf(ch);if(d<0||d>9)return null;
+    const place=part.type==='integer'?integerCount-ii++-1:part.type==='fraction'?fi++:exponentCount-ei++-1;
+    tokens.push({key:`${part.type}:${place}`,kind:'digit',type:part.type,value:ch,partIndex:pi,digit:d,place});
    }
   }
-  return {canonical,digits,tokens};
+  const model:NumberReelModel={canonical,digits,tokens};
+  if(isAscii&&(!options?.notation||options.notation==='standard')&&(!options?.style||options.style==='decimal'||options.style==='percent'||(options.style==='currency'&&options.currencyDisplay!=='name'))){
+   const models=kept.decimalModels??=[];if(models.length>=8)models.shift();models.push(model);
+  }
+  return model;
  }catch{return null;}
 }
 
@@ -227,8 +231,9 @@ export function createNumberReelModel(value:number|null|undefined,locale:string,
 export function numberReelPlace(token:Pick<NumberReelToken,'type'|'place'>):number|null{return token.type==='integer'?token.place??0:token.type==='fraction'?-1-(token.place??0):null;}
 /** The reels of a model as NumberFlow places, in display order. */
 export function numberReelPlaces(model:NumberReelModel):NumberFlowPlace[]{
- const places:NumberFlowPlace[]=[];
- for(const token of model.tokens){
+ const tokens=model.tokens,places:NumberFlowPlace[]=[];
+ for(let i=0;i<tokens.length;i++){
+  const token=tokens[i];
   if(token.kind==='digit')places.push({key:token.key,digit:token.digit??0,place:numberReelPlace(token)});
  }
  return places;
@@ -252,13 +257,6 @@ export type NumberFlowTurn={delta:number;start:number;duration:number};
 export type NumberFlowRoll={type:'hig-number-flow';current:number;toValue:number;turns:NumberFlowTurn[];reduceMotion:false;
  onStart:(animation:NumberFlowRoll,value:number,now:number,previous?:{type?:string;toValue?:unknown;turns?:NumberFlowTurn[]}|null)=>void;
  onFrame:(animation:NumberFlowRoll,now:number)=>boolean};
-/**
- * One turn of a reel by `delta` glyphs, for `defineAnimation`. A new turn does not restart the reel: it is added to the turns
- * still in flight, each keeping its own clock and curve, which is what NumberFlow's additive animations do on web. So a reel
- * asked to move again while it moves keeps its speed instead of easing in from rest every time, and it always ends on the
- * digit the last turn asked for. With nothing in flight `onFrame` reports finished and the frame callback stops. HIG's
- * provider decides reduced motion, so the system setting is not consulted here. UI thread.
- */
 /** How fast a sampled curve advances at time `progress` (0 to 1), in progress per unit of time: the slope between its neighbouring samples. */
 export function sampleReelEasingSlope(samples:readonly number[],progress:number):number{
  'worklet';
@@ -273,8 +271,6 @@ export function sampleReelEasingSlope(samples:readonly number[],progress:number)
  */
 export function createNumberFlowRoll(delta:number,duration:number,samples:readonly number[],speed?:{value:number}):NumberFlowRoll{
  'worklet';
- // Reanimated drops an animation whose `current` already equals the value it is assigned to, before `onStart` runs (a timing
- // holds its target there). This roll only knows its target once it starts, so it starts as no number at all.
  return {type:'hig-number-flow',current:Number.NaN,toValue:0,turns:[],reduceMotion:false,
   onStart(animation,value,now,previous){
    'worklet';

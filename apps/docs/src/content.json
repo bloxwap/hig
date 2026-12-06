@@ -3261,7 +3261,7 @@
         },
         "native": {
           "entry": "qr-code",
-          "signature": "export declare function QRCode({ value, size, arena, errorCorrection, color, background, quietZone, label, decorative, testID, style }: QRCodeProps): React.JSX.Element;"
+          "signature": "export declare function QRCode(props: QRCodeProps): React.JSX.Element;"
         }
       }
     },

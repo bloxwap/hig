@@ -142,7 +142,7 @@ export function TargetBlock({kind,labels,position,orderType,note,entry,trigger,u
    {(position||orderType)&&<div className='hig-bar-mark-header'>{position&&<strong id={id} className='hig-bar-mark-title'>{position}</strong>}{orderType&&<span className='hig-bar-mark-description'>{orderType}</span>}</div>}
    <div className='hig-target-bar' aria-hidden='true'>
     <span className='hig-target-rest' style={{flexGrow:from}}/>
-    {to>from&&<span className='hig-target-move' data-lead={(positions.trigger??0)<(positions.entry??0)?'trigger':'start'} style={{flexGrow:to-from}}/>}
+    {to>from&&<span className='hig-target-move' data-lead={positions.trigger!<positions.entry!?'trigger':'start'} style={{flexGrow:to-from}}/>}
     <span className='hig-target-rest' style={{flexGrow:1-to}}/>
    </div>
    <dl className='hig-bar-pnl-readouts'>{order.map(price=><div key={price} data-price={price}><dt>{labels[price]}</dt><dd><NumberFlow value={prices[price]} options={priceOptions}/></dd></div>)}</dl>

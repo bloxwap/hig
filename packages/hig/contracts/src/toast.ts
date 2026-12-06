@@ -81,8 +81,7 @@ export const TOAST_MAX_DURATION=2147483647;
  * the notice stays instead of leaving at once.
  */
 export function toastDuration(duration:number|undefined):number|undefined{
- if(duration===undefined||!(duration>0))return undefined;
- return duration>TOAST_MAX_DURATION?Infinity:duration;
+ return duration&&duration>0?duration>TOAST_MAX_DURATION?Infinity:duration:undefined;
 }
 /** Notices the store keeps; past it the oldest timed ones are dropped. HIG's own figure, bounding a burst. */
 export const TOAST_QUEUE_LIMIT=16;
@@ -102,35 +101,35 @@ export function toastSwipeDirections(position:ToastPosition):ToastSwipeDirection
 
 /** One notice in the store. `key` never changes and is never reused; `revision` counts in-place replacements. */
 export interface ToastEntry<T> {key:number;id:ToastId;revision:number;duration?:number;leaving:boolean;value:T}
-const persistent=<T>(entry:ToastEntry<T>)=>entry.duration===Infinity;
-/** Keeps at most `limit` live notices: the oldest timed ones go first, then the oldest of any kind, and the newest is the last to go. Notices already leaving are not counted. */
-export function toastCap<T>(list:readonly ToastEntry<T>[],limit:number=TOAST_QUEUE_LIMIT):readonly ToastEntry<T>[]{
- let overflow=list.filter(entry=>!entry.leaving).length-limit;
- if(overflow<=0)return list;
- const newest=list.length-1;
- let kept=list.filter((entry,index)=>{if(overflow<=0||index===newest||entry.leaving||persistent(entry))return true;overflow-=1;return false;});
- if(overflow>0)kept=kept.filter(entry=>{if(overflow<=0||entry.leaving)return true;overflow-=1;return false;});
- return kept;
+function cap<T>(l:readonly ToastEntry<T>[],m:number,a?:ToastEntry<T>):readonly ToastEntry<T>[]{
+ const n=l.length,z=a?-1:n-1;let v=a?1:0,t=0;
+ for(let i=0;i<n;i++)if(!l[i]!.leaving){v++;if(i!==z&&l[i]!.duration!==Infinity)t++;}
+ const r=v-m;if(r<=0)return a?[...l,a]:l;
+ let d=r<t?(t=r,0):r-t,k=0;const o=new Array<ToastEntry<T>>(n+(a?1:0)-(r<v?r:v));
+ for(let i=0;i<n;i++)if(l[i]!.leaving||!(i!==z&&l[i]!.duration!==Infinity?t&&(t--,1):d&&(d--,1)))o[k++]=l[i]!;
+ if(a&&!d)o[k]=a;
+ return o;
 }
+/** Keeps at most `limit` live notices: the oldest timed ones go first, then the oldest of any kind, and the newest is the last to go. Notices already leaving are not counted. */
+export function toastCap<T>(list:readonly ToastEntry<T>[],limit:number=TOAST_QUEUE_LIMIT):readonly ToastEntry<T>[]{return cap(list,limit);}
 /** Adds a notice as the newest, or replaces the live notice with the same id where it stands. A notice that is already leaving is not revived: the new one is added. */
 export function toastUpsert<T>(list:readonly ToastEntry<T>[],next:{key:number;id:ToastId;duration?:number;value:T},limit:number=TOAST_QUEUE_LIMIT):readonly ToastEntry<T>[]{
- const index=list.findIndex(entry=>entry.id===next.id&&!entry.leaving);
- if(index<0)return toastCap([...list,{...next,revision:0,leaving:false}],limit);
- const copy=list.slice();copy[index]={...list[index],duration:next.duration,value:next.value,revision:list[index].revision+1};
- return copy;
+ for(let i=0;i<list.length;i++)if(!list[i]!.leaving&&list[i]!.id===next.id){const c=list.slice();c[i]={...list[i]!,duration:next.duration,value:next.value,revision:list[i]!.revision+1};return c;}
+ return cap(list,limit,{...next,revision:0,leaving:false});
 }
 /** Marks the live notice with this id, or every live notice when the id is omitted, as leaving. Returns the same list when nothing changed. */
 export function toastLeave<T>(list:readonly ToastEntry<T>[],id?:ToastId):readonly ToastEntry<T>[]{
- if(!list.some(entry=>!entry.leaving&&(id===undefined||entry.id===id)))return list;
- return list.map(entry=>!entry.leaving&&(id===undefined||entry.id===id)?{...entry,leaving:true}:entry);
+ let o:ToastEntry<T>[]|null=null;
+ for(let i=0;i<list.length;i++)if(!list[i]!.leaving&&(id===undefined||list[i]!.id===id))(o??=list.slice())[i]={...list[i]!,leaving:true};
+ return o??list;
 }
 /** Drops one notice for good, once it has left. Returns the same list when the key is gone already. */
 export function toastRemove<T>(list:readonly ToastEntry<T>[],key:number):readonly ToastEntry<T>[]{
- return list.some(entry=>entry.key===key)?list.filter(entry=>entry.key!==key):list;
+ return list.some(e=>e.key===key)?list.filter(e=>e.key!==key):list;
 }
 /** The stack: live notices, newest (the front) first. */
 export function toastOrder<T>(list:readonly ToastEntry<T>[]):ToastEntry<T>[]{
- return list.filter(entry=>!entry.leaving).reverse();
+ const o:ToastEntry<T>[]=[];for(let i=list.length;i--;)if(!list[i]!.leaving)o.push(list[i]!);return o;
 }
 
 /** Where a notice rests: a translation along the stack, its scale about its centre, its opacity and the opacity of what it holds. */
@@ -146,9 +145,9 @@ export function toastSlot(index:number,heights:readonly number[],expanded:boolea
  'worklet';
  const opacity=index>=0&&index<visible?1:0;
  if(index<=0)return {y:0,scaleX:1,scaleY:1,opacity,content:1};
- if(expanded){let before=0;for(let place=0;place<index;place++)before+=heights[place]??0;return {y:lift*(before+index*gap),scaleX:1,scaleY:1,opacity,content:1};}
- const front=heights[0]??0,own=heights[index]??0,scale=Math.max(0,1-index*TOAST_STACK_SCALE);
- return {y:lift*(index*gap+(front-own)/2),scaleX:scale,scaleY:own>0&&front>0?scale*front/own:scale,opacity,content:0};
+ if(expanded){let b=0;for(let p=0;p<index&&p<heights.length;p++)b+=heights[p]!;return {y:lift*(b+index*gap),scaleX:1,scaleY:1,opacity,content:1};}
+ const f=heights[0]??0,w=heights[index]??0,s=Math.max(0,1-index*TOAST_STACK_SCALE);
+ return {y:lift*(index*gap+(f-w)/2),scaleX:s,scaleY:w>0&&f>0?s*f/w:s,opacity,content:0};
 }
 /** Where a notice starts its entrance: its own height before its slot, on the side the stack hangs from. */
 export function toastEnterFrom(slotY:number,height:number,lift:1|-1):number{
@@ -182,8 +181,8 @@ export function toastGrab(amount:number,backward:boolean,forward:boolean):number
  'worklet';
  if(!backward&&!forward)return 0;
  if(amount<0?backward:forward)return amount;
- const size=Math.min(Math.abs(amount),19.9);
- return (amount<0?-1:1)*1.5*size/(1-size/20);
+ const s=Math.min(Math.abs(amount),19.9);
+ return (amount<0?-1:1)*1.5*s/(1-s/20);
 }
 /** Whether a release dismisses: in an allowed direction, and either far enough or fast enough that way. `velocity` is in points per second along the axis. */
 export function toastSwipeDismisses(amount:number,velocity:number,backward:boolean,forward:boolean):boolean{
@@ -198,9 +197,8 @@ export function toastSwipeDismisses(amount:number,velocity:number,backward:boole
  */
 export function toastSwipeOut(amount:number,velocity:number,size:number):{to:number;duration:number}{
  'worklet';
- const direction=amount<0?-1:1,speed=velocity*direction;
- const matched=speed>0?1.72*size/speed*1000:TOAST_EXIT.duration;
- return {to:amount+direction*size,duration:Math.max(100,Math.min(TOAST_EXIT.duration,matched))};
+ const d=amount<0?-1:1,s=velocity*d,m=s>0?1.72*size/s*1000:TOAST_EXIT.duration;
+ return {to:amount+d*size,duration:Math.max(100,Math.min(TOAST_EXIT.duration,m))};
 }
 
 /** A notice's time: what is left, and when it last started running (`null` while paused). */

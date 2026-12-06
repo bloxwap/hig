@@ -13,6 +13,16 @@ if(!Number.isSafeInteger(maxWorkers)||maxWorkers<1){
 export default defineConfig({
  test:{
   maxWorkers,
+  coverage:{
+   provider:'v8',
+   include:['packages/hig/{contracts,tokens,react,chart,feedback}/src/**/*.{ts,tsx}'],
+   thresholds:{
+    statements:100,
+    branches:100,
+    functions:100,
+    lines:100,
+   },
+  },
   projects:[
    {
     extends:true,

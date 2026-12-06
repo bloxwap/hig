@@ -111,12 +111,15 @@ export function createConfettiBurst(options:ConfettiOptions|undefined,fallbackCo
  const angle=finite(o.angle,d.angle)*Math.PI/180,spread=finite(o.spread,d.spread)*Math.PI/180,velocity=finite(o.startVelocity,d.startVelocity);
  const own=list(o.colors).filter(color=>typeof color==='string'&&color!=='');const colors=own.length?own:typeof fallbackColors==='function'?fallbackColors():fallbackColors;
  const picked=list(o.shapes).filter(shape=>shapes.includes(shape));const pool=picked.length?picked:d.shapes;
- const particles:ConfettiParticle[]=[];
- for(let index=count-1;index>=0&&colors.length>0;index--){
-  const shape=pool[Math.min(pool.length-1,Math.floor(random()*pool.length))];
-  const wobble=random()*10,wobbleSpeed=Math.min(0.11,random()*0.1+0.05),speed=velocity*0.5+random()*velocity;
-  const direction=-angle+(0.5*spread-random()*spread),tilt=(random()*0.5+0.25)*Math.PI,seed=random()*1000;
-  particles.push({dx:Math.cos(direction)*speed,dy:Math.sin(direction)*speed,wobble,wobbleSpeed,tilt,seed,color:index%colors.length,shape});
+ const particles=new Array<ConfettiParticle>(colors.length?count:0);
+ if(colors.length){
+  const pLen=pool.length,pMax=pLen-1,cLen=colors.length,halfV=velocity*0.5,halfS=0.5*spread;
+  for(let i=0,index=count-1;index>=0;i++,index--){
+   const shape=pool[Math.min(pMax,Math.floor(random()*pLen))]!;
+   const wobble=random()*10,wobbleSpeed=Math.min(0.11,random()*0.1+0.05),speed=halfV+random()*velocity;
+   const direction=-angle+(halfS-random()*spread),tilt=(random()*0.5+0.25)*Math.PI,seed=random()*1000;
+   particles[i]={dx:Math.cos(direction)*speed,dy:Math.sin(direction)*speed,wobble,wobbleSpeed,tilt,seed,color:index%cLen,shape};
+  }
  }
  return {particles,colors,origin:{x:finite(o.origin?.x,d.origin.x),y:finite(o.origin?.y,d.origin.y)},
   physics:{ticks:finite(o.ticks,d.ticks,1),decay:finite(o.decay,d.decay,0),gravity:finite(o.gravity,d.gravity)*3,drift:finite(o.drift,d.drift),size:10*finite(o.scalar,d.scalar,0),flat:o.flat===true}};
@@ -169,19 +172,13 @@ export function confettiBox(shape:ConfettiShape,physics:ConfettiPhysics):number{
  */
 export function confettiPose(particle:ConfettiParticle,physics:ConfettiPhysics,t:number,travel=confettiTravel(physics,t)):ConfettiPose{
  'worklet';
- // confettiFlight's sums, kept in local variables and taken only as far as the shape needs them. Native runs this for every
- // piece every frame, and its engine allocates a flight object and a boxed number for each field written to it: a star needs
- // no angle at all and a circle no tumble or flutter. The results are the same numbers, bit for bit.
  const size=physics.size,x=particle.dx*travel+physics.drift*t,y=particle.dy*travel+physics.gravity*t;
  if(size<=0)return {x,y,rotate:0,scaleX:0,scaleY:0};
  if(particle.shape==='star')return {x,y,rotate:0,scaleX:1,scaleY:1};
- const flat=physics.flat,wobble=flat?0:particle.wobble+particle.wobbleSpeed*t,ux=flat?size:size*Math.cos(wobble),vy=flat?size:size*Math.sin(wobble);
+ if(physics.flat)return particle.shape==='circle'?{x,y,rotate:0,scaleX:1,scaleY:1}:{x:x+size*0.5,y:y+size*0.5,rotate:0,scaleX:1,scaleY:1};
+ const wobble=particle.wobble+particle.wobbleSpeed*t,ux=size*Math.cos(wobble),vy=size*Math.sin(wobble);
  if(particle.shape==='circle')return {x,y,rotate:Math.PI/10*wobble,scaleX:Math.abs(ux)/size,scaleY:Math.abs(vy)/size};
- let uy=0,vx=0;
- if(!flat){const tilt=particle.tilt+0.1*t,noise=Math.sin((particle.seed+Math.floor(t))*12.9898)*43758.5453,flutter=2+noise-Math.floor(noise);uy=flutter*Math.sin(tilt);vx=flutter*Math.cos(tilt);}
- // Singular values of [[ux,vx],[uy,vy]] and the rotation that follows the stretch; the rotation before it only turns a square onto itself.
- const e=(ux+vy)/2,f=(ux-vy)/2,g=(uy+vx)/2,h=(uy-vx)/2;
- const q=Math.sqrt(e*e+h*h),r=Math.sqrt(f*f+g*g);
- // The flutter does not shrink with the piece, so a piece far below a pixel would be stretched without end: the stretch stops at REACH.
- return {x:x+(ux+vx)/2,y:y+(uy+vy)/2,rotate:(Math.atan2(h,e)+Math.atan2(g,f))/2,scaleX:Math.min(REACH,(q+r)/size),scaleY:Math.min(REACH,Math.abs(q-r)/size)};
+ const tilt=particle.tilt+0.1*t,noise=Math.sin((particle.seed+Math.floor(t))*12.9898)*43758.5453,flutter=2+noise-Math.floor(noise),uy=flutter*Math.sin(tilt),vx=flutter*Math.cos(tilt);
+ const e=(ux+vy)*0.5,f=(ux-vy)*0.5,g=(uy+vx)*0.5,h=(uy-vx)*0.5,q=Math.sqrt(e*e+h*h),r=Math.sqrt(f*f+g*g);
+ return {x:x+(ux+vx)*0.5,y:y+(uy+vy)*0.5,rotate:(Math.atan2(h,e)+Math.atan2(g,f))*0.5,scaleX:Math.min(REACH,(q+r)/size),scaleY:Math.min(REACH,Math.abs(q-r)/size)};
 }

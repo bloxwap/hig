@@ -1,4 +1,4 @@
-import React,{useMemo} from 'react';
+import React,{memo,useMemo} from 'react';
 import {Image,StyleSheet,View,type StyleProp,type ViewStyle} from 'react-native';
 import Svg,{Path,Rect} from 'react-native-svg';
 import {QR_QUIET_ZONE,qrCodeGeometry,qrFrame,type QRErrorCorrection} from '@bloxwap/hig/contracts/qr';
@@ -36,7 +36,7 @@ const styles=StyleSheet.create({centre:{position:'absolute',top:0,right:0,bottom
  * value itself; the drawing is one `react-native-svg` path, so the only peer is `react-native-svg`. The value is encoded once
  * per `value`, `errorCorrection` and arena; `size`, the colours and the quiet zone only change props of the drawing.
  */
-export function QRCode({value,size=196,arena,errorCorrection,color,background,quietZone=QR_QUIET_ZONE,label,decorative=false,testID,style}:QRCodeProps){
+const MemoQRCode=memo(function QRCodeInner({value,size=196,arena,errorCorrection,color,background,quietZone=QR_QUIET_ZONE,label,decorative=false,testID,style}:QRCodeProps){
  const colors=useColors();const t=useMessages();const withArena=drawn(arena);
  const geometry=useMemo(()=>qrCodeGeometry(value,{errorCorrection,arena:withArena}),[value,errorCorrection,withArena]);
  const frame=useMemo(()=>geometry?qrFrame(geometry,size,quietZone):null,[geometry,size,quietZone]);
@@ -52,4 +52,5 @@ export function QRCode({value,size=196,arena,errorCorrection,color,background,qu
   </Svg>
   {box?<View {...hidden} pointerEvents='none' style={styles.centre}>{typeof arena==='string'?<Image source={{uri:arena}} testID={arenaID} style={boxStyle}/>:<View testID={arenaID} style={[styles.arena,boxStyle]}>{arena}</View>}</View>:null}
  </View>;
-}
+});
+export function QRCode(props:QRCodeProps){return <MemoQRCode {...props}/>;}

@@ -185,7 +185,7 @@ export class SheetEngine {
  }
  /** One layout read, taken when the sheet opens, closes, is picked up or the viewport changes: never while it moves. */
  private measure(at=this.visual()){
-  const sheet=this.sheet;if(!sheet)return;
+  const sheet=this.sheet!;
   const {container,snapPoints}=this.options,{vertical,sign}=this;
   const rect=sheet.getBoundingClientRect(),box=container?.getBoundingClientRect();
   const origin=box?(vertical?box.top:box.left):0;
@@ -202,8 +202,8 @@ export class SheetEngine {
   this.stops=stops.length?stops:[0];
  }
  private draw(position:number,motion:boolean){
-  const {sheet,overlay,wrapper}=this,timing=(property:string)=>motion?`${property} ${TRAVEL}`:'none';
-  if(sheet){const t=timing('transform');if(sheet.style.transition!==t)sheet.style.transition=t;sheet.style.transform=this.offset(position);}
+  const {overlay,wrapper}=this,sheet=this.sheet!,timing=(property:string)=>motion?`${property} ${TRAVEL}`:'none';
+  const t=timing('transform');if(sheet.style.transition!==t)sheet.style.transition=t;sheet.style.transform=this.offset(position);
   if(overlay){const t=timing('opacity');if(overlay.style.transition!==t)overlay.style.transition=t;overlay.style.opacity=String(this.fade(position));}
   if(wrapper){const t=timing('transform');if(wrapper.style.transition!==t)wrapper.style.transition=t;wrapper.style.transform=this.recede(position);}
  }
@@ -217,9 +217,8 @@ export class SheetEngine {
  private halt(){if(this.travel){clearTimeout(this.travel.timer);this.travel=null;}}
  /** Travel to a position from wherever the sheet is drawn. A travel under way is retargeted, not restarted. */
  private glide(position:number){
-  const {sheet,overlay,wrapper}=this;
+  const {overlay,wrapper}=this,sheet=this.sheet!;
   this.halt();this.position=position;
-  if(!sheet)return;
   const motion=!this.options.reducedMotion&&typeof sheet.getAnimations==='function';
   if(motion){
    this.hint(true);
@@ -234,12 +233,10 @@ export class SheetEngine {
  }
  /** The sheet has arrived: drop the transition and the compositing hints, and report a finished open or close. */
  private rest(){
-  const {sheet,overlay,wrapper,position}=this;
+  const {overlay,wrapper,position}=this,sheet=this.sheet!;
   this.halt();this.hint(false);
-  if(sheet){
-   sheet.style.transition='';sheet.style.transform=position===0?'':this.offset(position);
-   if(this.overshoot&&position>=0){this.overshoot=false;sheet.removeAttribute('data-hig-sheet-overshoot');}
-  }
+  sheet.style.transition='';sheet.style.transform=position===0?'':this.offset(position);
+  if(this.overshoot&&position>=0){this.overshoot=false;sheet.removeAttribute('data-hig-sheet-overshoot');}
   if(overlay){const fade=this.fade(position);overlay.style.transition='';overlay.style.opacity=fade===1?'':String(fade);}
   if(wrapper)wrapper.style.transition='';
   const settled=this.settled;this.settled=null;settled?.();
@@ -295,7 +292,6 @@ export class SheetEngine {
  /** What an open sheet holds on the page until its close starts: Safari's body pin and the iOS focus guard. */
  private hold(){
   const {noBodyStyles,repositionInputs,preventScroll,preventScrollRestoration}=this.options;
-  if(this.early.length)return;
   if(repositionInputs&&preventScroll&&ios())this.early.push(guardFocus(()=>this.dragged));
   if(!noBodyStyles&&safari()&&!window.matchMedia?.('(display-mode: standalone)')?.matches){pinBody();this.early.push(()=>unpinBody(preventScrollRestoration));}
  }

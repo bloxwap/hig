@@ -65,8 +65,11 @@ describe.each([['NumberFlow',NumberFlow],['NumberFlow, sliding',SlidingNumber]])
   const view=(value,places)=>figure(Component,{value,trend,options:{minimumFractionDigits:places,maximumFractionDigits:places}});
   mount(view(1.001,2));measure();parts.mockClear();trend.mockClear();
   update(view(1.002,2));expect(parts).not.toHaveBeenCalled();expect(trend).not.toHaveBeenCalled();
-  update(view(1.011,2));expect(trend).toHaveBeenCalledTimes(1);expect(trend).toHaveBeenCalledWith(1.002,1.011);expect(parts).toHaveBeenCalled();expect(reading()).toBe('1.01');
-  parts.mockClear();update(view(1.011,3));expect(parts).toHaveBeenCalled();expect(reading()).toBe('1.011');
+  // Same-width decimal updates reuse the cached decimal model without calling Intl.formatToParts again.
+  update(view(1.011,2));expect(trend).toHaveBeenCalledTimes(1);expect(trend).toHaveBeenCalledWith(1.002,1.011);expect(parts).not.toHaveBeenCalled();expect(reading()).toBe('1.01');
+  // A width or format change falls back to Intl.formatToParts once for the new template.
+  update(view(10.011,2));expect(parts).toHaveBeenCalledTimes(1);expect(reading()).toBe('10.01');
+  parts.mockClear();update(view(10.011,3));expect(parts).toHaveBeenCalled();expect(reading()).toBe('10.011');
  });
  it('commits once for a change, and not at all while the roll runs',()=>{
   // A layout effect assigns the single measuring readout after React commits it.

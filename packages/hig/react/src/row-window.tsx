@@ -75,7 +75,7 @@ function observeViewport(element:Element,sample:SampleViewport){
  }
  visibleWindows.set(sample,element);
  return {
-  resize(){if(visibleWindows.has(sample)){pendingWindows.add(sample);scheduleFrame();}},
+  resize(){pendingWindows.add(sample);scheduleFrame();},
   stop(){
    visibleWindows.delete(sample);
    pendingWindows.delete(sample);

@@ -143,7 +143,7 @@ export function TargetBlock({kind,labels,position,orderType,note,entry,trigger,u
  const prices:Record<TargetPrice,number|null|undefined>={entry,trigger:target};
  const stop=kind==='stop-loss',tone=stop?colors.negative:colors.positive,intent=stop?'destructive' as const:'primary' as const,onFill=stop?colors.negative:primaryButtonInk(colors);
  const triggerLeads=(positions.trigger??0)<(positions.entry??0);
- const align=(index:number)=>order.length>1&&index===order.length-1?'flex-end' as const:order.length===3&&index===1?'center' as const:'flex-start' as const;
+ const align=(index:number)=>order.length>1&&index===order.length-1?'flex-end' as const:'flex-start' as const;
  const part=(grow:number)=>({flexGrow:grow,flexShrink:1,flexBasis:0,backgroundColor:fills.raised});
  const sticky=!!stickyHeader;
  const header=<View testID='target-header' style={{flexDirection:'row',alignItems:'center',minHeight:44}}>

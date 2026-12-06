@@ -8,7 +8,7 @@ import * as en from '@bloxwap/hig/contracts/messages';
 import {presentNumberFormat} from '@bloxwap/hig/contracts/environment';
 import {tokens} from '@bloxwap/hig/tokens';
 import {type NumberProps} from './data.js';
-import {createFormattedReelModel,createNumberFlowRoll,createNumberReelModel,formatNumberReadout,numberFlowReelOffset,numberReelPlace,numberReelPlaces,numberTrendDirection,safeNumberLayout,sampleReelEasing,type NumberTrend} from './animated-number-model.js';
+import {createFormattedReelModel,createNumberFlowRoll,createNumberReelModel,formatNumberReadout,numberFlowReelOffset,numberReelPlace,numberReelPlaces,numberTrendDirection,safeNumberLayout,sameOptions,sampleReelEasing,type NumberTrend} from './animated-number-model.js';
 import {useColors,useReadoutFormat,useReducedMotion,useTextEnvironment} from './provider.js';
 import {detectScript,Text,type TextScript} from './surface.js';
 
@@ -128,24 +128,14 @@ function EnteringFlowStrip(props:FlowStripProps){
  useEffect(()=>()=>cancelAnimation(opacity),[opacity]);
  return <FlowStrip {...props} opacity={opacity}/>;
 }
-/**
- * The moving part of a flowing place: `length + 1` glyphs in a column, translated on the UI thread. It mounts on the place's
- * first turn, already showing the digit it replaces, and stays for the turns after it. Its position counts glyphs on a reel of
- * `length`, so a turn on a reel of another length (a limited place given a digit past its limit, or back) starts from the
- * digit it replaces rather than from a position counted on the old reel.
- */
+// Moving strip of `length + 1` glyphs translated on the UI thread; mounts on the place's first turn.
 function FlowStrip({column,glyphs,length,from,digit,delta,step,opacity,duration,samples,width,height,style,styleKey,script,maxFontSizeMultiplier,blur}:FlowStripProps&{opacity?:SharedValue<number>}){
  const position=useSharedValue(from),applied=useRef<{step:number;digit:number;length:number}|null>(null);
  const animatedStyle=useAnimatedStyle(()=>{'worklet';return {opacity:opacity?.value??1,transform:[{translateY:numberFlowReelOffset(position.value,length,height)}]};},[length,height,opacity]);
- // Motion blur: the roll writes how fast the reel turns (glyphs per millisecond) each frame, and the copy trails it by the
- // distance the reel moves in one shutter. The reel moves up as its position grows. A landing without a roll is still, and
- // so is a reel that has never rolled (NaN draws no copy).
  const speed=useSharedValue(Number.NaN);
  const ghostStyle=useAnimatedStyle(()=>{
   'worklet';
   const copy=motionBlurCopy(-speed.value*height*motionBlurShutterMs,1,1);
-  // Sample the trailing pose on the circular reel. Moving an already-wrapped strip
-  // leaves a blank edge when the leading pose crosses zero before its trail.
   const trailPosition=position.value-copy.offset/(2*height);
   return {opacity:copy.opacity*.5*(opacity?.value??1),transform:[{translateY:numberFlowReelOffset(trailPosition,length,height)}]};
  },[length,height,opacity]);
@@ -183,11 +173,7 @@ function FlowStrip({column,glyphs,length,from,digit,delta,step,opacity,duration,
 /** The motion blur's copy sits over the reel's own box, behind it. */
 const ghostLayer={position:'absolute',top:0,left:0} as const;
 type FlowDigitProps=Omit<FlowStripProps,'from'>;
-/**
- * One place of a flowing figure. At rest it is a single glyph in a box the size of the widest digit; the strip that rolls
- * mounts the first time the place turns, so a screen of figures that never change mounts one text per digit. A place that
- * joins a figure already on screen arrives turning, from zero.
- */
+// One place of a flowing figure: single glyph at rest, mounting its rolling strip on first turn.
 const FlowDigit=memo(function FlowDigit(props:FlowDigitProps){
  const {glyphs,digit,delta,step,width,height,style,script,maxFontSizeMultiplier}=props;
  // Where the strip starts from. Set during render, so the strip mounts in the commit that first turns the place.
@@ -289,19 +275,29 @@ function useGlyphMetrics(key:string|null,columnRows:number){
  return {metrics:metrics?.key===key?metrics:null,probe:probe?.key===key?probe:null};
 }
 
+type InternalNumberReadoutProps=AnimatedNumberProps&{renderFontScale:number};
+function sameReadoutProps(prev:InternalNumberReadoutProps,next:InternalNumberReadoutProps):boolean{
+ const a=prev as unknown as Record<string,unknown>,b=next as unknown as Record<string,unknown>;let n=0;
+ for(const k in a){if(k==='options'?!sameOptions(prev.options,next.options):!Object.is(a[k],b[k]))return false;n++;}
+ for(const _ in b)n--;return n===0;
+}
 /** A localized number that rolls through changes and honors reduced motion. */
 export function NumberFlow(props:NumberFlowProps){
  // A parent render can observe a new system font scale before the dimensions notification arrives.
- return <MemoNumberReadout {...props} requestedOptionsKey={JSON.stringify(props.options)} renderFontScale={currentFontScale()}/>;
+ return <MemoNumberReadout {...props} renderFontScale={currentFontScale()}/>;
 }
 export type NumberFlowProps=AnimatedNumberProps;
 /** On web, moves the flowing figures inside it together when one changes width. Native figures change width at once, so this draws its children and nothing else; it exists so one tree serves both platforms. */
 export function NumberFlowGroup({children}:{children?:React.ReactNode}){return <>{children}</>;}
-const MemoNumberReadout=memo(function NativeNumberReadout({requestedOptionsKey,renderFontScale,value,options:requested,formattedValue,animateFormatted,stale,label,tone='text',style,testID,maxFontSizeMultiplier,trend,prefix,suffix,duration:requestedDuration,motion='flow',animated=true,spinTiming,transformTiming,opacityTiming,digits,continuous=false,motionBlur=true}:AnimatedNumberProps&{requestedOptionsKey?:string;renderFontScale:number}){
+const MemoNumberReadout=memo(function NativeNumberReadout({renderFontScale,value,options:requested,formattedValue,animateFormatted,stale,label,tone='text',style,testID,maxFontSizeMultiplier,trend,prefix,suffix,duration:requestedDuration,motion='flow',animated=true,spinTiming,transformTiming,opacityTiming,digits,continuous=false,motionBlur=true}:InternalNumberReadoutProps){
  const duration=requestedDuration??180,flow=motion==='flow';
  const {locale,staleLabel,numberFormat}=useReadoutFormat(requested?.style==='currency');
  const {direction,fontFamily,fontFamilies,fontFamiliesByScript,letterSpacingByScript,maxFontSizeMultiplier:providerMaxFontSizeMultiplier}=useTextEnvironment();
- const colors=useColors(),reducedMotion=useReducedMotion()||!animated;const options=presentNumberFormat(requested,numberFormat),optionsKey=options===requested?(requestedOptionsKey??''):JSON.stringify(options);
+ const colors=useColors(),reducedMotion=useReducedMotion()||!animated;
+ const options=presentNumberFormat(requested,numberFormat);
+ const optRef=useRef<{o?:Intl.NumberFormatOptions;k:string}|null>(null);
+ if(!optRef.current||!sameOptions(options,optRef.current.o))optRef.current={o:options?{...options}:undefined,k:options?JSON.stringify(options):''};
+ const optionsKey=optRef.current.k;
  // The reading and its reels depend on the value and the format alone. A readout draws more often than its value changes (its
  // parent draws, the digits are measured, a turn is worked out), and none of those renders formats anything again.
  const {reading,formatter}=useMemo(()=>({reading:formatNumberReadout(value,locale,options,formattedValue,prefix,suffix),formatter:globalThis.Intl?.NumberFormat}),[value,locale,optionsKey,formattedValue,prefix,suffix]),staleSuffix=stale?` ${staleLabel??en.stale}`:'';
@@ -368,15 +364,14 @@ const MemoNumberReadout=memo(function NativeNumberReadout({requestedOptionsKey,r
  // The same digit, turn and display settings can keep the element already reconciled by React.
  const drawFlowParts=useMemo(()=>{
   if(!activeMetrics||!flowMotion)return null;
-  const glyphs=activeModel?.digits;
-  if(!glyphs)return null;
+  const glyphs=activeModel!.digits;
   type Cached={digit:number;length:number;turn:FlowTurn|undefined;element:React.ReactElement;blur:boolean};
   let previous=new Map<string,Cached>();
   return (model:NonNullable<typeof activeModel>,updates:ReadonlyMap<string,FlowTurn>)=>{
    const next=new Map<string,Cached>();
    const elements=model.tokens.map(token=>{
     if(token.kind==='static')return <StillPart key={token.key} text={token.value} style={textStyle} styleKey={styleKey} script={script} maxFontSizeMultiplier={maxFontSizeMultiplier}/>;
-    const digit=token.digit??0,turn=updates.get(token.key);
+    const digit=token.digit!,turn=updates.get(token.key);
     const length=turn?.length??numberFlowDigitLength(digits,numberReelPlace(token),digit);
     let cached=previous.get(token.key);
     const blur=motionBlur&&!reducedMotion;
@@ -391,19 +386,12 @@ const MemoNumberReadout=memo(function NativeNumberReadout({requestedOptionsKey,r
    });
    previous=next;return elements;
   };
- },[activeMetrics,flowMotion?.timings.spin.duration,flowMotion?.timings.opacity.duration,flowMotion?.spinSamples,flowMotion?.fadeSamples,activeModel?.digits,digits,reducedMotion,textStyle,styleKey,script,maxFontSizeMultiplier]);
+ },[activeMetrics,flowMotion?.timings.spin.duration,flowMotion?.timings.opacity.duration,flowMotion?.spinSamples,flowMotion?.fadeSamples,activeModel?.digits,digits,reducedMotion,motionBlur,textStyle,styleKey,script,maxFontSizeMultiplier]);
  // The ten digits, measured for a face and size: drawn again when what is measured changes, not with every value.
  const probes=useMemo(()=>probe&&safeModel?<View accessible={false} accessibilityElementsHidden importantForAccessibility='no-hide-descendants' pointerEvents='none' style={{position:'absolute',opacity:0,flexDirection:'row'}}>{safeModel.digits.map((glyph,index)=><Text {...visualProps} key={`${measurementKey}:${index}`} onTextLayout={event=>probe.lines(index,event)} onLayout={event=>probe.record(index,event)} style={textStyle}>{glyph}</Text>)}{activeMetrics&&<Text {...visualProps} onTextLayout={event=>probe.lines(10,event,activeMetrics.width)} style={[textStyle,{position:'absolute',top:0,left:0,width:activeMetrics.width,textAlign:'center'}]}>{reelColumnText(safeModel.digits,columnRows)}</Text>}</View>:null,[probe,measurementKey,color,activeMetrics?.width,columnRows]);
  const readingStyle=activeModel?hiddenReading[align]:undefined;
  const accessibleReading=useMemo(()=><Text accessibilityLabel={label?`${label}: ${reading.text}${staleSuffix}`:undefined} testID={testID} maxFontSizeMultiplier={maxFontSizeMultiplier} style={[textStyle,readingStyle]}>{reading.text}{staleSuffix}</Text>,[label,reading.text,staleSuffix,testID,maxFontSizeMultiplier,textStyle,readingStyle]);
- // The reels are drawn in the readout's flow, so the readout is exactly as wide as the row it draws: the composed sign, every
- // static part read from the text, each reel at the widest digit's advance and the affixes, each its own text, measured by
- // the layout pass that draws it. The reading they replace leaves the flow (it stays, invisible, for assistive technology).
- // Before, the reels were an overlay on the reading, and the readout only grew to the reels after their row reported its
- // width; on the Seeker (Android) the readout kept the reading's width, so `+100.00%` drew past its box into the following
- // ` on margin`. Wherever the parts are wider than the reading (separate texts lose the reading's kerning, a face without
- // tabular digits), the readout is now wider by that much; where they match (iOS), nothing moves. Each reel clips its own
- // column, so nothing bleeds vertically, and no frame clips a glyph.
+ // Reels sit in flow so the readout takes their width; the accessible reading sits absolute and invisible.
  return useMemo(()=>{
   const partProps={style:textStyle,styleKey,script,maxFontSizeMultiplier};
   return <View collapsable={false} style={activeModel?{position:'relative',flexDirection:'row',alignItems:'center',justifyContent}:{position:'relative'}}>
@@ -411,9 +399,9 @@ const MemoNumberReadout=memo(function NativeNumberReadout({requestedOptionsKey,r
    {probes}
    {activeModel&&activeMetrics&&<View collapsable={false} accessible={false} accessibilityElementsHidden importantForAccessibility='no-hide-descendants' pointerEvents='none' style={reelRowStyle}>
     {prefix&&<StillPart {...partProps} text={prefix}/>}
-    {drawFlowParts?drawFlowParts(activeModel,turns):activeModel.tokens.map(token=>token.kind==='static'?<StillPart {...partProps} key={token.key} text={token.value}/>:<DigitReel column={activeMetrics.column} key={token.key} digits={activeModel.digits} digit={token.digit??0} trend={directionTrend} duration={duration} reducedMotion={reducedMotion} width={activeMetrics.width} height={activeMetrics.height} style={textStyle} styleKey={styleKey} script={script} maxFontSizeMultiplier={maxFontSizeMultiplier}/>)}
+    {drawFlowParts?drawFlowParts(activeModel,turns):activeModel.tokens.map(token=>token.kind==='static'?<StillPart {...partProps} key={token.key} text={token.value}/>:<DigitReel column={activeMetrics.column} key={token.key} digits={activeModel.digits} digit={token.digit!} trend={directionTrend} duration={duration} reducedMotion={reducedMotion} width={activeMetrics.width} height={activeMetrics.height} style={textStyle} styleKey={styleKey} script={script} maxFontSizeMultiplier={maxFontSizeMultiplier}/>)}
     {(suffix||staleSuffix)&&<StillPart {...partProps} text={`${suffix??''}${staleSuffix}`}/>}
    </View>}
   </View>;
  },[drawFlowParts,accessibleReading,probes,activeModel,activeMetrics,justifyContent,prefix,suffix,staleSuffix,flowMotion?.timings.spin.duration,flowMotion?.timings.opacity.duration,flowMotion?.spinSamples,flowMotion?.fadeSamples,turns,digits,duration,directionTrend,reducedMotion,textStyle,styleKey,script,maxFontSizeMultiplier]);
-});
+},sameReadoutProps);

@@ -1394,6 +1394,10 @@
         "entry": "animated-number-model",
         "signature": "export interface AnimatedNumberTransitionToken extends AnimatedNumberToken {\n    oldText?: string;\n    oldValue?: number;\n    changed: boolean;\n}"
       },
+      "flatKey": {
+        "entry": "animated-number-model",
+        "signature": "export declare function flatKey(v: unknown): string;"
+      },
       "animatedNumberReading": {
         "entry": "animated-number-model",
         "signature": "export declare function animatedNumberReading(value: number | null | undefined, locale: string, options?: Intl.NumberFormatOptions): string;"
@@ -2646,7 +2650,7 @@
       },
       "QRCode": {
         "entry": "qr-code",
-        "signature": "export declare function QRCode({ value, size, arena, errorCorrection, color, background, quietZone, label, decorative, testID, style }: QRCodeProps): React.JSX.Element;"
+        "signature": "export declare function QRCode(props: QRCodeProps): React.JSX.Element;"
       },
       "RadioGroup": {
         "entry": "radio-group",
@@ -3063,6 +3067,10 @@
       "safeNumberLayout": {
         "entry": "animated-number-model",
         "signature": "export declare function safeNumberLayout(text: string, direction: string): boolean;"
+      },
+      "sameOptions": {
+        "entry": "animated-number-model",
+        "signature": "export declare function sameOptions(a: Intl.NumberFormatOptions | undefined, b: Intl.NumberFormatOptions | undefined): boolean;"
       },
       "createFormattedReelModel": {
         "entry": "animated-number-model",

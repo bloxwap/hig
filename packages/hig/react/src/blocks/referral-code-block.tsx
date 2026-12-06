@@ -28,7 +28,7 @@ export function ReferralCodeBlock({volume,goal,volumeOptions=referralVolumeForma
  React.useEffect(()=>{if(code){setConfirming(false);setAcknowledged(false);}},[code]);
  const money=present(volumeOptions);
  const format=(value:number)=>formatNumber(value,locale,money);
- const confirm=()=>{if(!acknowledged||busy||!draft)return;Promise.resolve().then(()=>onSetCode(draft)).catch(()=>{/* The host's `error` explains; the confirmation stays open. */});};
+ const confirm=()=>{Promise.resolve().then(()=>onSetCode(draft)).catch(()=>{/* The host's `error` explains; the confirmation stays open. */});};
  const share=referralProgress(volume,goal);
  return <section className='hig-referral' data-stage={confirming&&stage==='create'?'confirm':stage}>
   <ScreenHeader title={labels.title} onBack={onBack} backDisabled={busy} headingId={headingId}/>

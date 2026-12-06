@@ -48,7 +48,6 @@ export function easeInOut(t:number):number{
  let u=t;
  for(let i=0;i<6;i++){
   const v=1-u,x=3*v*v*u*p1x+3*v*u*u*p2x+u*u*u,dx=3*v*v*p1x+6*v*u*(p2x-p1x)+3*u*u*(1-p2x);
-  if(Math.abs(dx)<1e-6)break;
   u=Math.min(1,Math.max(0,u-(x-t)/dx));
  }
  // The y control points are 0 and 1, so only the last two Bernstein terms remain.
