@@ -42,6 +42,7 @@ export function gridPhase(now:number):number{
 }
 /** The tween's cubic-bezier(0.42, 0, 0.58, 1) at time fraction `t`. */
 export function easeInOut(t:number):number{
+ 'worklet';
  if(t<=0)return 0;
  if(t>=1)return 1;
  const p1x=0.42,p2x=0.58;

@@ -58,6 +58,7 @@ export interface TargetLabelInsets {top?:number;bottom?:number}
 
 /** Reduce excessive clearance proportionally so at least one label can fit. */
 export function labelBounds(height:number,size:number,insets?:TargetLabelInsets,defaultInset=0){
+ 'worklet';
  const available=Math.max(0,height-size);
  const edge=(value:number|undefined)=>Math.min(available,value!==undefined&&Number.isFinite(value)?Math.max(0,value):defaultInset);
  const top=edge(insets?.top),bottom=edge(insets?.bottom);
@@ -70,6 +71,7 @@ export function labelBounds(height:number,size:number,insets?:TargetLabelInsets,
  * `preserveOrder` keeps the input sequence instead of sorting by desired position, for stable target-label stacks.
  */
 export function capsuleCenters(wanted:readonly number[],height:number,size=36,gap=6,preserveOrder=false,bounds={top:0,bottom:height}):number[]{
+ 'worklet';
  const count=wanted.length;
  const order=preserveOrder?undefined:wanted.map((_,index)=>index).sort((a,b)=>wanted[a]-wanted[b]);
  const centers=new Array<number>(count);

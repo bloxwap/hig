@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Native `AltimeterChart` places target labels on the UI thread, in the same display frame as their lines. A label held at a `targetLabelInsets` edge or by a neighbouring label no longer drifts with the ladder between React frames and snaps back; a label beside its line stays on the line's device pixel, and the hand-over between the two is continuous. Labels have their own layers above the ladder, so the ladder's motion blur no longer smears them, and a target line is drawn from four rows outside the chart. `@bloxwap/hig/chart/altimeter-core` adds `targetLabelTops` and `targetLayout().labels()` for renderers that move lines between layouts. The web chart is unchanged.
+
 ## 0.12.0
 
 - Add `LiveActivityBlock` on React and React Native (`@bloxwap/hig/react/blocks/live-activity-block`, `@bloxwap/hig/native/live-activity-block`, the `blocks` aggregates, and `@bloxwap/hig/contracts/live-activity`). Renders up to five open positions across three iOS Live Activity presentations: `lock-screen` (Bloxwap mark, title, winning/losing summary counts, progress rings with directional arrows, asset marks, ticker and side/leverage), `compact` (Dynamic Island pill with brand mark and status dots), and `minimal` (circular segmented arc ring). Yellow liquidation/stop-loss warning badges (`!` on lock screen, yellow outer ring on compact) appear only on losing positions at or past the 50% threshold (`LIVE_ACTIVITY_WARNING_THRESHOLD = 0.5`), or when overridden per position.

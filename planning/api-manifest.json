@@ -3558,6 +3558,10 @@
         "entry": "@bloxwap/hig/chart",
         "signature": "export declare function validTargets(targets: readonly AltimeterTarget[]): AltimeterTarget[];"
       },
+      "AltimeterTargetLabel": {
+        "entry": "@bloxwap/hig/chart",
+        "signature": "export interface AltimeterTargetLabel {\n    id: string;\n    price: number;\n    from: number;\n    to: number;\n    start: number;\n}"
+      },
       "AltimeterTargetPosition": {
         "entry": "@bloxwap/hig/chart",
         "signature": "export interface AltimeterTargetPosition {\n    /** Actual line position, which may be outside the chart. */\n    y: number;\n    /** Row position clamped to the chart so pinned labels never inherit a huge offscreen transform. */\n    anchor: number;\n    /** Label's top in chart coordinates, after stacking. */\n    labelTop?: number;\n    pinned: 'top' | 'bottom' | null;\n}"
@@ -3566,9 +3570,13 @@
         "entry": "@bloxwap/hig/chart",
         "signature": "export declare function placeTargets(targets: readonly AltimeterTarget[], display: number, spacing: number, height: number, sideOffsets?: ReadonlyMap<string, number>, insets?: TargetLabelInsets): Map<string, AltimeterTargetPosition>;"
       },
+      "targetLabelTops": {
+        "entry": "@bloxwap/hig/chart",
+        "signature": "export declare function targetLabelTops(labels: readonly AltimeterTargetLabel[], lines: readonly number[], now: number, height: number, insets?: TargetLabelInsets): number[];"
+      },
       "targetLayout": {
         "entry": "@bloxwap/hig/chart",
-        "signature": "export declare function targetLayout({ reuseSettled }?: {\n    reuseSettled?: boolean | undefined;\n}): {\n    reset(): void;\n    update(targets: readonly AltimeterTarget[], display: number, spacing: number, height: number, now: number, snap?: boolean, insets?: TargetLabelInsets): Map<string, AltimeterTargetPosition>;\n};"
+        "signature": "export declare function targetLayout({ reuseSettled }?: {\n    reuseSettled?: boolean | undefined;\n}): {\n    reset(): void;\n    /** The labelled targets of the last update in stacking order, for `targetLabelTops`. The same array until one changes. */\n    labels(): readonly AltimeterTargetLabel[];\n    update(targets: readonly AltimeterTarget[], display: number, spacing: number, height: number, now: number, snap?: boolean, insets?: TargetLabelInsets): Map<string, AltimeterTargetPosition>;\n};"
       },
       "targetCrossings": {
         "entry": "@bloxwap/hig/chart",

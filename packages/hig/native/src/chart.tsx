@@ -1,12 +1,12 @@
-import React,{memo,useCallback,useEffect,useId,useMemo,useRef,useState} from 'react';
+import React,{memo,useCallback,useEffect,useId,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {AppState,PixelRatio,Platform,StyleSheet,Text as NativeText,View,type ViewProps} from 'react-native';
-import Reanimated,{Easing,ReduceMotion,useAnimatedStyle,useFrameCallback,useSharedValue,withTiming,type FrameInfo,type SharedValue} from 'react-native-reanimated';
+import Reanimated,{Easing,ReduceMotion,runOnUI,useAnimatedStyle,useFrameCallback,useSharedValue,withTiming,type FrameInfo,type SharedValue} from 'react-native-reanimated';
 import {motionBlurCopy,motionBlurTravel} from '@bloxwap/hig/contracts/motion-blur';
 import Svg,{Defs,Line,LinearGradient,Path,Rect,Stop,Text as SvgText} from 'react-native-svg';
 import {tokens} from '@bloxwap/hig/tokens';
 import {ALTIMETER_BURST_COOLDOWN_MS,ALTIMETER_FLOW_PX,ALTIMETER_SAMPLE_MS,ALTIMETER_TICK_PX,ALTIMETER_TWEEN_IDLE,
- bitcoinPrice,labelDecimalsFor,sparkGeometry,stepPriceTween,targetCrossings,targetLayout,tickSpacingFor,trailScroll,trailTiles,trailX,tweenValue,validTargets,
- type AltimeterFeed,type AltimeterPosition,type AltimeterTarget,type AltimeterTargetPosition,type AltimeterTweenState,type TargetLabelInsets,
+ bitcoinPrice,labelDecimalsFor,sparkGeometry,stepPriceTween,targetCrossings,targetLabelTops,targetLayout,tickSpacingFor,trailScroll,trailTiles,trailX,trailY,tweenValue,validTargets,
+ type AltimeterFeed,type AltimeterPosition,type AltimeterTarget,type AltimeterTargetLabel,type AltimeterTargetPosition,type AltimeterTweenState,type TargetLabelInsets,
  type TrailArea,type TrailPatch,type TrailSpace,type TrailTile,type TrailView} from '@bloxwap/hig/chart/altimeter-core';
 import {useColors,useReducedMotion,useMonoFontFamily,useMessages,useNumberLocale} from './provider.js';
 import {Text} from './surface.js';
@@ -46,18 +46,37 @@ type Burst={start:number;color?:string;direction:'up'|'down'};
  * What React draws. Every vector canvas on native is rasterised on the CPU, so nothing here is drawn per display frame: the
  * chart is made of small canvases that are drawn once and then only moved. A frame is published when the price changes
  * course (one small canvas beside the pill is drawn again, with the line the pill will follow), every second or two on
- * a quiet price to top that canvas up, when the ladder needs rows it has not drawn, when a target label changes place,
- * and while a burst plays. Between frames the UI thread moves the trail, the ladder, the target lines and the grid by
- * transform alone, from the same price tween the driver runs.
+ * a quiet price to top that canvas up, when the ladder needs rows it has not drawn, while a target label moves over the
+ * ladder's prices (a price under a label is hidden), and while a burst plays. Between frames the UI thread moves the trail,
+ * the ladder, the target lines, their labels and the grid by transform alone, from the same price tween the driver runs.
  */
 type Frame={display:number;mark:number|null;spacing:number;anchor:number;centerTick:number;
- levels:Map<string,AltimeterTargetPosition>;burst?:Burst;view:TrailView;space:number;spaces:readonly [TrailSpace,TrailSpace]};
+ /** The targets this frame was laid out for, where each sits, and what their labels are placed from: one reading of the host's targets. */
+ targets:readonly AltimeterTarget[];levels:Map<string,AltimeterTargetPosition>;plan:LabelPlan;
+ burst?:Burst;view:TrailView;space:number;spaces:readonly [TrailSpace,TrailSpace]};
+/**
+ * The labelled targets of a frame with the side each is on, and the key each one's place is kept under. A key is the
+ * target's ID behind a mark, so no ID can name a property an object already has.
+ */
+type LabelPlan={labels:readonly AltimeterTargetLabel[];keys:readonly string[]};
+/**
+ * Everything a label's place depends on, as the committed frame has it: the plan, the space its lines are drawn in and that
+ * space's origin, and the height and insets the chart is drawn at. Labels are placed from this alone, so they are placed
+ * against the lines that are mounted, whatever the driver has started since.
+ */
+type LabelStage=LabelPlan&{space:0|1;origin:TrailSpace;height:number;insets?:TargetLabelInsets};
+type LabelPlaces=Readonly<Record<string,number>>;
+const labelKey=(id:string)=>'#'+id;
+const noLabels:LabelPlan={labels:[],keys:[]},noPlaces:LabelPlaces={};
 const emptyView:TrailView={tiles:[],live:null,area:null};
 const idleSpace:TrailSpace={t0:0,p0:0,spacing:1};
-const emptyFrame:Frame={display:NaN,mark:null,spacing:1,anchor:0,centerTick:0,levels:new Map(),view:emptyView,space:0,spaces:[idleSpace,idleSpace]};
+const emptyFrame:Frame={display:NaN,mark:null,spacing:1,anchor:0,centerTick:0,targets:noTargets,levels:new Map(),plan:noLabels,view:emptyView,space:0,spaces:[idleSpace,idleSpace]};
 /** Rows drawn beyond the visible ladder on each side, so the ladder can move between frames without exposing an empty edge; a
  * frame is published before the price drifts past them. */
 const LADDER_MARGIN_ROWS=4;
+/** A target line is drawn from this far outside the chart, as the ladder's spare rows are, so it is there before it moves in. */
+const LINE_MARGIN=LADDER_MARGIN_ROWS*ALTIMETER_TICK_PX;
+const lineDrawn=(y:number,height:number)=>y>-LINE_MARGIN&&y<height+LINE_MARGIN;
 /** Inset of the trail's left end and of the ladder's tick marks from the chart's edge. */
 const TRAIL_START=18;
 /** Nominal width of a trail tile: 400ms of history. */
@@ -79,6 +98,32 @@ const LADDER_TEXT_WIDTH=160;
  */
 type Control={tween:AltimeterTweenState;spaces:[TrailSpace,TrailSpace];live:[boolean,boolean];shift:number};
 const idleControl:Control={tween:ALTIMETER_TWEEN_IDLE,spaces:[idleSpace,idleSpace],live:[false,false],shift:0};
+/**
+ * The top of each target label on the chart, by its key, while the ladder, and so every target line, sits at `y` in `space`.
+ * A label beside its line is on the line's own device pixel on every frame, and one that the chart's edge or a neighbour
+ * holds does not move with the ladder at all. Both need the ladder's place on the frame being shown, which only the thread
+ * moving the ladder has: this runs on the UI thread every display frame, and in the driver while the driver places the chart.
+ * Returns `prior` when no label moved, so a still chart writes nothing.
+ */
+function labelPlaces(stage:LabelStage,y:number,now:number,pixel:number,prior:LabelPlaces):LabelPlaces{
+ 'worklet';
+ const {labels,keys,height,origin}=stage;
+ const held=Object.keys(prior).length;
+ if(!labels.length||!(origin.spacing>0))return held?{}:prior;
+ // A line is drawn at its row in the ladder's space, rounded to a device pixel; the ladder's own place is rounded too.
+ const lines=labels.map(label=>height/2+Math.round(trailY(origin,label.price)*pixel)/pixel+y);
+ const tops=targetLabelTops(labels,lines,now,height,stage.insets);
+ const next:Record<string,number>={};
+ let same=true,placed=0;
+ for(let index=0;index<labels.length;index++){
+  const top=Math.round(tops[index]*pixel)/pixel;
+  // Only a number is a place: a label without one is hidden, and a transform is never handed anything else.
+  if(!Number.isFinite(top))continue;
+  next[keys[index]]=top;placed++;
+  if(prior[keys[index]]!==top)same=false;
+ }
+ return same&&placed===held?prior:next;
+}
 /** The grid's offset at chart time `now`: one 50px tile left per second, on whole device pixels as the trail is. */
 function gridOffset(now:number,pixel:number):number{
  'worklet';
@@ -179,6 +224,15 @@ const TargetLabel=memo(function TargetLabel({top,right,text,color,ground}:{top:n
   <SvgText x={width-2} y={14} textAnchor="end" fontSize={13} fill={color}>{text}</SvgText>
  </Svg>;
 });
+/** A target's label on the chart, moved by the UI thread to the place `labelPlaces` keeps under `at`. It shows once it has one. */
+function TargetLabelLayer({at,places,...label}:{at:string;places:SharedValue<LabelPlaces>;right:number;text:string;color:string;ground:string}){
+ const place=useAnimatedStyle(()=>{
+  'worklet';
+  const top=places.value[at];
+  return typeof top==='number'?{opacity:1,transform:[{translateY:top}]}:{opacity:0,transform:[{translateY:0}]};
+ });
+ return <Reanimated.View pointerEvents="none" style={[styles.layer,place]}><TargetLabel top={0} {...label}/></Reanimated.View>;
+}
 
 /** One spark of a burst: a dot in its halo, carried out from the pill's edge on the UI thread. */
 const Spark=memo(function Spark({index,direction,progress,half,color}:{index:number;direction:'up'|'down';progress:SharedValue<number>;half:number;color:string}){
@@ -234,6 +288,8 @@ export function AltimeterChart({summary,paused=false,price,feed=bitcoinPrice,hei
  const x0=useSharedValue(0),y0=useSharedValue(0),x1=useSharedValue(0),y1=useSharedValue(0),gridX=useSharedValue(0);
  // Motion blur: the space the ladder is drawn in (set by React), and how far that ladder moves in one shutter (set each frame).
  const ladderSpace=useSharedValue(0),ladderTravel=useSharedValue(0),ladderLastSpace=useSharedValue(-1),ladderLastY=useSharedValue(0),ladderBlurActive=useSharedValue(false);
+ // The target labels: what they are placed from (set by React, with the frame that draws their lines), and where each one is.
+ const labelStage=useSharedValue<LabelStage>({...noLabels,space:0,origin:idleSpace,height:0}),labelTops=useSharedValue<LabelPlaces>(noPlaces);
  useEffect(()=>{settings.current={width,height,reducedMotion,degen,levels,targetLabelInsets,basis};if(controlled)latest.current=validPrice(price)?price:null;wake.current?.();},[width,height,reducedMotion,degen,levels,targetLabelInsets,basis,controlled,price]);
  useEffect(()=>{
   if(controlled||!active){setStale(false);return;}
@@ -252,6 +308,8 @@ export function AltimeterChart({summary,paused=false,price,feed=bitcoinPrice,hei
   let lastSettings:typeof settings.current|undefined;
   let burst:Burst|undefined;
   let tween=ALTIMETER_TWEEN_IDLE,shift=NaN,posted:Control|undefined;
+  // The labels of this step's layout.
+  let plan:LabelPlan|undefined;
   let spaces:[TrailSpace,TrailSpace]=[idleSpace,idleSpace];
   // A new scale waits one step: the UI thread is told the origin of the space it will be drawn in before anything is drawn there.
   let pending:{spacing:number;anchor:number;space:TrailSpace}|undefined;
@@ -274,6 +332,7 @@ export function AltimeterChart({summary,paused=false,price,feed=bitcoinPrice,hei
     sampled=last=-Infinity;previous=NaN;spacing=0;scale.current={spacing:0,anchor:NaN,space:0};tween=ALTIMETER_TWEEN_IDLE;pending=undefined;burst=undefined;
     trail.reset();crossings.reset();layout.reset();
     if(posted!==idleControl){posted=idleControl;control.value=idleControl;}
+    plan=undefined;
     return; // The next feed value or controlled prop change wakes the driver.
    }
    // The price, crossings and colliding labels are worked out at most 30 Hz; React draws far less often (see Frame).
@@ -333,14 +392,18 @@ export function AltimeterChart({summary,paused=false,price,feed=bitcoinPrice,hei
     labelMotionUntil=now+tokens.motion.base;
    }
    const placed=layout.update(levels,display,spacing,height,now,reducedMotion||gap,targetLabelInsets);
+   // The labels are placed where the ladder is moved (see labelPlaces), from a plan that changes only with a label or the
+   // side it is on. It reaches the UI thread with the frame that draws these targets' lines.
+   const labels=layout.labels();
+   if(!plan||plan.labels!==labels)plan={labels,keys:labels.map(label=>labelKey(label.id))};
    const drawn=trail.view(now,{span:trailSpan.current,height,display,basis});
    const shown=published.current,centerTick=Math.round((display-anchor)/spacing);
-   // Pinned at an edge or not: a target that crosses the chart's edge changes how its label is drawn.
+   // A target line is drawn only near the chart: one that comes near or leaves is a frame.
    let edges=false;
-   for(const [id,next] of placed){if(shown.levels.get(id)?.pinned!==next.pinned){edges=true;break;}}
+   for(const [id,next] of placed){const last=shown.levels.get(id);if(!last||lineDrawn(last.y,height)!==lineDrawn(next.y,height)){edges=true;break;}}
    // A burst is published when it starts and when it is over; the UI thread plays it.
    const publish=drawn!==shown.view||rescaled||shown.mark!==mark||Math.abs(shown.centerTick-centerTick)>=LADDER_MARGIN_ROWS-1||shown.levels.size!==placed.size||edges||
-    burst!==shown.burst||now<labelMotionUntil||lastSettings!==settings.current;
+    burst!==shown.burst||now<labelMotionUntil||lastSettings!==settings.current||shown.targets!==levels||shown.plan!==plan;
    // A space moves while anything is drawn in it, and from the step before it is first drawn in.
    const live:[boolean,boolean]=[false,false];
    live[trail.current]=true;
@@ -353,9 +416,13 @@ export function AltimeterChart({summary,paused=false,price,feed=bitcoinPrice,hei
     if(live[0]){x0.value=at0.x;y0.value=at0.y;}
     if(live[1]){x1.value=at1.x;y1.value=at1.y;}
     gridX.value=reducedMotion?0:gridOffset(now,pixel);
+    // Against the committed frame's lines, which is where this ladder translation puts them.
+    // A space the driver has emptied is not moved, and neither are the labels placed in it.
+    const stage=labelStage.value;
+    if(live[stage.space]){const to=labelPlaces(stage,(stage.space===0?at0:at1).y,now,pixel,labelTops.value);if(to!==labelTops.value)labelTops.value=to;}
    }
    if(publish){
-    const next:Frame={mark,display,anchor,spacing,centerTick,levels:placed,burst,view:drawn,space:trail.current,spaces};
+    const next:Frame={mark,display,anchor,spacing,centerTick,targets:levels,levels:placed,plan,burst,view:drawn,space:trail.current,spaces};
     published.current=next;setFrame(next);
    }
    previous=display;lastSettings=settings.current;
@@ -388,6 +455,12 @@ export function AltimeterChart({summary,paused=false,price,feed=bitcoinPrice,hei
   if(state.live[0]){const to=trailScroll(state.spaces[0],at,shown,pixel);if(x0.value!==to.x)x0.value=to.x;if(y0.value!==to.y)y0.value=to.y;}
   if(state.live[1]){const to=trailScroll(state.spaces[1],at,shown,pixel);if(x1.value!==to.x)x1.value=to.x;if(y1.value!==to.y)y1.value=to.y;}
   if(state.live[0]||state.live[1]){const to=gridOffset(at,pixel);if(gridX.value!==to)gridX.value=to;}
+  // The labels go where the ladder is on this frame. A space that holds nothing is not moved, and its labels stay too.
+  const stage=labelStage.value;
+  if(state.live[stage.space]){
+   const to=labelPlaces(stage,stage.space===0?y0.value:y1.value,at,pixel,labelTops.value);
+   if(to!==labelTops.value)labelTops.value=to;
+  }
   // A frame whose ladder changed space, or jumped by more than a row (a new origin), moved nothing the eye can follow.
   if(ladderBlurActive.value){
    const space=ladderSpace.value,y=space===0?y0.value:y1.value,priorSpace=ladderLastSpace.value,priorY=ladderLastY.value;
@@ -400,7 +473,7 @@ export function AltimeterChart({summary,paused=false,price,feed=bitcoinPrice,hei
     ladderTravel.value=0;
    }
   }
- },[control,wallLead,x0,y0,x1,y1,gridX,pixel,ladderSpace,ladderTravel,ladderLastSpace,ladderLastY,ladderBlurActive]);
+ },[control,wallLead,x0,y0,x1,y1,gridX,pixel,ladderSpace,ladderTravel,ladderLastSpace,ladderLastY,ladderBlurActive,labelStage,labelTops]);
  const clock=useFrameCallback(advance,false);
  useEffect(()=>{uiMoves.current=scrolling;clock.setActive(scrolling);return ()=>{uiMoves.current=false;clock.setActive(false);};},[clock,scrolling]);
  const trail0=useAnimatedStyle(()=>({transform:[{translateX:x0.value},{translateY:y0.value}]}));
@@ -413,7 +486,22 @@ export function AltimeterChart({summary,paused=false,price,feed=bitcoinPrice,hei
  const GpuLayer=motionBlurView;
  const gpuLadder=!!GpuLayer&&blurLadder;
  const softBlurLadder=blurLadder&&!gpuLadder;
- useEffect(()=>{ladderSpace.value=frame.space;},[frame.space,ladderSpace]);
+ // The space the ladder and the target lines are drawn in, its origin, the plan for those targets' labels and the height and
+ // insets they are drawn at go to the UI thread from the commit that draws them, before it is mounted. The labels are placed
+ // there in the same step, against where the ladder is at that moment, so they move with the commit that moves their lines,
+ // paused or not, and no frame places them against geometry that is not mounted.
+ const insetTop=targetLabelInsets?.top,insetBottom=targetLabelInsets?.bottom;
+ useLayoutEffect(()=>{
+  ladderSpace.value=frame.space;
+  const space=frame.space===1?1:0;
+  const stage:LabelStage={...frame.plan,space,origin:frame.spaces[space],height,insets:insetTop===undefined&&insetBottom===undefined?undefined:{top:insetTop,bottom:insetBottom}};
+  runOnUI((next:LabelStage,now:number)=>{
+   'worklet';
+   labelStage.value=next;
+   const to=labelPlaces(next,next.space===0?y0.value:y1.value,now,pixel,labelTops.value);
+   if(to!==labelTops.value)labelTops.value=to;
+  })(stage,performance.now());
+ },[frame.space,frame.plan,frame.spaces,height,insetTop,insetBottom,ladderSpace,labelStage,labelTops,y0,y1,pixel]);
  useEffect(()=>{ladderBlurActive.value=softBlurLadder;if(!softBlurLadder){ladderTravel.value=0;ladderLastSpace.value=-1;}},[softBlurLadder,ladderBlurActive,ladderTravel,ladderLastSpace]);
 
  const digits=labelDecimalsFor(spacing,display);
@@ -462,18 +550,22 @@ export function AltimeterChart({summary,paused=false,price,feed=bitcoinPrice,hei
  // Where the ladder's space sat on the chart when this frame was drawn: its origin is the anchor price.
  const shift=validPrice(display)&&spacing>0?(display-anchor)/spacing*ALTIMETER_TICK_PX:0;
  const targetTexts=useMemo(()=>new Map(levels.map(level=>[level.id,[level.label,format.format(level.price)].filter(Boolean).join(' ')])),[levels,format]);
+ // A drawn label reads the price of the target its frame was laid out for, so its text and its place change together.
+ const captionTexts=useMemo(()=>new Map(frame.targets.map(level=>[level.id,[level.label,format.format(level.price)].filter(Boolean).join(' ')])),[frame.targets,format]);
  const bounds=useMemo(()=>Array.from(frame.levels.values()),[frame.levels]);
  const hidden=useMemo(()=>bounds.length?ladder.map(row=>{
   const y=center+row.y+shift;
   return bounds.some(level=>level.labelTop!=null&&y+7>level.labelTop-2&&y-7<level.labelTop+20);
  }):null,[bounds,ladder,shift,center]);
- // A target line belongs to its price, so it is placed once in the ladder's space and moves with it. Its label is placed
- // where the layout put it on this frame; a label pinned at the chart's edge stays on the chart instead.
- const following=useMemo(()=>spacing>0?levels.flatMap(level=>{
-  const pos=frame.levels.get(level.id);
-  return pos&&pos.pinned===null?[{level,y:snap(-(level.price-anchor)/spacing*ALTIMETER_TICK_PX),labelTop:pos.labelTop==null?undefined:snap(pos.labelTop-center-shift)}]:[];
- }):[],[levels,frame.levels,anchor,spacing,shift,center,pixel]);
- const pinned=useMemo(()=>levels.flatMap(level=>{const pos=frame.levels.get(level.id);return pos&&pos.pinned!==null&&level.label&&pos.labelTop!=null?[{level,labelTop:pos.labelTop}]:[];}),[levels,frame.levels]);
+ // A target line belongs to its price, so it is placed once in the ladder's space and moves with it, from a few rows before
+ // it reaches the chart. Its label is not in that space: a label may be held at the chart's edge or by a neighbour while its
+ // line moves, so each has a layer of its own on the chart, which the UI thread places on every frame (see labelPlaces).
+ // Lines and labels are the frame's targets, the ones its plan is for, so a target the host moves takes both with it at once.
+ // Whether a line is near the chart is judged at the height it is drawn at now, which a paused chart can change.
+ const following=useMemo(()=>spacing>0?frame.targets.flatMap(level=>{
+  return lineDrawn(height/2-(level.price-display)/spacing*ALTIMETER_TICK_PX,height)?[{level,y:snap(-(level.price-anchor)/spacing*ALTIMETER_TICK_PX)}]:[];
+ }):[],[frame.targets,frame.levels,display,anchor,spacing,height,pixel]);
+ const captions=useMemo(()=>frame.targets.filter(level=>level.label&&frame.levels.get(level.id)?.labelTop!=null),[frame.targets,frame.levels]);
  const id=useId().replace(/[^a-zA-Z0-9_-]/g,''),fade='trail'+id,shadeId='basis'+id;
  const status=stale?messages.stale:messages.loadingChart;
  const label=[summary,mark==null?status:reading,...targetTexts.values()].join('. ');
@@ -541,7 +633,6 @@ export function AltimeterChart({summary,paused=false,price,feed=bitcoinPrice,hei
       <LadderTicks rows={ladder.length} left={width-18} top={ladder[0].y} color={colors.muted}/>
       {ladder.map((row,index)=><LadderLabel key={row.tick} y={row.y} label={row.label} hidden={hidden?.[index]??false} right={width-32} color={colors.muted} font={monoFontFamily}/>)}
       {following.map(({level,y})=><TargetLine key={level.id} y={y} width={width} color={level.color??colors.action}/>)}
-      {following.map(({level,labelTop})=>level.label&&labelTop!=null?<TargetLabel key={level.id} top={labelTop} right={width-8} text={targetTexts.get(level.id)!} color={level.color??colors.action} ground={colors.background}/>:null)}
      </>:null;
      // On the GPU the layer needs a box of its own (a RenderEffect draws only inside its view): the band the drawn rows span,
      // with a row to spare each side, and the rows inside it exactly where they were.
@@ -561,7 +652,7 @@ export function AltimeterChart({summary,paused=false,price,feed=bitcoinPrice,hei
     <Reanimated.View pointerEvents="none" style={[styles.layer,gridMotion]}>
      <Grid width={width} height={height} color={gridInk.color} opacity={gridInk.opacity}/>
     </Reanimated.View>
-    {pinned.map(({level,labelTop})=><TargetLabel key={level.id} top={labelTop} right={width-8} text={targetTexts.get(level.id)!} color={level.color??colors.action} ground={colors.background}/>)}
+    {captions.map(level=><TargetLabelLayer key={level.id} at={labelKey(level.id)} places={labelTops} right={width-8} text={captionTexts.get(level.id)!} color={level.color??colors.action} ground={colors.background}/>)}
     {degen&&!reducedMotion&&mark!==null&&<BurstLayer direction={lastBurst.current?.direction??'up'} color={lastBurst.current?.color??colors.action} progress={burstProgress} x={end+pillWidth/2} y={center} width={pillWidth}/>}
     {mark==null?<View pointerEvents="none" style={[styles.layer,{width,height,alignItems:'center',justifyContent:'center'}]}><Text style={{color:colors.muted}}>{status}</Text></View>:
     /* The pill is a native rounded box, not a canvas, and its figure is native text so its digits can roll. */
