@@ -1,4 +1,4 @@
-# Bloxwap HIG 0.12.0
+# Bloxwap HIG 0.12.0 (unreleased)
 
 ## ADR 001: platform renderers, shared contracts
 Source: docs/architecture/001-packages.md
