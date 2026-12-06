@@ -1,4 +1,4 @@
-# Bloxwap HIG 0.11.6
+# Bloxwap HIG 0.12.0
 
 ## ADR 001: platform renderers, shared contracts
 Source: docs/architecture/001-packages.md
@@ -208,7 +208,7 @@ Source: docs/components/blocks.md
 
 Composed patterns for balances, markets, trade review, swapping, picking assets, and documentation.
 
-Includes `ReceiveBlock`, `ClaimRewardBlock`, `LoginBlock`, `DepositBlock`, `SwapBlock`, `FromPickerBlock`, `ToPickerBlock`, `AccountBlock`, `TokenActionBlock`, `ConfirmBlock`, `LanguageBlock`, `ManagePositionBlock`, `TradeHistoryListBlock`, `TradeHistoryDetailBlock`, `TargetBlock`, `PresetPickerBlock`, `PositionBlock`, `AssetsBlock`, `ProfileBlock`, `RewardBlock`, `SoundHapticsBlock`, `SignalBlock`, `SignalsBlock`, and `NotificationsBlock`, and the `ScreenHeader` they all share.
+Includes `ReceiveBlock`, `ClaimRewardBlock`, `LoginBlock`, `DepositBlock`, `SwapBlock`, `FromPickerBlock`, `ToPickerBlock`, `AccountBlock`, `TokenActionBlock`, `ConfirmBlock`, `LanguageBlock`, `ManagePositionBlock`, `TradeHistoryListBlock`, `TradeHistoryDetailBlock`, `TargetBlock`, `PresetPickerBlock`, `PositionBlock`, `AssetsBlock`, `ProfileBlock`, `RewardBlock`, `SoundHapticsBlock`, `SignalBlock`, `SignalsBlock`, `NotificationsBlock`, and `LiveActivityBlock`, and the `ScreenHeader` they all share.
 
 `MarketRow`, `TradeEntry`, `InstallCommand` and `MarketingHero` are still imported from the blocks entry, but they are single components, not whole screens, so they are documented with their families: `MarketRow` in Financial data, `TradeEntry` in Fields & inputs, and `InstallCommand` and `MarketingHero` in Actions & surfaces.
 
@@ -241,6 +241,7 @@ All data and actions are supplied by the host application.
 | `SignalBlock` | Three converging signals as clockwise arcs around a green long arrow, pink short arrow, yellow exit X or empty grey no-position disc. Details below. |
 | `SignalsBlock` | The signals the viewer receives, in groups with a heading, a small help pill and switches. Details below. |
 | `NotificationsBlock` | The notifications the viewer receives: one card per kind with a switch, and a failure under its card. Details below. |
+| `LiveActivityBlock` | Live positions widget in three iOS Live Activity modes: Lock Screen activity rings, Dynamic Island Compact status dots, and Dynamic Island Minimal segmented ring. Details below. |
 | `FromPickerBlock` | Where assets come from: a connected wallet row (disconnect optional) or Connect wallet with a Generate address switch, above a searchable token list. Details below. |
 | `ToPickerBlock` | Where assets go: a destination address field with a scan button, on its own or above a searchable token list with or without the chain filter. Details below. |
 
@@ -924,6 +925,21 @@ A trader's referral code in three stages, picked from `volume`, `goal` and `code
 - **Rewards.** With `rewards`, a second card under the code shows the unclaimed balance as a large figure that rolls with NumberFlow, followed by its token (`symbol`, default USDC), and a full-width Claim. `minimum` defaults to 1, Hyperliquid's claim threshold: below it Claim is unavailable and `labels.minimum` says why under the balance; otherwise `labels.note` shows there, such as where the payout goes. Claim calls `onClaim`; the host sends the whole balance to the trader's account, sets `claiming` while it does, and passes the new `balance`. A failed claim shows `error` as an alert above Claim, which stays available.
 
 Every word is host text in `labels`, so the goal and the code read in the host's language and currency. The block never reads a balance or an exchange: the host passes `volume` and saves the code.
+
+## LiveActivityBlock
+
+`LiveActivityBlock` renders open positions across the three iOS Live Activity presentations: `lock-screen`, `compact` (Dynamic Island · Compact), and `minimal` (Dynamic Island · Minimal). Import it from `@bloxwap/hig/react/blocks/live-activity-block`, `@bloxwap/hig/native/live-activity-block`, or either `blocks` aggregate. Shared geometry and helpers live at `@bloxwap/hig/contracts/live-activity`.
+
+```tsx
+<LiveActivityBlock mode="lock-screen" title="Positions" label="Positions: 3 winning, 2 losing, 1 near liquidation" positions={positions}/>
+<LiveActivityBlock mode="compact" label="Positions: 3 winning, 2 losing, 1 warning" positions={positions}/>
+<LiveActivityBlock mode="minimal" label="Positions: 3 winning, 2 losing" positions={positions}/>
+```
+
+- **Lock Screen (`mode="lock-screen"`).** Shows the circular brand mark and host `title` on the leading side, winning (`up`) and losing (`down`) counts on the trailing side, and up to `maxPositions` (default `5`) activity rings underneath. Each ring sweeps clockwise from 12 o'clock in the `up` role with a `→` start arrow for winning positions, or counter-clockwise in the `down` role with a `←` start arrow for losing positions. Values `progress >= 1` draw a full wrapped ring with a leading overlap highlight. The yellow `!` badge appears automatically at the top-right corner only when a losing position reaches at least 50% of the way to liquidation or stop loss (`trend === 'down'` and `progress >= 0.5`, via `liveActivityWarning` / `LIVE_ACTIVITY_WARNING_THRESHOLD`), unless overridden via `warning`. Beneath each ring sit the `symbol` and the `side` triangle (`▲` long, `▼` short) beside the formatted `leverage` (`formatLeverage`).
+- **Dynamic Island · Compact (`mode="compact"`).** Draws a black capsule pill with the circular brand mark leading and one dot per visible position trailing, coloured by `trend`. Positions past the 50% liquidation/stop-loss threshold (`liveActivityWarning`) add a yellow outer ring separated by a dark gap.
+- **Dynamic Island · Minimal (`mode="minimal"`).** Draws a circular black badge containing one rounded arc segment per visible position, arranged clockwise and coloured by `trend`.
+- **Ownership & accessibility.** The host supplies all positions, `title`, and the required `label` describing the current summary for screen readers. Decorative SVGs, triangles, and status dots are hidden from assistive technology. Pass `summary` to display total up/down counts when `positions` is already truncated, or omit it to count directly from `positions`. Pass `icon` on an item for custom artwork inside the ring centre, or `mark` for a short glyph fallback.
 
 
 ## Charts
@@ -3426,7 +3442,7 @@ Source: docs/installation.md
 HIG ships as one npm package, `@bloxwap/hig`. Every surface is a subpath export of it: tokens, contracts, React and React Native components, the chart adapter, feedback, native fonts and OG fonts. Local dry-run tarballs and CI artifacts remain available for testing unreleased changes. Registry releases verify the exact package hash and independent web, Next and native consumers.
 
 ```sh
-npm install @bloxwap/hig@0.11.6
+npm install @bloxwap/hig@0.12.0
 ```
 
 | Entry | Use |

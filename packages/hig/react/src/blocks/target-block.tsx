@@ -1,14 +1,15 @@
 "use client";
-import React,{useEffect,useId,useRef,useState} from 'react';
+import { ChevronRight } from '@bloxwap/icons/react/chevron-right';
+import { Info } from '@bloxwap/icons/react/info';
+import React,{useEffect,useId,useMemo,useRef,useState} from 'react';
 import {formatNumber} from '@bloxwap/hig/contracts/format';
 import * as en from '@bloxwap/hig/contracts/messages';
-import {PressDecoration,usePresentNumber,useHIG,useNumberLocale} from '../provider.js';
+import {PressDecoration,usePresentNumber,useMessageOverrides,useNumberLocale} from '../provider.js';
 import {Button} from '../button.js';
 import {SegmentedControl} from '../selection.js';
 import {PresetGroup} from '../preset-group.js';
 import {NumberFlow} from '../animated-number.js';
 import {ScreenHeader} from './screen-header.js';
-import {SwapIcon} from './swap/shared.js';
 /** What the target does: close in profit, or cap the loss. */
 export type TargetKind='take-profit'|'stop-loss';
 /** How the target is expressed: profit or loss in dollars, a price, or a share of the position. */
@@ -121,16 +122,18 @@ export function targetLayout({entry,trigger}:{entry:number;trigger?:number|null}
 }
 /** Set a take profit or a stop loss on one position: the target as the headline figure, a price card whose bar shows how far the price is from the trigger, the unit, the host's quick choices, and the confirming action. */
 export function TargetBlock({kind,labels,position,orderType,note,entry,trigger,unit,units=allUnits,onUnitChange,value,onValueChange,presets=[],onCustom,customValue,priceOptions=usd,surface=false,onSubmit,submitDisabled,busy,onCancel,onBack,headerAction,headerActionBesideInfo,headingId,stickyHeader,className,...rest}:TargetBlockProps){
- const {messages}=useHIG();const locale=useNumberLocale();const present=usePresentNumber();const id=useId(),noteId=useId();const [open,setOpen]=useState(false);const anchor=useRef<HTMLSpanElement>(null);
+ const messages=useMessageOverrides();const locale=useNumberLocale();const present=usePresentNumber();const id=useId(),noteId=useId();const [open,setOpen]=useState(false);const anchor=useRef<HTMLSpanElement>(null);
  // The popover closes on a press outside it, on Escape, and when focus leaves it.
  useEffect(()=>{if(!open)return;const outside=(event:Event)=>{if(!anchor.current?.contains(event.target as Node))setOpen(false);};document.addEventListener('pointerdown',outside);return()=>document.removeEventListener('pointerdown',outside);},[open]);
  const info=note&&labels.info&&(!headerAction||headerActionBesideInfo)?labels.info:undefined;
  const custom=onCustom&&known(customValue)?customValue:null;
- const infoButton=info&&<span ref={anchor} className='hig-target-info' onKeyDown={event=>{if(event.key==='Escape'&&open){event.stopPropagation();setOpen(false);}}} onBlur={event=>{if(!event.currentTarget.contains(event.relatedTarget))setOpen(false);}}><button type='button' className='hig-swap-back' aria-label={info} aria-expanded={open} aria-controls={open?noteId:undefined} onClick={()=>setOpen(!open)}><SwapIcon name='info'/><PressDecoration kind='back'/></button>{open&&<span id={noteId} role='status' className='hig-popover hig-target-popover'>{note}</span>}</span>;
+ const infoButton=info&&<span ref={anchor} className='hig-target-info' onKeyDown={event=>{if(event.key==='Escape'&&open){event.stopPropagation();setOpen(false);}}} onBlur={event=>{if(!event.currentTarget.contains(event.relatedTarget))setOpen(false);}}><button type='button' className='hig-swap-back' aria-label={info} aria-expanded={open} aria-controls={open?noteId:undefined} onClick={()=>setOpen(!open)}><Info className='hig-swap-icon' size={20}/><PressDecoration kind='back'/></button>{open&&<span id={noteId} role='status' className='hig-popover hig-target-popover'>{note}</span>}</span>;
  const target=trigger!==undefined?trigger:unit==='price'?value:null;
  const {positions,order,from,to}=targetLayout({entry,trigger:target});
  const prices:Record<TargetPrice,number|null|undefined>={entry,trigger:target};
  const intent=kind==='stop-loss'?'destructive':'primary';
+ const unitOptions=useMemo(()=>targetUnits(units).map(option=>({value:option.unit,label:labels.units[option.unit],disabled:option.disabled})),[units,labels.units]);
+ const presetOptions=useMemo(()=>targetPresets(presets).map(({value:preset,disabled})=>({value:preset,disabled,label:formatNumber(preset,locale,present(targetFormat(unit,priceOptions,preset)))})),[presets,locale,present,unit,priceOptions]);
  return <section {...rest} className={`hig-target-block${className?` ${className}`:''}`} data-kind={kind}>
   <ScreenHeader title={labels.title} onBack={onBack} headingId={headingId} stickyHeader={stickyHeader} action={info?headerAction?<span className='hig-target-header-actions'>{infoButton}{headerAction}</span>:infoButton:headerAction}/>
   <p className='hig-target-amount'><NumberFlow value={value} options={targetFormat(unit,priceOptions)}/></p>
@@ -144,9 +147,9 @@ export function TargetBlock({kind,labels,position,orderType,note,entry,trigger,u
    </div>
    <dl className='hig-bar-pnl-readouts'>{order.map(price=><div key={price} data-price={price}><dt>{labels[price]}</dt><dd><NumberFlow value={prices[price]} options={priceOptions}/></dd></div>)}</dl>
   </section>
-  {units.length>1&&<SegmentedControl label={labels.unit} options={targetUnits(units).map(option=>({value:option.unit,label:labels.units[option.unit],disabled:option.disabled}))} value={unit} onValueChange={next=>onUnitChange?.(next as TargetUnit)}/>}
-  {onCustom&&(custom===null?<button type='button' className='hig-swap-setting' aria-pressed={customValue!==undefined?false:undefined} onClick={onCustom}><span>{labels.custom}</span><SwapIcon name='chevron' size={16}/><PressDecoration kind='row'/></button>:<button type='button' className='hig-swap-setting' aria-pressed='true' onClick={onCustom}><span>{labels.custom}</span><span className='hig-swap-setting-value'>{formatNumber(custom,locale,present(targetFormat(unit,priceOptions)))}<SwapIcon name='chevron' size={16}/></span><PressDecoration kind='row'/></button>)}
-  {presets.length>0&&<PresetGroup className='hig-target-presets' label={labels.presets??labels.title} selectedIntent={intent} options={targetPresets(presets).map(({value:preset,disabled})=>({value:preset,disabled,label:formatNumber(preset,locale,present(targetFormat(unit,priceOptions,preset)))}))} value={custom===null?value:null} onValueChange={next=>onValueChange?.(next)}/>}
+  {units.length>1&&<SegmentedControl label={labels.unit} options={unitOptions} value={unit} onValueChange={next=>onUnitChange?.(next as TargetUnit)}/>}
+  {onCustom&&(custom===null?<button type='button' className='hig-swap-setting' aria-pressed={customValue!==undefined?false:undefined} onClick={onCustom}><span>{labels.custom}</span><ChevronRight className='hig-swap-icon' size={16}/><PressDecoration kind='row'/></button>:<button type='button' className='hig-swap-setting' aria-pressed='true' onClick={onCustom}><span>{labels.custom}</span><span className='hig-swap-setting-value'>{formatNumber(custom,locale,present(targetFormat(unit,priceOptions)))}<ChevronRight className='hig-swap-icon' size={16}/></span><PressDecoration kind='row'/></button>)}
+  {presets.length>0&&<PresetGroup className='hig-target-presets' label={labels.presets??labels.title} selectedIntent={intent} options={presetOptions} value={custom===null?value:null} onValueChange={next=>onValueChange?.(next)}/>}
   <div className='hig-target-actions'>
    {onCancel&&<Button fullWidth intent='secondary' onClick={onCancel}>{labels.cancel??messages.cancel??en.cancel}</Button>}
    <Button fullWidth intent={intent} disabled={!!submitDisabled||!known(value)||(unit==='price'&&value<=0)} busy={busy} onClick={onSubmit}>{labels.submit}</Button>

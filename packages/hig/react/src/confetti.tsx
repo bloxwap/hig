@@ -2,7 +2,7 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {nativeDisplayP3,nativeSrgb} from '@bloxwap/hig/tokens';
 import {CONFETTI_FIRST_TICK,CONFETTI_TICKS_PER_SECOND,confettiBursts,confettiDefaults,confettiFlight,confettiOpacity,confettiSkipped,confettiStarPoints,confettiTravel,createConfettiBurst,type ConfettiBurst,type ConfettiFlight,type ConfettiOptions,type ConfettiParticle} from '@bloxwap/hig/contracts/confetti';
-import {useHIG} from './provider.js';
+import {useReducedMotion} from './provider.js';
 export {mirrorConfetti,type ConfettiOptions,type ConfettiShape} from '@bloxwap/hig/contracts/confetti';
 /**
  * HIG's own confetti, with no third-party package. `confetti(options)` fires one burst and resolves when it has finished;
@@ -155,7 +155,7 @@ export interface ConfettiProps {
  * effect) waits for the one render that follows, and is then drawn only if the provider itself says motion is wanted.
  */
 export function Confetti({trigger,options}:ConfettiProps){
- const {reducedMotion}=useHIG();
+ const reducedMotion=useReducedMotion();
  const [settled,setSettled]=useState(false);
  const anchor=useRef<HTMLSpanElement>(null),motion=useRef(reducedMotion),latest=useRef(options),fired=useRef<unknown>(undefined),self=useRef<Host|null>(null);
  motion.current=reducedMotion;latest.current=options;

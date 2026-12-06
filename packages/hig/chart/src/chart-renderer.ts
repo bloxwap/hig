@@ -11,21 +11,23 @@ export function appendTrailSample(ticks:AltimeterTick[],sample:AltimeterTick,cut
 
 type History={path:Path2D;area?:{price:number;path:Path2D};first:number;last:AltimeterPoint;sample:AltimeterTick;now:number;origin:number;scale:number;low?:number;high?:number;start:number;end:number};
 const histories=new WeakMap<readonly AltimeterTick[],History>();
-type Fade={ctx:CanvasRenderingContext2D;start:number;end:number;color:string;step:number;gradients:Map<number,CanvasGradient>};
+type Fade={ctx:CanvasRenderingContext2D;start:number;end:number;color:string;clear:string;step:number;gradients:Map<number,CanvasGradient>};
 const fades=new WeakMap<readonly AltimeterTick[],Fade>();
 
 export function trailFade(ctx:CanvasRenderingContext2D,ticks:readonly AltimeterTick[],start:number,end:number,color:string,scroll=0){
  let fade=fades.get(ticks);
  if(!fade||fade.ctx!==ctx||fade.start!==start||fade.end!==end||fade.color!==color){
   // Moving this gradient by one step changes its opacity by at most one 8-bit alpha level.
-  const step=Math.min(1,2**Math.floor(Math.log2((end-start)/255)));
-  fade={ctx,start,end,color,step,gradients:new Map()};fades.set(ticks,fade);
+  const span=Math.max(1,(end-start)/255);
+  const step=Math.max(1,2**Math.floor(Math.log2(span)));
+  const clear=/^#[0-9a-f]{6}$/i.test(color)?color+'00':'transparent';
+  fade={ctx,start,end,color,clear,step,gradients:new Map()};fades.set(ticks,fade);
  }
  const offset=Math.round(scroll/fade.step)*fade.step;
  let gradient=fade.gradients.get(offset);
  if(!gradient){
   gradient=ctx.createLinearGradient(start-offset,0,end-offset,0);
-  gradient.addColorStop(0,/^#[0-9a-f]{6}$/i.test(color)?color+'00':'transparent');
+  gradient.addColorStop(0,fade.clear);
   gradient.addColorStop(1,color);
   if(fade.gradients.size>=64)fade.gradients.clear();
   fade.gradients.set(offset,gradient);

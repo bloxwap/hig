@@ -1,13 +1,36 @@
 import {readFileSync,readdirSync,existsSync,statSync} from 'node:fs';
 import {resolve,relative,sep} from 'node:path';
 import {pathToFileURL} from 'node:url';
-import {JSDOM} from 'jsdom';
 import {basePath as siteBase,origin as siteOrigin} from '../apps/docs/site-config.mjs';
+
+const entities={amp:'&',lt:'<',gt:'>',quot:'"',apos:"'",'#39':"'"};
+const decodeHtml=value=>value.includes('&')?value.replace(/&(?:#x([0-9a-f]+)|#(\d+)|([a-z0-9#]+));/gi,(match,hex,dec,named)=>hex?String.fromCodePoint(parseInt(hex,16)):dec?String.fromCodePoint(Number(dec)):entities[named.toLowerCase()]??match):value;
+const ignoreBlocks=/<(?:script|style)\b[^>]*>[\s\S]*?<\/(?:script|style)>|<!--[\s\S]*?-->/gi;
+const openTag=/<([a-z][a-z0-9:-]*)\b((?:[^>"']|"[^"]*"|'[^']*')*)>/gi;
+const attrPattern=/\b(id|href)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))/gi;
+
+function parseHtmlTargets(html){
+ const ids=new Set(),hrefs=[];
+ const stripped=html.replace(ignoreBlocks,'');
+ let tag;
+ while((tag=openTag.exec(stripped))!==null){
+  const name=tag[1].toLowerCase(),attrs=tag[2];
+  if(!attrs||(attrs.indexOf('id')===-1&&attrs.indexOf('ID')===-1&&(name!=='a'||(attrs.indexOf('href')===-1&&attrs.indexOf('HREF')===-1))))continue;
+  attrPattern.lastIndex=0;
+  let attr;
+  while((attr=attrPattern.exec(attrs))!==null){
+   const key=attr[1].toLowerCase(),raw=attr[2]??attr[3]??attr[4]??'';
+   if(key==='id')ids.add(decodeHtml(raw));
+   else if(key==='href'&&name==='a')hrefs.push(decodeHtml(raw));
+  }
+ }
+ return {ids,hrefs};
+}
 
 export function checkDocsLinks({dist='apps/docs/dist',base=siteBase,origin=siteOrigin,pages=[...JSON.parse(readFileSync('apps/docs/src/content.json','utf8')).pages,...Object.entries(JSON.parse(readFileSync('planning/anchors.json','utf8'))).map(([route,ids])=>({route:route.slice(6,-1),toc:ids.map(id=>({id}))}))]}={}){
  const root=resolve(dist),cache=new Map(),errors=[];
  const files=dir=>readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.isDirectory()?files(`${dir}/${e.name}`):e.name.endsWith('.html')?[`${dir}/${e.name}`]:[]);
- const read=path=>{if(!cache.has(path)){const dom=new JSDOM(readFileSync(path,'utf8'));cache.set(path,{ids:new Set([...dom.window.document.querySelectorAll('[id]')].map(n=>n.id)),hrefs:[...dom.window.document.querySelectorAll('a[href]')].map(n=>n.getAttribute('href'))});dom.window.close();}return cache.get(path);};
+ const read=path=>{let entry=cache.get(path);if(!entry){entry=parseHtmlTargets(readFileSync(path,'utf8'));cache.set(path,entry);}return entry;};
  for(const file of files(`${root}/docs`)){
   const pageUrl=new URL(`${base}/${relative(root,file).split(sep).join('/').replace(/index\.html$/,'')}`,origin);
   for(const href of read(file).hrefs){

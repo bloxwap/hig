@@ -106,20 +106,23 @@ function guardFocus(dragged:()=>boolean){
   if(dragged()||!(field instanceof HTMLElement)||!typed(field)||field===document.activeElement)return;
   event.preventDefault();away(field);field.focus();
  };
+ let pendingResize:(()=>void)|null=null;
+ const clearPendingResize=()=>{if(pendingResize){window.visualViewport?.removeEventListener('resize',pendingResize);pendingResize=null;}};
  const focused=(event:FocusEvent)=>{
   const field=event.target,view=window.visualViewport;
   if(!(field instanceof HTMLElement)||!typed(field))return;
+  clearPendingResize();
   away(field,()=>{
    if(!view)return;
    if(view.height<window.innerHeight)requestAnimationFrame(()=>reveal(field));
-   else view.addEventListener('resize',()=>reveal(field),{once:true});
+   else{pendingResize=()=>{pendingResize=null;reveal(field);};view.addEventListener('resize',pendingResize,{once:true});}
   });
  };
  const scrolled=()=>{if(window.scrollX!==x||window.scrollY!==y)window.scrollTo(x,y);};
  document.addEventListener('touchend',touched,{capture:true,passive:false});
  document.addEventListener('focus',focused,true);
- window.addEventListener('scroll',scrolled);
- return ()=>{document.removeEventListener('touchend',touched,{capture:true});document.removeEventListener('focus',focused,true);window.removeEventListener('scroll',scrolled);};
+ window.addEventListener('scroll',scrolled,{passive:true});
+ return ()=>{clearPendingResize();document.removeEventListener('touchend',touched,{capture:true});document.removeEventListener('focus',focused,true);window.removeEventListener('scroll',scrolled);};
 }
 export class SheetEngine {
  /** The latest props, replaced on every render. */
@@ -200,9 +203,9 @@ export class SheetEngine {
  }
  private draw(position:number,motion:boolean){
   const {sheet,overlay,wrapper}=this,timing=(property:string)=>motion?`${property} ${TRAVEL}`:'none';
-  if(sheet){sheet.style.transition=timing('transform');sheet.style.transform=this.offset(position);}
-  if(overlay){overlay.style.transition=timing('opacity');overlay.style.opacity=String(this.fade(position));}
-  if(wrapper){wrapper.style.transition=timing('transform');wrapper.style.transform=this.recede(position);}
+  if(sheet){const t=timing('transform');if(sheet.style.transition!==t)sheet.style.transition=t;sheet.style.transform=this.offset(position);}
+  if(overlay){const t=timing('opacity');if(overlay.style.transition!==t)overlay.style.transition=t;overlay.style.opacity=String(this.fade(position));}
+  if(wrapper){const t=timing('transform');if(wrapper.style.transition!==t)wrapper.style.transition=t;wrapper.style.transform=this.recede(position);}
  }
  private hint(moving:boolean){
   const {sheet,overlay,wrapper}=this;

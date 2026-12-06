@@ -137,7 +137,7 @@ export const GestureSheetScrollView=React.forwardRef<React.ComponentRef<typeof R
   }
  },[hasListener,notifyScroll]);
  const animatedProps=useAnimatedProps(()=>{'worklet';return {scrollEnabled:atTop.value};});
- return <GestureDetector gesture={native}><Reanimated.ScrollView showsVerticalScrollIndicator={false} showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps='handled' alwaysBounceVertical={false} overScrollMode='auto' {...props} ref={setRef} scrollEventThrottle={16} onScroll={onScroll} animatedProps={animatedProps}/></GestureDetector>;
+ return <GestureDetector gesture={native}><Reanimated.ScrollView showsVerticalScrollIndicator={false} showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps='handled' alwaysBounceVertical={false} overScrollMode='auto' {...props} ref={setRef} scrollEventThrottle={props.scrollEventThrottle??16} onScroll={onScroll} animatedProps={animatedProps}/></GestureDetector>;
 });
 
 

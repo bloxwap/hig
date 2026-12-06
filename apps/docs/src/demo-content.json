@@ -1290,6 +1290,18 @@
         "ethereum",
         "solana"
       ]
+    },
+    {
+      "name": "LiveActivityBlock",
+      "route": "components/live-activity-block",
+      "family": "blocks",
+      "nativeSupport": "renderer",
+      "states": [
+        "default",
+        "compact",
+        "minimal",
+        "all-modes"
+      ]
     }
   ]
 }

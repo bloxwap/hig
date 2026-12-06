@@ -10,10 +10,12 @@ import {presentNumberFormat} from '@bloxwap/hig/contracts/environment';
 import * as en from '@bloxwap/hig/contracts/messages';
 import {useMessageOverrides,useReadoutFormat} from './provider.js';
 export interface NumberProps {value:number|null|undefined;options?:Intl.NumberFormatOptions;stale?:boolean;label?:string;prefix?:string;suffix?:string}
-export const NumberReadout=React.memo(function NumberReadout({value,options,stale,label,prefix='',suffix=''}:NumberProps){const {locale,numberFormat,staleLabel}=useReadoutFormat(options?.style==='currency');const known=value!=null&&Number.isFinite(value),formatted=formatNumber(value,locale,presentNumberFormat(options,numberFormat)),reading=known?`${prefix}${formatted}${suffix}`:formatted;return <span className='hig-number' aria-label={label?`${label}: ${reading}${stale?` ${staleLabel??en.stale}`:''}`:undefined}>{reading}{stale&&<span> {staleLabel??en.stale}</span>}</span>;});
-export const Usd=React.memo(function Usd(props:NumberProps){return <NumberReadout {...props} options={{style:'currency',currency:'USD',...props.options}}/>;});
+const usdOpt:Intl.NumberFormatOptions={style:'currency',currency:'USD'};
+const pctOpt:Intl.NumberFormatOptions={maximumFractionDigits:3,style:'percent'};
+export const NumberReadout=/* @__PURE__ */ React.memo(function NumberReadout({value,options,stale,label,prefix='',suffix=''}:NumberProps){const {locale,numberFormat,staleLabel}=useReadoutFormat(options?.style==='currency');const known=value!=null&&Number.isFinite(value),formatted=formatNumber(value,locale,presentNumberFormat(options,numberFormat)),reading=known?`${prefix}${formatted}${suffix}`:formatted;return <span className='hig-number' aria-label={label?`${label}: ${reading}${stale?` ${staleLabel??en.stale}`:''}`:undefined}>{reading}{stale&&<span> {staleLabel??en.stale}</span>}</span>;});
+export const Usd=/* @__PURE__ */ React.memo(function Usd(p:NumberProps){return <NumberReadout {...p} options={p.options?{...usdOpt,...p.options}:usdOpt}/>;});
 /** Input is percent points: 5 means 5%, not 500%. */
-export const Percent=React.memo(function Percent(props:NumberProps){return <NumberReadout {...props} value={props.value==null?props.value:props.value/100} options={{maximumFractionDigits:Math.max(3,props.options?.minimumFractionDigits??0),...props.options,style:'percent'}}/>;});
+export const Percent=/* @__PURE__ */ React.memo(function Percent(p:NumberProps){return <NumberReadout {...p} value={p.value==null?p.value:p.value/100} options={p.options?{maximumFractionDigits:Math.max(3,p.options.minimumFractionDigits??0),...p.options,style:'percent'}:pctOpt}/>;});
 import {addressKind,addressGrid,type AddressKind,type AddressOrientation} from '@bloxwap/hig/contracts/address';
 export {addressKind,type AddressKind,type AddressOrientation} from '@bloxwap/hig/contracts/address';
 /** Fixed-width rows: 6 characters for Ethereum-style addresses (42 characters make 7 rows), 4 for Solana (44 make 11). */
@@ -37,7 +39,7 @@ export interface ListProps<T> {items:readonly T[];keyFor:(item:T)=>string;render
 function ListCell<T>({item,render}:{item:T;render:(item:T)=>React.ReactNode}){
  return <>{render(item)}</>;
 }
-const MemoizedListCell=React.memo(ListCell) as typeof ListCell;
+const MemoizedListCell=/* @__PURE__ */ React.memo(ListCell) as typeof ListCell;
 type ListStatusProps=Pick<ListProps<unknown>,'empty'|'loading'|'error'|'onRetry'|'onLoadMore'>&{isEmpty:boolean};
 function ListStatus({isEmpty,empty,loading,error,onRetry,onLoadMore}:ListStatusProps){
  const messages=useMessageOverrides();
@@ -89,7 +91,7 @@ function TableDataRow<T>({row,index,columns,rowProps,windowed}:{
   {cells}
  </tr>;
 }
-const MemoizedTableDataRow=React.memo(TableDataRow) as typeof TableDataRow;
+const MemoizedTableDataRow=/* @__PURE__ */ React.memo(TableDataRow) as typeof TableDataRow;
 function DefaultTableStatus({loading}:{loading:boolean}){
  const messages=useMessageOverrides();
  return loading?<span role='status'>{messages.loading??en.loading}</span>:<>{messages.noRows??en.noRows}</>;

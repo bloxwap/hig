@@ -56,7 +56,8 @@
     "livestreamchatblock",
     "live-stream-platforms",
     "livestreamfeedblock",
-    "referralcodeblock"
+    "referralcodeblock",
+    "liveactivityblock"
   ],
   "/docs/guides/components/chart/": [
     "api-and-anatomy",

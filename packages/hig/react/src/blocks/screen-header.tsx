@@ -1,9 +1,10 @@
 "use client";
+import { ChevronLeft } from '@bloxwap/icons/react/chevron-left';
 import { QrCode } from '@bloxwap/icons/react/qr-code';
+import { X } from '@bloxwap/icons/react/x';
 import React,{useRef} from 'react';
 import * as en from '@bloxwap/hig/contracts/messages';
 import {PressDecoration,useMessageOverrides} from '../provider.js';
-import {SwapIcon} from './swap/shared.js';
 import {useStickyHeader} from './sticky-header.js';
 /** Attributes passed through to a header control's `<button>`, such as a data attribute or a pointer handler. HIG keeps its own type, class, name and click. */
 export type ScreenHeaderControlProps=Omit<React.ButtonHTMLAttributes<HTMLButtonElement>,'type'|'className'|'onClick'|'aria-label'|'children'|'disabled'>;
@@ -37,7 +38,7 @@ export type HeaderCloseProps=ScreenHeaderControlProps&{disabled?:boolean};
 export function HeaderClose({onClose,label,closeProps}:{onClose:()=>void;label?:string;closeProps?:HeaderCloseProps}){
  const messages=useMessageOverrides();
  const off=!!closeProps?.disabled;
- return <button {...closeProps} type='button' className='hig-swap-back' aria-label={label??messages.close??en.close} disabled={off||undefined} onClick={onClose}><SwapIcon name='close'/><PressDecoration kind='back' disabled={off}/></button>;
+ return <button {...closeProps} type='button' className='hig-swap-back' aria-label={label??messages.close??en.close} disabled={off||undefined} onClick={onClose}><X className='hig-swap-icon' size={20}/><PressDecoration kind='back' disabled={off}/></button>;
 }
 /** Header of a card that is its own screen: Back on the leading edge, the title centred, and an optional control on the trailing edge. The title stays centred with either, both or neither. Every block draws it; import it from `@bloxwap/hig/react/blocks/screen-header` for a host pane that has no block. */
 export function ScreenHeader({title,onBack,backDisabled,backProps,action,headingId,badge,eyebrow,hideTitle,description,stickyHeader}:ScreenHeaderProps){
@@ -45,11 +46,11 @@ export function ScreenHeader({title,onBack,backDisabled,backProps,action,heading
  useStickyHeader(header,!!stickyHeader);
  const heading=<h2 id={headingId} className={`hig-screen-title${hideTitle?' hig-sr-only':''}`}>{badge?<>{title}<span className='hig-sr-only'>,</span> <span className='hig-badge hig-screen-badge'>{badge}</span></>:title}</h2>;
  return <div ref={header} className='hig-screen-header' data-sticky={stickyHeader||undefined}>
-  <span className='hig-screen-header-side'>{onBack&&<button {...backProps} type='button' className='hig-swap-back' aria-label={messages.back??en.back} disabled={backDisabled||undefined} onClick={onBack}><SwapIcon name='back'/><PressDecoration kind='back' disabled={!!backDisabled}/></button>}</span>
+  <span className='hig-screen-header-side'>{onBack&&<button {...backProps} type='button' className='hig-swap-back' aria-label={messages.back??en.back} disabled={backDisabled||undefined} onClick={onBack}><ChevronLeft className='hig-swap-icon' size={20}/><PressDecoration kind='back' disabled={!!backDisabled}/></button>}</span>
   {eyebrow?<div className='hig-screen-heading'><p className='hig-screen-eyebrow'>{eyebrow}</p>{heading}</div>:heading}
   {description?<p id={headingId?`${headingId}-description`:undefined} className='hig-sr-only'>{description}</p>:null}
   <span className='hig-screen-header-side'>{action}</span>
  </div>;
 }
 /** The QR glyph of a control that shows an address. */
-export const qrIcon=<QrCode size={20}/>;
+export const qrIcon=/* @__PURE__ */ React.createElement(QrCode,{size:20});

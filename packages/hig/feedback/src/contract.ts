@@ -3,7 +3,7 @@ export type {FeedbackAdapter,FeedbackEvent,FeedbackPreferences,FeedbackSink,Feed
 export const defaultPreferences:FeedbackPreferences={version:1,sound:false,haptics:false,volume:0.3,motion:true};
 import {presets} from './presets.js';
 export {presets} from './presets.js';
-function attempt(fn?:()=>void|Promise<void>){if(!fn)return;try{Promise.resolve(fn()).catch(()=>{});}catch{/* Feedback never changes the primary action. */}}
+function attempt(fn?:()=>void|Promise<void>){if(!fn)return;try{const result=fn();if(result&&typeof result.then==='function')result.catch(()=>{});}catch{/* Feedback never changes the primary action. */}}
 export interface ControllerOptions {sound?:FeedbackAdapter;/** Warm an opted-in sound backend when playback first becomes audible. */prepareSound?:()=>void|Promise<void>;haptics?:FeedbackAdapter;preferences?:Partial<FeedbackPreferences>;now?:()=>number;policy?:{sound?:boolean;haptics?:boolean};maxRemembered?:number}
 export class FeedbackController implements FeedbackSink {
  private preferences:FeedbackPreferences;private seen=new Map<string,number>();private cadence=new Map<string,number>();private dead=false;private background=false;private clock:()=>number;
@@ -12,8 +12,8 @@ export class FeedbackController implements FeedbackSink {
  getCapabilities(){return {sound:this.options.sound?.capability??{available:false,mechanism:'none',observed:false},haptics:this.options.haptics?.capability??{available:false,mechanism:'none',observed:false}};}
  updatePreferences(next:Partial<FeedbackPreferences>){
   const wasAudible=this.preferences.sound&&this.preferences.volume>0;
-  this.preferences={...this.preferences,...next,version:1};
-  this.preferences.volume=Number.isFinite(this.preferences.volume)?Math.max(0,Math.min(1,this.preferences.volume)):defaultPreferences.volume;
+  const volume=Number.isFinite(next.volume??this.preferences.volume)?Math.max(0,Math.min(1,next.volume??this.preferences.volume)):defaultPreferences.volume;
+  this.preferences=Object.freeze({...this.preferences,...next,version:1,volume});
   if(!this.preferences.sound||this.preferences.volume<=0)attempt(this.options.sound?.cancel?.bind(this.options.sound));
   else if(!wasAudible)this.prepareSound();
   if(!this.preferences.haptics)attempt(this.options.haptics?.cancel?.bind(this.options.haptics));
@@ -30,11 +30,11 @@ export class FeedbackController implements FeedbackSink {
  emit=(event:FeedbackEvent):void=>{
   if(this.dead||this.background||event.cancelled||event.disabled||event.busy||event.suppressed)return;
   if(event.intent==='cancel'){attempt(this.options.sound?.cancel?.bind(this.options.sound));attempt(this.options.haptics?.cancel?.bind(this.options.haptics));return;}
-  const now=this.clock(),key=JSON.stringify([event.source,event.id,event.intent]),cadenceKey=JSON.stringify([event.source,event.intent]);
+  const now=this.clock(),key=`${event.source}\0${event.id}\0${event.intent}`,cadenceKey=`${event.source}\0${event.intent}`;
   if(this.seen.has(key)||now-(this.cadence.get(cadenceKey)??-Infinity)<presets[event.intent].cooldown)return;
   this.seen.set(key,now);this.cadence.set(cadenceKey,now);
   const requestedCap=this.options.maxRemembered??256;const cap=Number.isFinite(requestedCap)?Math.max(1,Math.trunc(requestedCap)):256;while(this.seen.size>cap)this.seen.delete(this.seen.keys().next().value!);while(this.cadence.size>cap)this.cadence.delete(this.cadence.keys().next().value!);
-  const prefs=this.getPreferences();
+  const prefs=this.preferences;
   if(prefs.sound&&prefs.volume>0&&this.options.policy?.sound!==false&&this.options.sound?.capability.available&&presets[event.intent].sound)attempt(()=>this.options.sound!.play(event,prefs));
   if(prefs.haptics&&this.options.policy?.haptics!==false&&this.options.haptics?.capability.available&&(presets[event.intent].haptic||event.impact))attempt(()=>this.options.haptics!.play(event,prefs));
  };

@@ -42,7 +42,7 @@ it('matches every published tsrs platform and rejects unpublished targets',()=>{
   const supported=targets.has(`${platform}-${arch}`);
   expect(result.tsrsSupported,`${platform}-${arch}`).toBe(supported);
   expect(result.useTsc).toBe(!supported);
-  if(supported)expect(result.compilerCommand).toEqual(['npx','tsrs']);
+  if(supported)expect(result.compilerCommand).toEqual([process.execPath,expect.stringMatching(/tsrs[/\\]bin[/\\]tsrs$/)]);
  }
  expect(selection('darwin','arm64',true).useTsc).toBe(true);
 });

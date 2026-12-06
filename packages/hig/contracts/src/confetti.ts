@@ -167,12 +167,12 @@ export function confettiBox(shape:ConfettiShape,physics:ConfettiPhysics):number{
  * same centre, the same area and the same long and short axes (its singular values), turned to the long axis; a flat square
  * is exact. A star keeps its size and does not turn: the renderer fills its box with `confettiStarWedge` triangles.
  */
-export function confettiPose(particle:ConfettiParticle,physics:ConfettiPhysics,t:number):ConfettiPose{
+export function confettiPose(particle:ConfettiParticle,physics:ConfettiPhysics,t:number,travel=confettiTravel(physics,t)):ConfettiPose{
  'worklet';
  // confettiFlight's sums, kept in local variables and taken only as far as the shape needs them. Native runs this for every
  // piece every frame, and its engine allocates a flight object and a boxed number for each field written to it: a star needs
  // no angle at all and a circle no tumble or flutter. The results are the same numbers, bit for bit.
- const size=physics.size,travel=confettiTravel(physics,t),x=particle.dx*travel+physics.drift*t,y=particle.dy*travel+physics.gravity*t;
+ const size=physics.size,x=particle.dx*travel+physics.drift*t,y=particle.dy*travel+physics.gravity*t;
  if(size<=0)return {x,y,rotate:0,scaleX:0,scaleY:0};
  if(particle.shape==='star')return {x,y,rotate:0,scaleX:1,scaleY:1};
  const flat=physics.flat,wobble=flat?0:particle.wobble+particle.wobbleSpeed*t,ux=flat?size:size*Math.cos(wobble),vy=flat?size:size*Math.sin(wobble);

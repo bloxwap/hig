@@ -45,7 +45,7 @@ export interface AnimatedNumberProps extends NumberProps {
  animateFormatted?:boolean;
  /** Flowing only: draws a rolling digit smeared along its roll while it moves fast, the way a camera would, and sharp when it lands. Off under reduced motion. Default `true`. */
  motionBlur?:boolean}
-const numberTypographyKeys=new Set(['fontFamily','fontSize','fontWeight','lineHeight','letterSpacing','textAlign','textDecorationLine','textDecorationColor','textDecorationStyle']);
+const numberTypographyKeys=['fontFamily','fontSize','fontWeight','lineHeight','letterSpacing','textAlign','textDecorationLine','textDecorationColor','textDecorationStyle'] as const;
 // Android Fabric reads colour 0 as "unset", so 'transparent' (0x00000000) drew the hidden reading in the default
 // black under the reels. Clear white is non-zero there and still invisible.
 const hiddenColor='#ffffff00';
@@ -307,10 +307,12 @@ const MemoNumberReadout=memo(function NativeNumberReadout({requestedOptionsKey,r
  const {reading,formatter}=useMemo(()=>({reading:formatNumberReadout(value,locale,options,formattedValue,prefix,suffix),formatter:globalThis.Intl?.NumberFormat}),[value,locale,optionsKey,formattedValue,prefix,suffix]),staleSuffix=stale?` ${staleLabel??en.stale}`:'';
  const previousValue=useRef(value);
  useEffect(()=>{previousValue.current=value;},[value]);
+ const prevType=useRef<Record<string,unknown>|undefined>(undefined);
  const typography=useMemo(()=>{
-  const result=Object.fromEntries(Object.entries(StyleSheet.flatten(style)??{}).filter(([key])=>numberTypographyKeys.has(key))) as TextStyle;
-  if(result.fontSize!==undefined && result.lineHeight===undefined)result.lineHeight=undefined;
-  return result;
+  const f=StyleSheet.flatten(style) as Record<string,unknown>|undefined,r:Record<string,unknown>={},p=prevType.current;
+  if(f)for(const k of numberTypographyKeys)if(k in f)r[k]=f[k];
+  if(r.fontSize!==undefined&&r.lineHeight===undefined)r.lineHeight=undefined;
+  return (p&&numberTypographyKeys.every(k=>(k in r)===(k in p)&&Object.is(r[k],p[k]))?p:prevType.current=r) as TextStyle;
  },[style]);
  const color=colors[tone==='positive'||tone==='negative'||tone==='warning'||tone==='muted'||tone==='faint'||tone==='up'||tone==='down'||tone==='action'?tone:'text'];
  const textStyle=useMemo<StyleProp<TextStyle>>(()=>[typography,{color,fontVariant:['tabular-nums']}],[typography,color]);

@@ -1,6 +1,6 @@
 import { Check } from '@bloxwap/icons/native/check';
 import {assertUniqueKeys} from '@bloxwap/hig/contracts/invariants';
-import React,{useEffect,useLayoutEffect,useRef,useState} from 'react';
+import React,{useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {Animated,Easing,Image,Platform,Pressable,ScrollView,View,type LayoutChangeEvent,type ScrollViewProps} from 'react-native';
 import {tokens} from '@bloxwap/hig/tokens';
 import {useControllable,useColors,useFills,useHIG,useLayoutDirection,useReducedMotion} from './provider.js';
@@ -102,6 +102,7 @@ const FilterChip=React.memo(function FilterChip({option,checked,blocked,reducedM
   const animation=Animated.timing(progress,{toValue:target,duration:180,easing:Easing.bezier(...tokens.easing.standard),useNativeDriver:Platform.OS!=='web',isInteraction:false});
   animation.start();return()=>animation.stop();
  },[checked,reducedMotion,progress]);
+ const checkStyle=useMemo(()=>({opacity:progress,transform:[{scale:progress.interpolate({inputRange:[0,1],outputRange:[0.4,1]})}]}),[progress]);
  const ink=checked?colors.background:colors.text;
  const activate=()=>{if(!blocked)events.current.select(option.value);};
  return <Pressable accessible accessibilityRole='radio' accessibilityLabel={option.label} aria-checked={checked} aria-disabled={blocked} accessibilityState={{checked,disabled:blocked}} accessibilityActions={[{name:'activate'}]} disabled={blocked} onPress={activate} onAccessibilityAction={event=>{if(event.nativeEvent.actionName==='activate')activate();}} onLayout={event=>events.current.layout(option.value,event)}
@@ -109,7 +110,7 @@ const FilterChip=React.memo(function FilterChip({option,checked,blocked,reducedM
   <View {...hiddenMark} style={{width:24,height:24,borderRadius:12,overflow:'hidden',alignItems:'center',justifyContent:'center'}}>
    {option.icon?<Image source={{uri:option.icon}} accessible={false} style={{position:'absolute',width:24,height:24,borderRadius:12}}/>:<View style={{position:'absolute',width:24,height:24,borderRadius:12,borderWidth:2,borderColor:ink}}/>}
    <Animated.View style={{position:'absolute',width:24,height:24,borderRadius:12,backgroundColor:colors.background,opacity:progress}}/>
-   <Animated.View style={{opacity:progress,transform:[{scale:progress.interpolate({inputRange:[0,1],outputRange:[0.4,1]})}]}}><Check size={16} color={colors.text}/></Animated.View>
+   <Animated.View style={checkStyle}><Check size={16} color={colors.text}/></Animated.View>
   </View>
   <Text accessible={false} style={{fontSize:14,lineHeight:21,fontWeight:'600',color:ink}}>{option.label}</Text>
  </Pressable>;

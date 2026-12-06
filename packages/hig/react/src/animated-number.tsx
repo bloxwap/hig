@@ -45,8 +45,13 @@ export interface AnimatedNumberProps extends NumberProps {
  formattedValue?:string;
  /** With `formattedValue`, moves the host's text place by place: each digit rolls in place, counted from the end, and the rest stays as written. Without it `formattedValue` is drawn static. */
  animateFormatted?:boolean}
-const MemoFlowReadout=React.memo(FlowReadout);
-const MemoSlideReadout=React.memo(SlideReadout);
+const equalReadoutProps=(a:Record<string,unknown>,b:Record<string,unknown>)=>{
+ let n=0;for(const _ in a)n++;
+ for(const k in b){n--;if(k!=='options'&&k!=='digits'&&k!=='spinTiming'&&k!=='transformTiming'&&k!=='opacityTiming'&&!Object.is(a[k],b[k]))return false;}
+ return n===0;
+};
+const MemoFlowReadout=/* @__PURE__ */ React.memo(FlowReadout,equalReadoutProps as never);
+const MemoSlideReadout=/* @__PURE__ */ React.memo(SlideReadout,equalReadoutProps as never);
 function renderNumberReadout(motion:AnimatedNumberProps['motion'],props:AnimatedNumberProps){
  const optionsKey=JSON.stringify(props.options);
  if(motion!=='flow')return <MemoSlideReadout {...props} optionsKey={optionsKey}/>;

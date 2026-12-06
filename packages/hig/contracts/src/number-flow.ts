@@ -62,6 +62,7 @@ export function numberFlowEasingSamples(easing:NumberFlowEasing):readonly number
  const bezier=numberFlowBezier(easing);if(!bezier)return numberFlowCurve;
  const key=bezier.join(','),cached=sampleCache.get(key);if(cached)return cached;
  const steps=60,samples=Array.from({length:steps+1},(_,index)=>index===0?0:index===steps?1:numberFlowBezierAt(bezier,index/steps));
+ if(sampleCache.size>=64)sampleCache.delete(sampleCache.keys().next().value!);
  sampleCache.set(key,samples);return samples;
 }
 /** Progress along a sampled curve at time `progress` (0 to 1), interpolated between the two nearest samples. */

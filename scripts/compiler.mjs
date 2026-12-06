@@ -8,5 +8,6 @@ import {fileURLToPath} from 'node:url';
 export const tsrsSupported=(process.platform==='darwin'&&process.arch==='arm64')||(process.platform==='linux'&&['x64','arm64'].includes(process.arch));
 export const useTsc=process.argv.includes('--tsc')||!tsrsSupported;
 const tsc7=fileURLToPath(new URL('../node_modules/typescript-7/bin/tsc',import.meta.url));
+const tsrs=fileURLToPath(new URL('../node_modules/tsrs/bin/tsrs',import.meta.url));
 /** [command, ...args] that runs the selected compiler. */
-export const compilerCommand=useTsc?[process.execPath,tsc7]:['npx','tsrs'];
+export const compilerCommand=useTsc?[process.execPath,tsc7]:[process.execPath,tsrs];

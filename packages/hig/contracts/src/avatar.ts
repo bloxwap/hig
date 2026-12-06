@@ -86,10 +86,15 @@ function channels(color:string):readonly [number,number,number]|undefined {
  * A six-digit hex colour gets the answer boring-avatars gives. A colour this cannot read (a CSS variable, a colour name) gets `dark`,
  * because avatar palettes are bright; boring-avatars itself draws white there.
  */
+const beamInkCache = new Map<string, BeamInk>();
 export function beamInk(color:string):BeamInk {
+ const cached = beamInkCache.get(color);
+ if (cached !== undefined) return cached;
  const rgb = channels(color);
- if (!rgb) return 'dark';
- return (rgb[0] * 299 + rgb[1] * 587 + rgb[2] * 114) / 1000 >= 128 ? 'dark' : 'light';
+ const ink: BeamInk = !rgb ? 'dark' : (rgb[0] * 299 + rgb[1] * 587 + rgb[2] * 114) / 1000 >= 128 ? 'dark' : 'light';
+ if (beamInkCache.size >= 64) beamInkCache.delete(beamInkCache.keys().next().value!);
+ beamInkCache.set(color, ink);
+ return ink;
 }
 
 /**

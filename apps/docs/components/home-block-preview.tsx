@@ -9,7 +9,28 @@ function ModalPreview(props: React.ComponentProps<typeof LazyModalPreview>) {
 }
 const FeedbackBlock = lazy(() => import('../src/feedback-block'));
 
-const previewStates: Record<string, string> = {SwapBlock: 'swap', QRCode: 'dark-on-light'};
+const previewStates: Record<string, string> = {SwapBlock: 'swap', QRCode: 'dark-on-light', LiveActivityBlock: 'all-modes'};
+const previewReveal = new WeakMap<Element, () => void>();
+let sharedPreviewObserver: IntersectionObserver | null = null;
+function observePreview(node: Element, onVisible: () => void) {
+  if (!sharedPreviewObserver) {
+    sharedPreviewObserver = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        const callback = previewReveal.get(entry.target);
+        previewReveal.delete(entry.target);
+        sharedPreviewObserver?.unobserve(entry.target);
+        callback?.();
+      }
+    }, {rootMargin: '240px'});
+  }
+  previewReveal.set(node, onVisible);
+  sharedPreviewObserver.observe(node);
+  return () => {
+    previewReveal.delete(node);
+    sharedPreviewObserver?.unobserve(node);
+  };
+}
 
 export function HomeBlockPreview({name, eager}: {name: string; eager: boolean}) {
   const host = useRef<HTMLDivElement>(null);
@@ -18,14 +39,7 @@ export function HomeBlockPreview({name, eager}: {name: string; eager: boolean}) 
   useEffect(() => {
     if (visible || !host.current) return;
     if (!window.IntersectionObserver) { setVisible(true); return; }
-    const observer = new IntersectionObserver(([entry]) => {
-      if (entry.isIntersecting) {
-        setVisible(true);
-        observer.disconnect();
-      }
-    }, {rootMargin: '240px'});
-    observer.observe(host.current);
-    return () => observer.disconnect();
+    return observePreview(host.current, () => setVisible(true));
   }, [visible]);
 
   const placeholder = <div className="home-preview-placeholder" aria-hidden="true"/>;

@@ -56,23 +56,25 @@ export function useStickyHeader(header:RefObject<HTMLElement|null>,enabled:boole
   // When the parent is the scroller itself a view timeline on it tracks an outer scroller, never its own scrolling, so the
   // stylesheet leaves the scroll-driven fill off (data-sticky-own) and this script alone marks the moment.
   const own=root===content;element.toggleAttribute('data-sticky-own',own);
-  let inset=0,leading=false;
+  let inset=0,leading=false,rootPad=0,contentOffset=0;
   const measure=()=>{
    const resting=stickyRestingInset(element,root);leading=resting!==null;inset=Math.max(0,resting??0);
-   const pad=root?px(getComputedStyle(root).paddingTop):0;
+   rootPad=root?px(getComputedStyle(root).paddingTop):0;
+   const parent=getComputedStyle(content);
+   contentOffset=px(parent.borderTopWidth)+px(parent.paddingTop)+px(getComputedStyle(element).marginTop);
    // Any gap above the pinned header (its own inset or the scroller's padding) hands the fill to the script, which marks the
    // moment it pins; a scroll-driven fill would wait for the parent to reach the scroller's outer edge.
-   element.toggleAttribute('data-sticky-inset',inset+pad>0.5);
+   element.toggleAttribute('data-sticky-inset',inset+rootPad>0.5);
    element.style.setProperty(insetProperty,length(inset));
-   element.style.setProperty(coverProperty,length(inset+pad));
+   element.style.setProperty(coverProperty,length(inset+rootPad));
   };
   const update=()=>{
    let scrolled:boolean;
    if(own)scrolled=content.scrollTop>0;
    else if(leading){
     // The line the header pins to, and where the header would sit without sticking: the parent's content edge.
-    const edge=root?root.getBoundingClientRect().top+root.clientTop+px(getComputedStyle(root).paddingTop):0;
-    const parent=getComputedStyle(content),natural=content.getBoundingClientRect().top+px(parent.borderTopWidth)+px(parent.paddingTop)+px(getComputedStyle(element).marginTop);
+    const edge=root?root.getBoundingClientRect().top+root.clientTop+rootPad:0;
+    const natural=content.getBoundingClientRect().top+contentOffset;
     scrolled=natural<edge+inset-0.5;
    }else scrolled=content.getBoundingClientRect().top<(root?root.getBoundingClientRect().top:0)-0.5;
    if(element.hasAttribute('data-scrolled')!==scrolled)element.toggleAttribute('data-scrolled',scrolled);

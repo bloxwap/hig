@@ -2,7 +2,7 @@
 import React,{useMemo} from 'react';
 import * as en from '@bloxwap/hig/contracts/messages';
 import {QR_QUIET_ZONE,qrCodeGeometry,qrFrame,type QRErrorCorrection} from '@bloxwap/hig/contracts/qr';
-import {useHIG} from './provider.js';
+import {useMessageOverrides} from './provider.js';
 export type {QRErrorCorrection} from '@bloxwap/hig/contracts/qr';
 export interface QRCodeProps extends Omit<React.HTMLAttributes<HTMLSpanElement>,'children'|'color'> {
  /** The text to encode: an address, a payment URI, a link. Digits pack tightest, then upper-case alphanumerics, then UTF-8. A value too long for a QR code draws an empty square. */
@@ -35,7 +35,7 @@ const percent=(fraction:number)=>`${Math.round(fraction*1e6)/1e4}%`;
  * translucent content of a `foreignObject` at the SVG's corner, where it would cover a finder pattern.
  */
 export function QRCode({value,size=196,arena,errorCorrection,color,background,quietZone=QR_QUIET_ZONE,label,decorative=false,className,style,...rest}:QRCodeProps){
- const {messages}=useHIG();const withArena=drawn(arena);
+ const messages=useMessageOverrides();const withArena=drawn(arena);
  const geometry=useMemo(()=>qrCodeGeometry(value,{errorCorrection,arena:withArena}),[value,errorCorrection,withArena]);
  const frame=useMemo(()=>geometry?qrFrame(geometry,size,quietZone):null,[geometry,size,quietZone]);
  const tile=background==='none'||background==='transparent'?null:background??'var(--hig-background,transparent)';

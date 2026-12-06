@@ -1,8 +1,8 @@
 import React,{useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import {AccessibilityInfo,Dimensions,Platform,processColor,requireNativeComponent,StyleSheet,UIManager,View,type ViewProps,type LayoutChangeEvent,type StyleProp,type ViewStyle} from 'react-native';
 import Reanimated,{cancelAnimation,Easing,ReduceMotion,runOnJS,useAnimatedProps,useAnimatedStyle,useSharedValue,withTiming,type SharedValue} from 'react-native-reanimated';
-import {CONFETTI_FIRST_TICK,confettiBox,confettiBursts,confettiDuration,confettiOpacity,confettiPose,confettiSkipped,confettiStarPoints,confettiStarWedge,createConfettiBurst,type ConfettiBurst,type ConfettiOptions,type ConfettiParticle,type ConfettiPhysics} from '@bloxwap/hig/contracts/confetti';
-import {useColors,useHIG} from './provider.js';
+import {CONFETTI_FIRST_TICK,confettiBox,confettiBursts,confettiDuration,confettiOpacity,confettiPose,confettiSkipped,confettiStarPoints,confettiStarWedge,confettiTravel,createConfettiBurst,type ConfettiBurst,type ConfettiOptions,type ConfettiParticle,type ConfettiPhysics} from '@bloxwap/hig/contracts/confetti';
+import {useColors,useReducedMotion} from './provider.js';
 export {mirrorConfetti,type ConfettiOptions,type ConfettiShape} from '@bloxwap/hig/contracts/confetti';
 /**
  * HIG's own confetti on Reanimated, with no third-party confetti package. `confetti(options)` fires one burst in the most
@@ -27,16 +27,26 @@ function starWedges(size:number,color:string):ViewStyle[]{
  const width=confettiStarWedge.width*size,height=confettiStarWedge.height*size;
  return fifths.map(fifth=>({position:'absolute',left:height-width/2,top:0,width:0,height:0,borderLeftWidth:width/2,borderRightWidth:width/2,borderBottomWidth:height,borderLeftColor:clear,borderRightColor:clear,borderBottomColor:color,transform:[{translateY:height/2},{rotate:`${fifth*72}deg`},{translateY:-height/2}]}));
 }
+const StarPiece=React.memo(function StarPiece({particle,physics,clock,left,top,color}:{particle:ConfettiParticle;physics:ConfettiPhysics;clock:SharedValue<number>;left:number;top:number;color:string}){
+ const box=confettiBox('star',physics),half=box/2;
+ const wedges=useMemo(()=>starWedges(physics.size,color),[physics.size,color]);
+ // Stars never rotate or scale, so only translation and opacity are computed each frame.
+ const motion=useAnimatedStyle(()=>{
+  'worklet';
+  const t=clock.value,tr=confettiTravel(physics,t);
+  return {opacity:confettiOpacity(physics,t),transform:[{translateX:left+particle.dx*tr+physics.drift*t-half},{translateY:top+particle.dy*tr+physics.gravity*t-half},{rotate:'0rad'},{scaleX:1},{scaleY:1}]};
+ });
+ // The triangles overlap at the centre, so the star fades as one picture, not triangle by triangle.
+ return <Reanimated.View needsOffscreenAlphaCompositing style={[styles.piece,{width:box,height:box},motion]}>{wedges.map((wedge,fifth)=><View key={fifth} style={wedge}/>)}</Reanimated.View>;
+});
 const Piece=React.memo(function Piece({particle,physics,clock,left,top,color}:{particle:ConfettiParticle;physics:ConfettiPhysics;clock:SharedValue<number>;left:number;top:number;color:string}){
  const box=confettiBox(particle.shape,physics),half=box/2;
  // Transform and opacity only: the view keeps its layout for the whole flight.
  const motion=useAnimatedStyle(()=>{
   'worklet';
-  const pose=confettiPose(particle,physics,clock.value);
-  return {opacity:confettiOpacity(physics,clock.value),transform:[{translateX:left+pose.x-half},{translateY:top+pose.y-half},{rotate:`${pose.rotate}rad`},{scaleX:pose.scaleX},{scaleY:pose.scaleY}]};
+  const t=clock.value,pose=confettiPose(particle,physics,t);
+  return {opacity:confettiOpacity(physics,t),transform:[{translateX:left+pose.x-half},{translateY:top+pose.y-half},{rotate:`${pose.rotate}rad`},{scaleX:pose.scaleX},{scaleY:pose.scaleY}]};
  });
- // The triangles overlap at the centre, so the star fades as one picture, not triangle by triangle.
- if(particle.shape==='star')return <Reanimated.View needsOffscreenAlphaCompositing style={[styles.piece,{width:box,height:box},motion]}>{starWedges(physics.size,color).map((wedge,fifth)=><View key={fifth} style={wedge}/>)}</Reanimated.View>;
  return <Reanimated.View style={[styles.piece,{width:box,height:box,borderRadius:particle.shape==='circle'?half:0,backgroundColor:color},motion]}/>;
 });
 interface CanvasBurstProps extends ViewProps {
@@ -68,7 +78,9 @@ const Burst=React.memo(function Burst({run,onEnd}:{run:Run;onEnd:(id:number)=>vo
   return()=>cancelAnimation(clock);
  },[clock,id,onEnd,physics]);
  if(AndroidCanvas)return <CanvasPieces run={run} clock={clock}/>;
- return <>{particles.map((particle,index)=><Piece key={index} particle={particle} physics={physics} clock={clock} left={left} top={top} color={colors[particle.color]}/>)}</>;
+ return <>{particles.map((particle,index)=>particle.shape==='star'
+  ?<StarPiece key={index} particle={particle} physics={physics} clock={clock} left={left} top={top} color={colors[particle.color]}/>
+  :<Piece key={index} particle={particle} physics={physics} clock={clock} left={left} top={top} color={colors[particle.color]}/>)}</>;
 });
 export interface ConfettiFire {
  /** Fires one burst in the most recently mounted `Confetti` and resolves when it has finished, or at once when nothing is drawn: no `Confetti` is mounted, reduced motion is on (unless `disableForReducedMotion` is false) or the burst has no pieces. */
@@ -99,7 +111,7 @@ export interface ConfettiProps {
  * then drawn only if the provider says motion is wanted.
  */
 export function Confetti({trigger,options,style,testID}:ConfettiProps){
- const colors=useColors();const {reducedMotion}=useHIG();
+ const colors=useColors();const reducedMotion=useReducedMotion();
  const [runs,setRuns]=useState<readonly Run[]>([]);
  const [settled,setSettled]=useState(false);
  const room=useRef<{width:number;height:number}|null>(null),pending=useRef(new Map<number,()=>void>()),waiting=useRef<Wait[]>([]),ready=useRef(false),palette=useRef<readonly string[]>([]),motion=useRef(reducedMotion),latest=useRef(options),fired=useRef<unknown>(undefined);

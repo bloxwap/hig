@@ -281,7 +281,8 @@ export const pageOf = (page: string, total: string) => `Page ${page} of ${total}
 export const search = 'Search';
 export const searching = 'Searching…';
 export const noResults = 'No results';
-export const resultCount = (count: number, locale: string) => `${new Intl.NumberFormat(locale).format(count)} ${count === 1 ? 'result' : 'results'}`;
+let rcL:string|undefined,rcF:Intl.NumberFormat|undefined;
+export const resultCount=(n:number,l:string)=>`${(rcF&&rcL===l?rcF:(rcL=l,rcF=new Intl.NumberFormat(l))).format(n)} ${n===1?'result':'results'}`;
 export const back = 'Back';
 export const menuDescription = 'Available actions';
 export const choose = 'Choose';
@@ -385,16 +386,16 @@ export const sendWarning = (symbol: string, network: string) => `${symbol} moves
 export const defaultMessages: Readonly<HIGMessages> = {close, cancel, dismiss, dismissNotice, busy, notifications, loading, loadingContent, loadingItems, loadingChart, noItems, noRows, retry, loadMore, stale, required, breadcrumb, pagination, previous, next, pageOf, search, searching, noResults, resultCount, back, menuDescription, choose, chooseOne, inProgress, progressValue, copied, copyFailed, copyInstallCommand, reviewAssetOrder, amountInAsset, availableAmount, reviewOrder, confirmOrder, confirmOrderDescription, orderUnavailable, statusOnline, statusOffline, statusStale, increase, decrease, swapFrom, swapTo, swapSelectToken, swapAmount, swapSwitchDenomination, swapFlip, swapActionSend, swapActionSwap, swapActionBridge, swapChooseToken, swapChooseDestination, swapEnterAmount, swapInsufficient, swapSendFromWallet, swapReset, swapSettings, swapMax, swapTest, swapSlippage, swapSlippageTitle, swapSlippageCustom, swapFee, swapFees, swapFeeTotal, swapDenomination, swapDollars, swapUnits, swapSearchTokens, swapChains, swapAllChains, swapHot, swapAllTokens, swapNoTokens, swapSelected, swapConnectWallet, swapDisconnect, swapGenerateAddress, swapRecipient, swapScan, copyAddress, addressCopied, tapToCopy, qrCode, swapControlKey, swapKeypad, swapDelete, account, deposit, accountBalance, profile, showAddress, editName, changeProfilePicture, language, searchLanguages, receive, stake, unstake, clearSearch, assets, searchMarkets, marketCategories, assetsView, assetsAll, assetsPositions, assetsTrend, signalWatch, signalUp, signalDown, signalExit, noPositions, noTrend, opensIn, confirmSend, sendTo, sendNetwork, sendWarningTitle, sendWarning};
 /** Every message key, in documentation order. */
 export const messageKeys = /* @__PURE__ */ Object.keys(defaultMessages) as readonly (keyof HIGMessages)[];
+const messageFormatterKeys = /* @__PURE__ */ new Set(['dismissNotice', 'pageOf', 'resultCount', 'progressValue', 'reviewAssetOrder', 'amountInAsset', 'availableAmount', 'confirmOrderDescription', 'swapSelectToken', 'swapAmount', 'swapInsufficient', 'swapSlippage', 'swapFee', 'sendWarning']);
 /**
  * Merge host overrides into a full or partial catalog, skipping undefined values and values of the wrong type.
  * With reuseBase, return the original catalog when all effective overrides match.
  */
 export function resolveMessages<T extends Partial<HIGMessages>>(base: T, overrides?: Partial<HIGMessages>, reuseBase = false): T {
  if (!overrides) return base;
- const formatters = ['dismissNotice', 'pageOf', 'resultCount', 'progressValue', 'reviewAssetOrder', 'amountInAsset', 'availableAmount', 'confirmOrderDescription', 'swapSelectToken', 'swapAmount', 'swapInsufficient', 'swapSlippage', 'swapFee', 'sendWarning'];
  let resolved: Record<string, unknown> | undefined = reuseBase ? undefined : {...base};
  for (const [key, value] of Object.entries(overrides)) {
-  if (typeof value !== (formatters.includes(key) ? 'function' : 'string')) continue;
+  if (typeof value !== (messageFormatterKeys.has(key) ? 'function' : 'string')) continue;
   if (!resolved && Object.prototype.hasOwnProperty.call(base, key) && base[key as keyof HIGMessages] === value) continue;
   resolved ??= {...base};
   resolved[key] = value;

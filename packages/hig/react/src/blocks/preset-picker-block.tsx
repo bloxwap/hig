@@ -1,12 +1,12 @@
 "use client";
+import { ChevronRight } from '@bloxwap/icons/react/chevron-right';
 import React from 'react';
 import * as en from '@bloxwap/hig/contracts/messages';
-import {PressDecoration,useHIG} from '../provider.js';
+import {PressDecoration,useMessageOverrides} from '../provider.js';
 import {Button} from '../button.js';
 import {PresetGroup,type PresetOption} from '../preset-group.js';
 import {NumberFlow} from '../animated-number.js';
 import {ScreenHeader,type ScreenHeaderControlProps} from './screen-header.js';
-import {SwapIcon} from './swap/shared.js';
 const PickerHeader = React.memo(ScreenHeader);
 const PickerAction = React.memo(Button);
 
@@ -92,12 +92,12 @@ export interface PresetPickerBlockProps<T extends string|number=number> extends 
  * TargetBlock's parts (the headline, the Custom row, PresetGroup and the actions row) without its price card and unit control.
  */
 export function PresetPickerBlock<T extends string|number=number>({title,value,valueOptions,valuePrefix,valueSuffix,valueLabel,formattedValue,animateFormatted,presets,selected,onPresetChange,presetsLabel,columns,custom,intent='primary',children,onSubmit,submitLabel,submitDisabled,busy,onCancel,cancelLabel,submitTestID,cancelTestID,suppressFeedback,onBack,backProps,headerAction,headingId,stickyHeader,className,...rest}:PresetPickerBlockProps<T>){
- const {messages}=useHIG();
+ const messages=useMessageOverrides();
  const customSelected=custom?(custom.selected??custom.value!==undefined):false;
  return <section {...rest} className={`hig-preset-picker${className?` ${className}`:''}`} data-intent={intent==='destructive'?intent:undefined}>
   {title!==undefined&&<PickerHeader title={title} onBack={onBack} backProps={backProps} action={headerAction} headingId={headingId} stickyHeader={stickyHeader}/>}
   <p className='hig-target-amount'><NumberFlow value={value} options={valueOptions} formattedValue={formattedValue} animateFormatted={animateFormatted} prefix={valuePrefix} suffix={valueSuffix} label={valueLabel}/></p>
-  {custom&&<button type='button' className='hig-swap-setting' aria-pressed={customSelected} aria-label={custom.accessibilityLabel} data-testid={custom.testID} onClick={custom.onSelect}><span>{custom.label}</span>{custom.value!==undefined?<span className='hig-swap-setting-value'>{custom.value}<SwapIcon name='chevron' size={16}/></span>:<SwapIcon name='chevron' size={16}/>}<PressDecoration kind='row'/></button>}
+  {custom&&<button type='button' className='hig-swap-setting' aria-pressed={customSelected} aria-label={custom.accessibilityLabel} data-testid={custom.testID} onClick={custom.onSelect}><span>{custom.label}</span>{custom.value!==undefined?<span className='hig-swap-setting-value'>{custom.value}<ChevronRight className='hig-swap-icon' size={16}/></span>:<ChevronRight className='hig-swap-icon' size={16}/>}<PressDecoration kind='row'/></button>}
   {presets.length>0&&<PresetGroup<T> label={presetsLabel??title} options={presets} value={selected} onValueChange={onPresetChange} columns={columns} selectedIntent={intent} suppressFeedback={suppressFeedback}/>}
   {children}
   <div className='hig-target-actions'>

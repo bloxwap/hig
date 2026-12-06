@@ -1,6 +1,6 @@
 {
   "name": "@bloxwap/hig",
-  "version": "0.11.6",
+  "version": "0.12.0",
   "description": "Bloxwap Human Interface Guidelines: tokens, contracts, React and React Native components, chart adapter, feedback and fonts in one package.",
   "type": "module",
   "license": "MIT",
@@ -40,6 +40,11 @@
       "types": "./contracts/dist/address.d.ts",
       "import": "./contracts/dist/address.js",
       "default": "./contracts/dist/address.js"
+    },
+    "./contracts/live-activity": {
+      "types": "./contracts/dist/live-activity.d.ts",
+      "import": "./contracts/dist/live-activity.js",
+      "default": "./contracts/dist/live-activity.js"
     },
     "./contracts/live-stream": {
       "types": "./contracts/dist/live-stream.d.ts",
@@ -378,6 +383,11 @@
       "import": "./react/dist/blocks/reward-block.js",
       "default": "./react/dist/blocks/reward-block.js"
     },
+    "./react/blocks/live-activity-block": {
+      "types": "./react/dist/blocks/live-activity-block.d.ts",
+      "import": "./react/dist/blocks/live-activity-block.js",
+      "default": "./react/dist/blocks/live-activity-block.js"
+    },
     "./react/blocks/live-stream-block": {
       "types": "./react/dist/blocks/live-stream-block.d.ts",
       "import": "./react/dist/blocks/live-stream-block.js",
@@ -557,6 +567,11 @@
       "types": "./native/dist/reward-block.d.ts",
       "import": "./native/dist/reward-block.js",
       "default": "./native/dist/reward-block.js"
+    },
+    "./native/live-activity-block": {
+      "types": "./native/dist/live-activity-block.d.ts",
+      "import": "./native/dist/live-activity-block.js",
+      "default": "./native/dist/live-activity-block.js"
     },
     "./native/live-stream-block": {
       "types": "./native/dist/live-stream-block.d.ts",
