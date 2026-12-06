@@ -157,14 +157,13 @@ export function liveActivityMinimalArcs(
  const step = 360 / n;
  const gap = Math.min(26, step * 0.38);
  const span = step - gap;
- const largeArc = span > 180 ? 1 : 0;
  const arcs: string[] = [];
  for (let i = 0; i < n; i++) {
   const start = -90 + i * step + gap / 2;
   const end = start + span;
   const [x0, y0] = polar(cx, cy, r, start);
   const [x1, y1] = polar(cx, cy, r, end);
-  arcs.push(`M ${x0} ${y0} A ${r} ${r} 0 ${largeArc} 1 ${x1} ${y1}`);
+  arcs.push(`M ${x0} ${y0} A ${r} ${r} 0 0 1 ${x1} ${y1}`);
  }
  return arcs;
 }

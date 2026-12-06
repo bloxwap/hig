@@ -53,14 +53,13 @@ export interface BeamAvatar {
 
 /** boring-avatars' string hash: a 32-bit rolling hash of the UTF-16 code units, made positive. It is case-sensitive, so pass an address in one casing. */
 export function beamHash(seed:string):number {
- let hash = 0;
- for (let index = 0; index < seed.length; index++) { hash = (hash << 5) - hash + seed.charCodeAt(index); hash = hash & hash; }
- return Math.abs(hash);
+ let h = 0;
+ for (let i = 0; i < seed.length; i++) h = ((h << 5) - h + seed.charCodeAt(i)) | 0;
+ return h < 0 ? -h : h;
 }
-const digit = (value:number,place:number):number => Math.floor(value / Math.pow(10, place) % 10);
-const even = (value:number,place:number):boolean => digit(value, place) % 2 === 0;
-/** `value % range`, negated when the decimal digit at `place` is even. A zero stays a plain zero, so descriptions compare equal. */
-function unit(value:number,range:number,place?:number):number { const rest = value % range; return place && rest !== 0 && even(value, place) ? -rest : rest; }
+const mouthStrokedPaths = ['M15 19c2 1 4 1 6 0', 'M15 20c2 1 4 1 6 0', 'M15 21c2 1 4 1 6 0'];
+const mouthFilledPaths = ['M13,19 a1,0.75 0 0,0 10,0', 'M13,20 a1,0.75 0 0,0 10,0', 'M13,21 a1,0.75 0 0,0 10,0'];
+const wrapperScales = [') scale(1)', ') scale(1.1)', ') scale(1.2)'];
 
 const channel = (text:string,scale:number):number => text.endsWith('%') ? parseFloat(text) * 2.55 : parseFloat(text) * scale;
 /** Red, green and blue (0–255) of `#rgb`, `#rrggbb` (an alpha digit pair is ignored), `rgb()` and `color(srgb | display-p3 …)`; undefined for anything else, such as a CSS variable or a colour name. Display P3 channels are read as they are written, which is close enough to choose an ink. */
@@ -104,22 +103,23 @@ export function beamInk(color:string):BeamInk {
  * An empty palette gives empty colours at position 0; renderers substitute their default palette before calling.
  */
 export function beamAvatar(seed:string,colors:readonly string[],inks:BeamInks = beamInks):BeamAvatar {
- const hash = beamHash(seed), range = Math.max(1, colors.length);
+ const hash = beamHash(seed), range = colors.length || 1;
  const wrapperIndex = hash % range, backgroundIndex = (hash + 13) % range;
  const wrapperColor = colors[wrapperIndex] ?? '', backgroundColor = colors[backgroundIndex] ?? '';
- const preX = unit(hash, 10, 1), wrapperX = preX < 5 ? preX + beamSize / 9 : preX;
- const preY = unit(hash, 10, 2), wrapperY = preY < 5 ? preY + beamSize / 9 : preY;
- const faceX = wrapperX > beamSize / 6 ? wrapperX / 2 : unit(hash, 8, 1);
- const faceY = wrapperY > beamSize / 6 ? wrapperY / 2 : unit(hash, 7, 2);
- const centre = beamSize / 2, mouthY = 19 + unit(hash, 3), eyeSpread = unit(hash, 5), mouthStroked = even(hash, 2);
+ const e1 = ((hash / 10 | 0) & 1) === 0, e2 = ((hash / 100 | 0) & 1) === 0, e3 = ((hash / 1000 | 0) & 1) === 0;
+ const r10 = hash % 10, r8 = hash % 8, r7 = hash % 7, r3 = hash % 3, eyeSpread = hash % 5;
+ const preX = r10 && e1 ? -r10 : r10, wrapperX = preX < 5 ? preX + 4 : preX;
+ const preY = r10 && e2 ? -r10 : r10, wrapperY = preY < 5 ? preY + 4 : preY;
+ const faceX = wrapperX > 6 ? wrapperX / 2 : (r8 && e1 ? -r8 : r8);
+ const faceY = wrapperY > 6 ? wrapperY / 2 : (r7 && e2 ? -r7 : r7);
  const ink = beamInk(wrapperColor);
  return {
   backgroundIndex, wrapperIndex, backgroundColor, wrapperColor, ink, faceColor:inks[ink],
-  wrapperTransform:`translate(${wrapperX} ${wrapperY}) rotate(${unit(hash, 360)} ${centre} ${centre}) scale(${1 + unit(hash, beamSize / 12) / 10})`,
-  wrapperRadius:even(hash, 1) ? beamSize : beamSize / 6,
-  faceTransform:`translate(${faceX} ${faceY}) rotate(${unit(hash, 10, 3)} ${centre} ${centre})`,
-  mouthPath:mouthStroked ? `M15 ${mouthY}c2 1 4 1 6 0` : `M13,${mouthY} a1,0.75 0 0,0 10,0`,
-  mouthStroked,
+  wrapperTransform:`translate(${wrapperX} ${wrapperY}) rotate(${hash % 360} 18 18${wrapperScales[r3]!}`,
+  wrapperRadius:e1 ? 36 : 6,
+  faceTransform:`translate(${faceX} ${faceY}) rotate(${r10 && e3 ? -r10 : r10} 18 18)`,
+  mouthPath:(e2 ? mouthStrokedPaths : mouthFilledPaths)[r3]!,
+  mouthStroked:e2,
   leftEyeX:14 - eyeSpread,
   rightEyeX:20 + eyeSpread,
  };

@@ -132,9 +132,9 @@ export function trailTiles({tile,pixel,lookahead=2000,reserve=500}:TrailOptions)
  let current=0,dirty=true,shown:TrailView|undefined,port:TrailViewport|undefined;
 
  const liveAt=(t:number)=>{
-  let state=log[0]?.state;
+  let state=log[0].state;
   for(const change of log){if(change.at<=t)state=change.state;else break;}
-  return state?tweenValue(state,t):NaN;
+  return tweenValue(state,t);
  };
  const within=(segments:readonly TrailSegment[],from:number,until:number)=>segments.filter(segment=>segment[6]>from&&segment[0]<until);
  /** Highest and lowest y of the segments' control points, which bound the curve. */

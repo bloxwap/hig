@@ -25,7 +25,7 @@
 
 .home-intro { max-width:46rem;margin-inline:auto;padding:clamp(3rem,6vw,6rem) 1.5rem clamp(2.5rem,5vw,5rem);text-align:center; }
 .home-intro h1 { margin:0;font-size:clamp(2.8rem,5vw,5rem);font-weight:650;line-height:1;letter-spacing:-.055em; }
-.home-intro p { max-width:38rem;margin:1.25rem auto 0;color:var(--hig-muted);font-size:clamp(1rem,1.4vw,1.2rem);line-height:1.55; }
+.home-intro > p { max-width:38rem;margin:1.25rem auto 0;color:var(--hig-muted);font-size:clamp(1rem,1.4vw,1.2rem);line-height:1.55; }
 .home-intro-actions { display:flex;justify-content:center;flex-wrap:wrap;gap:.6rem;margin-top:1.5rem; }
 .home-intro-actions > a:first-child { background:var(--hig-text);color:var(--hig-background); }
 .home-gallery { --home-card-min:20rem;--home-gallery-gap:clamp(.875rem,1.1vw,1.5rem);display:grid;grid-template-columns:repeat(5,minmax(var(--home-card-min),1fr));align-items:start;gap:var(--home-gallery-gap);position:relative;width:calc(100% - clamp(3rem,7vw,12rem));max-width:118rem;margin:0 auto; }
@@ -75,7 +75,7 @@
 /* The wordmark's box reserves descender room for the "p"; shift it so the cap height (not the box) centers on the icon: (143/2 - (149-74.6)/2) / 223.6 of the viewBox. */
 .footer-wordmark { width: auto; height: 32px; transform: translateY(15.3%); }
 .footer-col h2 { margin: 0 0 var(--hig-space-md, .75rem); color: var(--color-fd-muted-foreground); font: 700 var(--text-2xs, .625rem) / 1.5 var(--font-sans); letter-spacing: .14em; text-transform: uppercase; }
-.footer-col a, .footer-base a { transition: color var(--duration-fast) var(--ease-spring), opacity var(--duration-fast) var(--ease-spring); }
+.footer-col a, .footer-base a { transition: color var(--hig-motion-duration-fast) var(--hig-motion-easing-standard), opacity var(--hig-motion-duration-fast) var(--hig-motion-easing-standard); }
 .footer-col a { display: block; width: fit-content; padding: var(--hig-space-xs, .25rem) 0; color: var(--color-fd-foreground); font-size: var(--text-sm); opacity: .8; }
 .footer-col a:hover, .footer-base a:hover { color: var(--color-fd-primary); opacity: 1; }
 .footer-base { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--hig-space-sm, .5rem); margin-top: var(--docs-space-wide, 2rem); color: var(--color-fd-muted-foreground); font-size: var(--text-xs); }

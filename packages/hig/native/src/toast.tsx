@@ -53,7 +53,7 @@ function leave(key:number,expired:boolean):void{
  entries=toastLeave(entries,entry.id);emit();
  if(expired)entry.value.onAutoClose?.();else entry.value.onDismiss?.();
 }
-function forget(key:number):void{const next=toastRemove(entries,key);if(next!==entries){entries=next;emit();}}
+function forget(key:number):void{entries=toastRemove(entries,key);emit();}
 function raise(message:string,options:ToastOptions={}):ToastId{
  const {severity='info',description,action,secondaryAction,icon,accent,layout,onPress,pressName,dismissName,duration,id,onDismiss,onClose,onAutoClose}=options;
  // As in Sonner, an empty string is not an id: the notice gets the next one.
@@ -243,7 +243,7 @@ export function Toaster({position='bottom-center',expand=false,visibleToasts=TOA
    live.add(entry.key);
    const runs=!paused&&index<latest.current.visible&&heights.has(entry.key);
    if(runs&&record.clock.startedAt===null){record.clock=toastClockRun(record.clock,now);record.timer=setTimeout(()=>leave(entry.key,true),record.clock.remaining);}
-   else if(!runs&&record.clock.startedAt!==null){record.clock=toastClockPause(record.clock,now);if(record.timer!=null)clearTimeout(record.timer);record.timer=null;}
+   else if(!runs&&record.clock.startedAt!==null){record.clock=toastClockPause(record.clock,now);clearTimeout(record.timer!);record.timer=null;}
   });
   for(const [key,record] of clocks)if(!live.has(key)){if(record.timer!=null)clearTimeout(record.timer);clocks.delete(key);}
  },[clocks,heights,holds]);

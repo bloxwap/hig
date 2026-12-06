@@ -93,7 +93,7 @@ export function LanguageBlock({title,onBack,headerAction,languages,value=null,on
   if(filterQuery!==query)setApplied(query);
   if(event.key==='ArrowDown'){event.preventDefault();setActive(index=>Math.min(index+1,matches.length-1));}
   else if(event.key==='ArrowUp'){event.preventDefault();setActive(index=>Math.max(index-1,0));}
-  else if(event.key==='Enter'){const choice=matches[active]??(matches.length===1?matches[0]:undefined);if(choice){event.preventDefault();if(!disabled)onSelect(choice);}}
+  else{const choice=matches[active]??(matches.length===1?matches[0]:undefined);if(choice){event.preventDefault();if(!disabled)onSelect(choice);}}
  };
  const label=messages.searchLanguages??en.searchLanguages;
  const renderRow=(language:LanguageOption,index:number)=><LanguageRow key={language.code} language={language} name={language.name} description={language.description} flag={language.flag} selected={language.code===value} active={index===active} disabled={disabled} onSelect={onSelect}/>;

@@ -187,20 +187,20 @@ export function SwapBlock({tokens,fromTokens,fromTokensLoading,chains,hotTokenId
  const press=(key:string)=>typed(current=>{const next=applyAmountKey(current,key,latest.current,limits.current.decimals);return key!=='back'&&over(next)?current:next;});
  const paste=(text:string)=>{const clean=text.trim().replace(/,/g,'');if(clean===''||!/^[0-9]*\.?[0-9]*$/.test(clean))return false;const next=sanitizeAmount(clean);typed(next);return true;};
  const switchFromMode=(mode:SwapDenomination)=>{if(submitting||mode===fromMode)return;const next=unitsToEntry(unitsText,mode,fromPrice);exact.current={entry:next,mode,units:unitsText,asset:from?.id};setEntry(next);applyFromMode(mode);};
- const changeDenomination=(mode:SwapDenomination)=>{if(submitting)return;setDefaultMode(mode);switchFromMode(mode);applyToMode(mode);};
+ const changeDenomination=(mode:SwapDenomination)=>{setDefaultMode(mode);switchFromMode(mode);applyToMode(mode);};
  // A new default applies to an untouched entry at once; a typed amount keeps its denomination until reset.
  useEffect(()=>{if(input===0){applyFromMode(defaultMode);applyToMode(defaultMode);}},[defaultMode]);
- const reset=()=>{if(submitting)return;exact.current=null;setEntry('0');applyFromMode(defaultMode);applyToMode(defaultMode);if(isReceiving)setReceiving(false);if(!lockFrom)setFrom(null);if(!lockTo)setTo(null);onReset?.();};
- const flip=()=>{if(submitting||!from||!to)return;setFrom(to);setTo(from);};
- const submit=()=>{if(submitting)return;if(showReceive){onConnect?.();return;}if(ready)onSubmit(fixed?'send':action);};
+ const reset=()=>{exact.current=null;setEntry('0');applyFromMode(defaultMode);applyToMode(defaultMode);if(isReceiving)setReceiving(false);if(!lockFrom)setFrom(null);if(!lockTo)setTo(null);onReset?.();};
+ const flip=()=>{setFrom(to);setTo(from);};
+ const submit=()=>{if(showReceive){onConnect?.();return;}onSubmit(fixed?'send':action);};
  const beginCopy=useAsyncResult(receive?.address);
- const copyAddress=()=>{const current=beginCopy();if(!receive?.onCopy)return;Promise.resolve().then(receive.onCopy).then(()=>{if(!current())return;const text=m.addressCopied;setCopied(notify(text,{severity:'success',id:'hig-swap-address',dismissName:m.dismissNotice(text,m.dismiss)})?text:'');}).catch(()=>{if(current())setCopied('');});};
+ const copyAddress=()=>{const current=beginCopy();Promise.resolve().then(receive!.onCopy!).then(()=>{if(!current())return;const text=m.addressCopied;setCopied(notify(text,{severity:'success',id:'hig-swap-address',dismissName:m.dismissNotice(text,m.dismiss)})?text:'');}).catch(()=>{if(current())setCopied('');});};
  useEffect(()=>{const node=root.current;if(!active||(!shortcuts&&!captureKeyboard)||!node)return;keyboardPanels.add(node);return()=>{keyboardPanels.delete(node);};},[active,shortcuts,captureKeyboard]);
- const kb=useRef({k:(_e:KeyboardEvent)=>{},p:(_e:ClipboardEvent)=>{}});
- kb.current={
-  k:e=>{if(submitting||e.defaultPrevented||!ownsKeyboard(root.current))return;const k=e.key.toLowerCase();if(shortcuts&&(e.metaKey||e.ctrlKey)&&!e.altKey&&!e.shiftKey&&(k==='f'||k==='k')){const side=k==='f'?'from':'to';if(side==='from'?lockFrom:lockTo||fixed)return;e.preventDefault();show(side);return;}if(!captureKeyboard||e.defaultPrevented||textTarget(e.target)||latestView.current!=='main')return;const pressed=amountKey(e);if(pressed){e.preventDefault();press(pressed);}},
-  p:e=>{if(!submitting&&ownsKeyboard(root.current)&&captureKeyboard&&!e.defaultPrevented&&!textTarget(e.target)&&paste(e.clipboardData?.getData('text')??''))e.preventDefault();},
+ const handlers={
+  k:(e:KeyboardEvent)=>{if(submitting||e.defaultPrevented||!ownsKeyboard(root.current))return;const k=e.key.toLowerCase();if(shortcuts&&(e.metaKey||e.ctrlKey)&&!e.altKey&&!e.shiftKey&&(k==='f'||k==='k')){const side=k==='f'?'from':'to';if(side==='from'?lockFrom:lockTo||fixed)return;e.preventDefault();show(side);return;}if(!captureKeyboard||e.defaultPrevented||textTarget(e.target)||latestView.current!=='main')return;const pressed=amountKey(e);if(pressed){e.preventDefault();press(pressed);}},
+  p:(e:ClipboardEvent)=>{if(!submitting&&ownsKeyboard(root.current)&&captureKeyboard&&!e.defaultPrevented&&!textTarget(e.target)&&paste(e.clipboardData?.getData('text')??''))e.preventDefault();},
  };
+ const kb=useRef(handlers);kb.current=handlers;
  useEffect(()=>{if(!active||(!shortcuts&&!captureKeyboard))return;const k=(e:KeyboardEvent)=>kb.current.k(e),p=(e:ClipboardEvent)=>kb.current.p(e);window.addEventListener('keydown',k);document.addEventListener('paste',p);return()=>{window.removeEventListener('keydown',k);document.removeEventListener('paste',p);};},[active,shortcuts,captureKeyboard]);
  // Keys typed while focus is inside the cards drive the amount; in a pushed view Escape pops it.
  const inPanel=(event:React.SyntheticEvent)=>view==='main'&&!textTarget(event.target);
@@ -211,17 +211,17 @@ export function SwapBlock({tokens,fromTokens,fromTokensLoading,chains,hotTokenId
  const feeLine=quoteLoading||fee==null?m.swapFee(quoteLoading?'…':'—'):<SwapNumber template={m.swapFee} {...usdNumber(fee)}/>;
  const fraction=entry.includes('.')?Math.min(entry.length-entry.indexOf('.')-1,fromMode==='usd'?2:8):0;
  // An account (a token with a `caption`) reads name over caption beside one disc, and offers Max only.
- const account=(side:'from'|'to',token:SwapToken,locked:boolean)=><div className='hig-swap-selected' data-account='true'>
+ const account=(side:'from'|'to',token:SwapToken,caption:string|SwapFigure,locked:boolean)=>{const b=token.balance??0;return <div className='hig-swap-selected' data-account='true'>
   <span className='hig-swap-stack' aria-hidden='true'>{token.icon?swapArt(token.icon):<span className='hig-swap-initials'>{token.symbol.slice(0,3)}</span>}</span>
-  <span className='hig-swap-identity'><strong>{token.name}{!locked&&<SwapIcon name='expand' size={16}/>}</strong><span>{swapFigure(token.caption??'')}</span></span>
-  {side==='from'&&(token.balance??0)>0&&<span className='hig-swap-meta'><SwapPill disabled={submitting} onClick={()=>typed(unitsToEntry(token.balance??0,fromMode,fromPrice))}>{m.swapMax}</SwapPill></span>}
- </div>;
- const header=(side:'from'|'to',token:SwapToken)=><div className='hig-swap-selected'>
+  <span className='hig-swap-identity'><strong>{token.name}{!locked&&<SwapIcon name='expand' size={16}/>}</strong><span>{swapFigure(caption)}</span></span>
+  {side==='from'&&b>0&&<span className='hig-swap-meta'><SwapPill disabled={submitting} onClick={()=>typed(unitsToEntry(b,fromMode,fromPrice))}>{m.swapMax}</SwapPill></span>}
+ </div>;};
+ const header=(side:'from'|'to',token:SwapToken)=>{const b=token.balance??0;return <div className='hig-swap-selected'>
   <span className='hig-swap-stack' aria-hidden='true'>{wallet?.address&&<span className='hig-swap-avatar' style={{background:addressGradient(wallet.address)}}/>}{token.chainIcon&&swapArt(token.chainIcon)}{token.icon?swapArt(token.icon):<span className='hig-swap-initials'>{token.symbol.slice(0,3)}</span>}</span>
   <span className='hig-swap-identity'>{wallet?.address&&<span>{shortAddress(wallet.address)}</span>}<span>{token.chain}</span><strong>{token.name}</strong></span>
-  {side==='from'?(token.balance??0)>0&&<span className='hig-swap-meta'><span className='hig-swap-pills'><SwapPill disabled={submitting} onClick={()=>typed(unitsToEntry(testAmount(token),fromMode,fromPrice))}><SwapIcon name='flask' size={14}/>{m.swapTest}</SwapPill><SwapPill disabled={submitting} onClick={()=>typed(unitsToEntry(token.balance??0,fromMode,fromPrice))}>{m.swapMax}</SwapPill></span><SwapNumber value={token.balance} suffix={' '+token.symbol} options={swapBalanceOpt}/></span>
+  {side==='from'?b>0&&<span className='hig-swap-meta'><span className='hig-swap-pills'><SwapPill disabled={submitting} onClick={()=>typed(unitsToEntry(testAmount(token),fromMode,fromPrice))}><SwapIcon name='flask' size={14}/>{m.swapTest}</SwapPill><SwapPill disabled={submitting} onClick={()=>typed(unitsToEntry(b,fromMode,fromPrice))}>{m.swapMax}</SwapPill></span><SwapNumber value={token.balance} suffix={' '+token.symbol} options={swapBalanceOpt}/></span>
    :<span className='hig-swap-meta'><SwapPill disabled={submitting} onClick={()=>show(onSlippageChange?'slippage':'settings')}><SwapIcon name='sliders' size={14}/><SwapNumber template={m.swapSlippage} {...percentNumber(slippage)}/></SwapPill><span>{feeLine}</span></span>}
- </div>;
+ </div>;};
  const receiveView=(view:SwapReceive)=>{const content=<>{view.qr&&<span className='hig-swap-qr'>{view.qr}</span>}<VerticalAddress address={view.address}/></>;return view.onCopy?<button type='button' className='hig-swap-receive' aria-label={m.copyAddress+': '+view.address} onClick={copyAddress}>{content}<PressDecoration kind='row'/></button>:<div className='hig-swap-receive'>{content}</div>;};
  const card=(side:'from'|'to')=>{
   const token=side==='from'?from:to,label=side==='from'?m.swapFrom:m.swapTo,mode=side==='from'?fromMode:toMode,locked=side==='from'?lockFrom:lockTo;
@@ -230,7 +230,7 @@ export function SwapBlock({tokens,fromTokens,fromTokensLoading,chains,hotTokenId
   return <div className='hig-swap-card' data-side={side} data-locked={locked||undefined}>
    <div className='hig-swap-slot'>
     {!locked&&<button type='button' disabled={submitting} className='hig-swap-hit' aria-label={m.swapSelectToken(label)} onClick={()=>openPicker(side)}><PressDecoration kind='row'/></button>}
-    <div className='hig-swap-slot-content'>{token?token.caption!==undefined?account(side,token,locked):header(side,token):<><span className='hig-swap-placeholder'>{label}…</span>{shortcuts&&hint&&!locked&&<kbd className='hig-swap-kbd'>{hint==='mac'?'⌘':m.swapControlKey} {side==='from'?'F':'K'}</kbd>}</>}</div>
+    <div className='hig-swap-slot-content'>{token?token.caption!==undefined?account(side,token,token.caption,locked):header(side,token):<><span className='hig-swap-placeholder'>{label}…</span>{shortcuts&&hint&&!locked&&<kbd className='hig-swap-kbd'>{hint==='mac'?'⌘':m.swapControlKey} {side==='from'?'F':'K'}</kbd>}</>}</div>
    </div>
    {side==='from'&&showReceive&&receive?receiveView(receive):
     !(side==='to'&&showReceive)&&<div className='hig-swap-amount-area'>

@@ -43,7 +43,7 @@ export type PickerInputProps=Omit<React.InputHTMLAttributes<HTMLInputElement>,'v
 /** Host attributes for one token row (a `<button>`): `data-*`, `id`, `title` or ARIA descriptions. The row's own type, class, selected state and handlers stay HIG's. */
 export type PickerRowProps={id?:string;title?:string;'aria-describedby'?:string;[attribute:`data-${string}`]:string|number|boolean|undefined};
 /** A row shows a known balance above zero, or a zero one when the host asks for it. */
-const showBalance=(token:SwapToken,zero?:boolean)=>token.balance!=null&&Number.isFinite(token.balance)&&(token.balance>0||(!!zero&&token.balance===0));
+const visibleBalance=(t:SwapToken,zero?:boolean)=>t.balance!=null&&Number.isFinite(t.balance)&&(t.balance>0||(!!zero&&t.balance===0))?t.balance:null;
 /** The host's row attributes HIG accepts: `data-*` (except the row's own state), `id`, `title` and `aria-describedby`. */
 const rowAttributes=(props:PickerRowProps|undefined)=>Object.fromEntries(Object.entries(props??{}).filter(([key])=>(key.startsWith('data-')&&key!=='data-active'&&key!=='data-selected')||key==='id'||key==='title'||key==='aria-describedby'));
 /** One callback ref that sets each given ref. */
@@ -55,10 +55,11 @@ const tokenBalanceOptions:Intl.NumberFormatOptions={maximumFractionDigits:6};
 const TokenWindow=React.memo(RowWindow) as typeof RowWindow;
 const TokenPickerButton=React.memo(function TokenPickerButton({token,index,active,isSelected,selectedLabel,onSelect,setActive,tokenRowProps,zeroBalances}:
  Pick<PickerListProps,'onSelect'|'tokenRowProps'|'zeroBalances'>&{token:SwapToken;index:number;active:boolean;isSelected:boolean;selectedLabel:string;setActive:(index:number)=>void}){
+ const bal=visibleBalance(token,zeroBalances),price=token.price??0;
  return <button {...rowAttributes(tokenRowProps?.(token))} type='button' className='hig-swap-row' data-active={active} data-selected={isSelected||undefined} aria-current={isSelected||undefined} onClick={()=>onSelect(token)} onPointerMove={()=>{if(!active)setActive(index);}}>
   <TokenIcon token={token}/>
   <span className='hig-swap-row-text'><strong>{token.name}</strong><span>{token.detail??token.chain}{isSelected?' · '+selectedLabel:''}</span></span>
-  {showBalance(token,zeroBalances)&&<span className='hig-swap-row-balance'><strong><SwapNumber value={token.balance} options={tokenBalanceOptions} suffix={token.unitsSuffix}/></strong>{(token.price??0)>0&&<SwapNumber {...usdNumber((token.balance??0)*(token.price??0))}/>}</span>}
+  {bal!==null&&<span className='hig-swap-row-balance'><strong><SwapNumber value={bal} options={tokenBalanceOptions} suffix={token.unitsSuffix}/></strong>{price>0&&<SwapNumber {...usdNumber(bal*price)}/>}</span>}
   <PressDecoration kind='row'/>
  </button>;
 });

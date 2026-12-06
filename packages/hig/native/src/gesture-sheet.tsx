@@ -78,7 +78,7 @@ export function GestureSheetHost({children,style}:{children:React.ReactNode;styl
  const height=useRef(0);
  const measureHost=useCallback((event:LayoutChangeEvent)=>{height.current=event.nativeEvent.layout.height;},[]);
  const value=useMemo<HostValue>(()=>({height,
-  show:(id,node)=>setLayers(current=>{const index=current.findIndex(layer=>layer.id===id);if(index<0)return [...current,{id,node}];if(current[index].node===node)return current;const next=current.slice();next[index]={id,node};return next;}),
+  show:(id,node)=>setLayers(current=>{const index=current.findIndex(layer=>layer.id===id);if(index<0)return [...current,{id,node}];const next=current.slice();next[index]={id,node};return next;}),
   hide:id=>setLayers(current=>current.some(layer=>layer.id===id)?current.filter(layer=>layer.id!==id):current),
  }),[]);
  return <HostContext.Provider value={value}>
@@ -155,7 +155,7 @@ function Surface({open,onOpenChange,title,description,children,contentMode='defa
  const [room,setRoom]=useState(()=>Math.max(0,(hostHeight??0)-top));
  const roomValue=useSharedValue(room),contentHeight=useSharedValue(0),position=useSharedValue(OFFSCREEN),dragStart=useSharedValue(0),rebase=useSharedValue(0),scrolled=useSharedValue(false),dragging=useSharedValue(false),closing=useSharedValue(false),shown=useSharedValue(open),keyboard=useSharedValue(0),kick=useSharedValue(0);
  const points=useSharedValue<readonly SheetSnapPoint[]>(snapPoints??[]),dynamic=useSharedValue(enableDynamicSizing),ceiling=useSharedValue(maxDynamicContentSize??0),canDismiss=useSharedValue(dismissible),reduce=useSharedValue(env.reducedMotion);
- const detentCount=enableDynamicSizing?1:(snapPoints??[]).length;
+ const detentCount=enableDynamicSizing?1:snapPoints!.length;
  const active=useSharedValue(Math.max(0,Math.min(initialIndex,detentCount-1)));
  const scrollY=useSharedValue(0),scrollers=useSharedValue(0);
  // The wait before a travel the host asked for: 0 none, 1 waiting to open, 2 clear to open, 3 waiting to close, 4 clear to close. `launch` is a ticket that cancels a wait.
@@ -275,7 +275,7 @@ function Surface({open,onOpenChange,title,description,children,contentMode='defa
  const backdropStyle=useAnimatedStyle(()=>{'worklet';const list=positions.value,space=roomValue.value;return {opacity:list.length===0?0:backdropProgress(position.value,list[list.length-1],space)*backdropOpacity};});
  const onRoom=useCallback((event:LayoutChangeEvent)=>{const next=Math.max(0,event.nativeEvent.layout.height-top);roomValue.value=next;setRoom(current=>current===next?current:next);},[top,roomValue]);
  const onContent=useCallback((event:LayoutChangeEvent)=>{contentHeight.value=event.nativeEvent.layout.height;},[contentHeight]);
- const tallest=useMemo(()=>enableDynamicSizing?0:Math.max(0,...detentHeights(snapPoints??[],room)),[enableDynamicSizing,pointsKey,room]);
+ const tallest=useMemo(()=>enableDynamicSizing?0:Math.max(0,...detentHeights(snapPoints!,room)),[enableDynamicSizing,pointsKey,room]);
  const limit=enableDynamicSizing?(maxDynamicContentSize?Math.min(maxDynamicContentSize,room):room):tallest;
  const modal=presentation==='modal';
  const accessibility={...(modal?{accessibilityViewIsModal:true,onAccessibilityEscape:dismissible?requestClose:undefined}:{accessibilityElementsHidden:!open,importantForAccessibility:open?'auto' as const:'no-hide-descendants' as const}),...(labelledBy?{accessibilityLabelledBy:labelledBy}:{})};
@@ -308,7 +308,6 @@ function Surface({open,onOpenChange,title,description,children,contentMode='defa
 export const GestureSheet=React.memo(function GestureSheet(props:GestureSheetProps){
  if(!props.enableDynamicSizing)validateSnapPoints(props.snapPoints??[],props.initialIndex);
  if(props.enableDynamicSizing&&props.snapPoints!==undefined)throw new Error('Content-sized GestureSheet does not accept fixed snapPoints.');
- if(!props.enableDynamicSizing&&(props.snapPoints??[]).length===0)throw new Error('GestureSheet requires at least one snap point.');
  if(props.maxDynamicContentSize!==undefined&&(!Number.isFinite(props.maxDynamicContentSize)||props.maxDynamicContentSize<=0))throw new Error('GestureSheet maxDynamicContentSize must be finite and greater than zero.');
  const host=useContext(HostContext),key=useId(),inline=props.presentation==='inline'||!host;
  // A modal sheet stays mounted from the moment it opens until its closing motion has finished.

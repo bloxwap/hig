@@ -9,7 +9,7 @@ const staticModel=(reading:string):AnimatedNumberModel=>({reading,animatable:fal
 const keptSystemDigits=new Map<string,readonly string[]>();
 function digitsFor(formatter:Intl.NumberFormat){
  const resolved=formatter.resolvedOptions();
- const key=JSON.stringify([resolved.locale,resolved.numberingSystem]);
+ const key=`${resolved.locale}\u0000${resolved.numberingSystem}`;
  const cached=keptSystemDigits.get(key);if(cached)return cached;
  const digitFormatter=new Intl.NumberFormat(resolved.locale,{numberingSystem:resolved.numberingSystem,useGrouping:false});
  const glyphs=Array.from({length:10},(_,digit)=>{const text=digitFormatter.format(digit);const parts=digitFormatter.formatToParts(digit);return parts.length===1&&parts[0].type==='integer'&&parts[0].value===text?text:'';});
@@ -18,15 +18,26 @@ function digitsFor(formatter:Intl.NumberFormat){
  const digits=glyphs.every((glyph,index)=>glyph===asciiDigits[index])?asciiDigits:glyphs;
  keptSystemDigits.set(key,digits);return digits;
 }
+export function flatKey(v:unknown):string{
+ if(!v||typeof v!=='object')return v===undefined?'':(typeof v)[0]+v;
+ let s='{';for(const k in v as Record<string,unknown>){const x=(v as Record<string,unknown>)[k];if(x!==undefined)s+=`${k}\x01${flatKey(x)}\x02`;}return s;
+}
 // A formatter and its ten digit glyphs depend on the locale and the options alone, and building them is most of what a new
 // value costs (two formatters and twenty calls into Intl), so each pair is built once and kept. A different `Intl.NumberFormat`
 // (a polyfill installed later, a test double) starts over, and so does a host that goes through more formats than fit.
-interface KeptFormat {formatter:Intl.NumberFormat;decimalModel?:AnimatedNumberModel;glyphs?:readonly string[]|null}
-let latestFormat:KeptFormat|undefined;
+interface KeptFormat {formatter:Intl.NumberFormat;decimalModels?:AnimatedNumberModel[];glyphs?:readonly string[]|null}
+let latestFormat:KeptFormat|undefined,lastLocale:string|undefined,lastOpts:[string,unknown][]|null=null;
 const keptFormats=new Map<string,KeptFormat>();let keptFormatsFor:unknown;
+function sameOpts(o:Intl.NumberFormatOptions|undefined){
+ if(!o||!lastOpts)return !o&&!lastOpts;
+ let i=0;
+ for(const k in o){const e=lastOpts[i++];if(!e||k!==e[0]||!Object.is((o as Record<string,unknown>)[k],e[1]))return false;}
+ return i===lastOpts.length;
+}
 function formatFor(locale:string,options?:Intl.NumberFormatOptions):KeptFormat{
- if(keptFormatsFor!==Intl.NumberFormat){keptFormats.clear();keptSystemDigits.clear();keptFormatsFor=Intl.NumberFormat;}
- const key=`${locale}\u0000${options?JSON.stringify(options):''}`;let kept=keptFormats.get(key);
+ if(keptFormatsFor!==Intl.NumberFormat){keptFormats.clear();keptSystemDigits.clear();keptFormatsFor=Intl.NumberFormat;latestFormat=undefined;}
+ if(latestFormat&&locale===lastLocale&&sameOpts(options))return latestFormat;
+ const key=`${locale}\0${options?flatKey(options):''}`;let kept=keptFormats.get(key);
  if(!kept){
   kept={formatter:new Intl.NumberFormat(locale,options)};
   if(keptFormats.size>=64)keptFormats.delete(keptFormats.keys().next().value!);
@@ -34,7 +45,7 @@ function formatFor(locale:string,options?:Intl.NumberFormatOptions):KeptFormat{
  }else if(keptFormats.size===64&&kept!==latestFormat){
   keptFormats.delete(key);keptFormats.set(key,kept);
  }
- latestFormat=kept;
+ latestFormat=kept;lastLocale=locale;lastOpts=options?Object.entries(options):null;
  return kept;
 }
 const glyphsFor=(kept:KeptFormat)=>kept.glyphs===undefined?kept.glyphs=digitsFor(kept.formatter):kept.glyphs;
@@ -55,14 +66,13 @@ function matchDecimalModel(previous:AnimatedNumberModel,reading:string):Animated
  let offset=0;
  for(const token of previous.tokens){
   if(token.digit){
-   const value=reading.charCodeAt(offset)-48;
+   const value=reading.charCodeAt(offset++)-48;
    if(value<0||value>9)return null;
-   tokens.push(value===token.value?token:{...token,text:reading[offset],value});
+   tokens.push(value===token.value?token:{...token,text:asciiDigits[value],value});
   }else{
    if(!reading.startsWith(token.text,offset))return null;
-   tokens.push(token);
+   tokens.push(token);offset+=token.text.length;
   }
-  offset+=token.text.length;
  }
  return {reading,tokens,animatable:true,digits:asciiDigits};
 }
@@ -70,8 +80,8 @@ export function createAnimatedNumberModel(value:number|null|undefined,locale:str
  if(value==null||!Number.isFinite(value))return staticModel('—');
  const kept=formatFor(locale,options),formatter=kept.formatter,reading=canonical??formatter.format(value);
  if(Number.isInteger(value)&&!Number.isSafeInteger(value))return staticModel(reading);
- if(kept.decimalModel&&(canonical===undefined||formatter.format(value)===canonical)){
-  const matched=matchDecimalModel(kept.decimalModel,reading);if(matched)return matched;
+ if(kept.decimalModels&&(canonical===undefined||formatter.format(value)===canonical)){
+  for(const previous of kept.decimalModels){const matched=matchDecimalModel(previous,reading);if(matched)return matched;}
  }
  const parts=formatter.formatToParts(value);
  const glyphs=glyphsFor(kept);if(!glyphs)return staticModel(reading);
@@ -105,7 +115,8 @@ export function createAnimatedNumberModel(value:number|null|undefined,locale:str
  }
  if(!tokens.some(token=>token.digit))return staticModel(reading);
  const model={reading,tokens,animatable:true,digits:glyphs};
- if(glyphs===asciiDigits&&(!options?.notation||options.notation==='standard')&&(!options?.style||options.style==='decimal'||(options.style==='currency'&&options.currencyDisplay!=='name')))kept.decimalModel=model;
+ const style=options?.style;
+ if(glyphs===asciiDigits&&(!options?.notation||options.notation==='standard')&&(!style||style==='decimal'||style==='percent'||(style==='currency'&&options.currencyDisplay!=='name')))kept.decimalModels=(kept.decimalModels??[]).slice(-7).concat(model);
  return model;
 }
 /**

@@ -1,7 +1,7 @@
 "use client";
 import React,{useContext,useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {type NumberProps} from './data.js';
-import {animatedNumberReading,createAnimatedNumberModel,createAnimatedNumberTransitions,createFormattedAnimatedNumberModel,numberFlowPlaces,numberFlowTokenKeys} from './animated-number-model.js';
+import {animatedNumberReading,createAnimatedNumberModel,createAnimatedNumberTransitions,createFormattedAnimatedNumberModel,flatKey,numberFlowPlaces,numberFlowTokenKeys} from './animated-number-model.js';
 import {NumberFlowEngine,numberFlowCommit,numberFlowWebMotion,type NumberFlowSpin} from './animated-number-flow.js';
 import {forEachNumberFlowTurn,numberFlowNeutral,resolveNumberFlowTimings,type NumberFlowDigits,type NumberFlowTiming} from '@bloxwap/hig/contracts/number-flow';
 import {useLayoutDirection,useReadoutFormat,useReducedMotion} from './provider.js';
@@ -53,12 +53,13 @@ const equalReadoutProps=(a:Record<string,unknown>,b:Record<string,unknown>)=>{
 const MemoFlowReadout=/* @__PURE__ */ React.memo(FlowReadout,equalReadoutProps as never);
 const MemoSlideReadout=/* @__PURE__ */ React.memo(SlideReadout,equalReadoutProps as never);
 function renderNumberReadout(motion:AnimatedNumberProps['motion'],props:AnimatedNumberProps){
- const optionsKey=JSON.stringify(props.options);
+ const optionsKey=props.options?flatKey(props.options):undefined;
  if(motion!=='flow')return <MemoSlideReadout {...props} optionsKey={optionsKey}/>;
- const motionKey=props.digits||props.spinTiming||props.transformTiming||props.opacityTiming
-  ?JSON.stringify([props.digits,props.spinTiming,props.transformTiming,props.opacityTiming]):undefined;
+ const {digits,spinTiming,transformTiming,opacityTiming}=props;
+ const motionKey=digits||spinTiming||transformTiming||opacityTiming?flatKey([digits,spinTiming,transformTiming,opacityTiming]):undefined;
  return <MemoFlowReadout {...props} optionsKey={optionsKey} motionKey={motionKey}/>;
 }
+const readoutSignature=(l:string,d:string,o:Intl.NumberFormatOptions|undefined,r:Intl.NumberFormatOptions|undefined,k:string|undefined,w:boolean,a:boolean)=>`${l}\0${d}\0${o===r&&k!==undefined?k:o?flatKey(o):''}\0${w?a?2:1:0}`;
 /** A localized number that rolls through changes and honors reduced motion. */
 export function NumberFlow({motion='flow',...props}:AnimatedNumberProps){return renderNumberReadout(motion,props);}
 export type NumberFlowProps=AnimatedNumberProps;
@@ -89,8 +90,7 @@ const slideDown=slideFrames(-1),slideFade=slideFrames(0),slideUp=slideFrames(1);
 function SlideReadout({optionsKey,duration=180,trend,options:requested,formattedValue,animateFormatted=false,animated=true,className,...rest}:AnimatedNumberProps&{optionsKey?:string}){
  const {locale,numberFormat,staleLabel}=useReadoutFormat(requested?.style==='currency');const direction=useLayoutDirection(),reducedMotion=useReducedMotion()||!animated;const props={...rest,options:presentNumberFormat(requested,numberFormat)};const element=useRef<HTMLSpanElement>(null);const previous=useRef<{value:number|null|undefined;signature:string;getModel:()=>ReturnType<typeof createAnimatedNumberModel>}|null>(null);const generation=useRef(0);const active=useRef<Animation[]>([]);
  const known=props.value!=null&&Number.isFinite(props.value),own=known&&!!formattedValue;
- const formatKey=props.options===requested&&optionsKey!==undefined?optionsKey:JSON.stringify(props.options??{});
- const signature=JSON.stringify([locale,direction,formatKey,own,own&&animateFormatted]);
+ const signature=readoutSignature(locale,direction,props.options,requested,optionsKey,own,animateFormatted);
  const {canonical,getModel}=useNumberReading(props.value,locale,props.options,signature,formattedValue,animateFormatted);
  const frame=useMemo(()=>{
   const prior=previous.current;
@@ -125,7 +125,7 @@ function SlideReadout({optionsKey,duration=180,trend,options:requested,formatted
   }
   active.current=created;if(!created.length){setSettled(frame);return;}let remaining=created.length;
   for(const animation of created)animation.onfinish=()=>{if(generation.current===id&&--remaining===0){active.current=[];setSettled(frame);}};
-  return()=>{if(generation.current===id)cancel();};
+  return cancel;
  },[frame,reducedMotion,duration]);
  // The same elements for the same reading: a parent that draws again without a new value costs this figure no reconciliation.
  const still=settled===frame||reducedMotion;
@@ -168,18 +168,16 @@ class BeforeCommit extends React.Component<{before:()=>void;children:React.React
 }
 const useCommitEffect=typeof window==='undefined'?useEffect:useLayoutEffect;
 let defaultFlowMotion:ReturnType<typeof numberFlowWebMotion>|undefined;
-const asciiDigits=['0','1','2','3','4','5','6','7','8','9'];
 function FlowReadout(all:AnimatedNumberProps&{optionsKey?:string;motionKey?:string}){
  const {duration,trend,options:requested,formattedValue,animateFormatted=false,animated=true,spinTiming,transformTiming,opacityTiming,digits,continuous=false,willChange=false,motionBlur=true,className,...rest}=all;
  const {locale,numberFormat,staleLabel}=useReadoutFormat(requested?.style==='currency');const direction=useLayoutDirection(),reducedMotion=useReducedMotion(),group=useContext(FlowGroupContext);const props={...rest,options:presentNumberFormat(requested,numberFormat)};
  const known=props.value!=null&&Number.isFinite(props.value),own=known&&!!formattedValue;
- const formatKey=props.options===requested&&all.optionsKey!==undefined?all.optionsKey:JSON.stringify(props.options??{});
- const signature=JSON.stringify([locale,direction,formatKey,own,own&&animateFormatted]);
+ const signature=readoutSignature(locale,direction,props.options,requested,all.optionsKey,own,animateFormatted);
  const model=useNumberReading(props.value,locale,props.options,signature,formattedValue,animateFormatted).getModel();
  const keys=useMemo(()=>numberFlowTokenKeys(model.tokens),[model]);
  const customTiming=spinTiming||transformTiming||opacityTiming;
  const timings=customTiming?resolveNumberFlowTimings({duration,spinTiming,transformTiming,opacityTiming}):undefined;
- const timingKey=timings?JSON.stringify(timings):duration;
+ const timingKey=timings?flatKey(timings):duration;
  const flowMotion=useMemo(()=>{
   if(timingKey===undefined)return defaultFlowMotion??=numberFlowWebMotion(resolveNumberFlowTimings({}));
   return numberFlowWebMotion(timings??resolveNumberFlowTimings({duration}));
@@ -187,7 +185,7 @@ function FlowReadout(all:AnimatedNumberProps&{optionsKey?:string;motionKey?:stri
  const layoutMotion=flowMotion.transform.duration>0||flowMotion.opacity.duration>0,instant=flowMotion.spin.duration===0&&!layoutMotion;
  const staleText=staleLabel??en.stale,prefix=known?props.prefix??'':'',suffix=known?props.suffix??'':'',reading=`${prefix}${model.reading}${suffix}`,accessible=`${props.label?`${props.label}: `:''}${reading}${props.stale?` ${staleText}`:''}`;
  // Everything the visual draws, so an affix or the stale mark changing is a change to slide for as much as a digit is.
- const drawn=JSON.stringify([prefix,model.reading,suffix,props.stale?staleText:'']),placeable=!model.animatable||numberFlowNeutral(model.reading),moving=animated&&!reducedMotion&&placeable&&model.animatable;
+ const drawn=`${prefix}\0${model.reading}\0${suffix}\0${props.stale?staleText:''}`,placeable=!model.animatable||numberFlowNeutral(model.reading),moving=animated&&!reducedMotion&&placeable&&model.animatable;
  const visual=useRef<HTMLSpanElement>(null),engine=useRef<NumberFlowEngine|null>(null),committed=useRef<{value:number|null|undefined;signature:string;model:typeof model;drawn:string;keys:readonly string[];affixes:number;places?:ReturnType<typeof numberFlowPlaces>}|null>(null),live=useRef({moving:moving&&layoutMotion,motion:flowMotion});
  useEffect(()=>group?.join({measure:()=>{if(live.current.moving)engine.current?.measure();},flip:()=>engine.current?.flip(live.current.motion)}),[group]);
  useEffect(()=>()=>engine.current?.cancel(),[]);
@@ -200,7 +198,7 @@ function FlowReadout(all:AnimatedNumberProps&{optionsKey?:string;motionKey?:stri
   const sameParts=!group&&prior.affixes===affixes&&keys.length===prior.keys.length&&keys.every((key,i)=>key===prior.keys[i]);
   // With only fades enabled, persistent parts have no layout motion to start.
   if(sameParts&&flowMotion.transform.duration===0&&!engine.current?.busy)return;
-  if(!expected.current){expected.current=true;numberFlowCommit.expect();}
+  expected.current=true;numberFlowCommit.expect();
   if(group)group.willUpdate();else engine.current?.measure(sameParts);
  };
  const change=()=>{
@@ -214,15 +212,15 @@ function FlowReadout(all:AnimatedNumberProps&{optionsKey?:string;motionKey?:stri
   if(!moving||instant||prior.signature!==signature||!prior.model.animatable||document.visibilityState==='hidden'){flow.cancel();group?.didUpdate();return;}
   if(group)group.didUpdate();else flow.flip(flowMotion);
   if(prior.model===model||flowMotion.spin.duration<=0)return;
-  let movement:-1|0|1=0;
-  if(Number.isFinite(prior.value)&&Number.isFinite(props.value)){const wanted=typeof trend==='function'?trend(prior.value as number,props.value as number):trend??Math.sign((props.value as number)-(prior.value as number));movement=wanted===-1||wanted===1?wanted:0;}
+  const wanted=typeof trend==='function'?trend(prior.value as number,props.value as number):trend??Math.sign((props.value as number)-(prior.value as number));
+  const movement:-1|0|1=wanted===-1||wanted===1?wanted:0;
   const previousPlaces=prior.places??numberFlowPlaces(prior.model),places=numberFlowPlaces(model);
   committed.current.places=places;
   const spins=new Map<string,NumberFlowSpin>();
   forEachNumberFlowTurn(previousPlaces,places,{trend:movement,digits,continuous,uniqueKeys:true},(place,from,delta,length)=>{
    if(delta)spins.set(place.key,{delta,from,length});
   });
-  flow.spin(spins,model.digits??asciiDigits,flowMotion.spin,!layoutMotion,motionBlur);
+  flow.spin(spins,model.digits!,flowMotion.spin,!layoutMotion,motionBlur);
  };
  useCommitEffect(()=>{try{change();}finally{if(expected.current){expected.current=false;numberFlowCommit.done();}}});
  // The same elements for the same reading: a parent that draws again without a new value costs this figure no reconciliation.

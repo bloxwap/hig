@@ -133,7 +133,7 @@ export function drawAltimeter(ctx:CanvasRenderingContext2D,frame:AltimeterFrame)
   ink.stroke();
   // Motion blur: faded copies of the ticks and labels trailing behind the ladder, as long as it moves in one shutter.
   if(blurring)for(let index=1;index<=LADDER_BLUR_COPIES;index++){
-   const copy=motionBlurCopy(travel,index,LADDER_BLUR_COPIES);if(!copy.opacity)continue;
+   const copy=motionBlurCopy(travel,index,LADDER_BLUR_COPIES);
    ctx.globalAlpha=.75*copy.opacity;ctx.beginPath();
    for(let i=0;i<prices.length;i++){
     const y=yFor(prices[i]!)+copy.offset;
@@ -211,7 +211,7 @@ export function AltimeterChart({summary,paused=false,price,feed=bitcoinPrice,hei
   return()=>{alive=false;clearTimeout(deadline);stop();};
  },[controlled,feed]);
  useEffect(()=>{
-  const surface=canvas.current,container=box.current;if(!surface||!container)return;
+  const surface=canvas.current!,container=box.current!;
   let context:CanvasRenderingContext2D|null=null;
   try{context=surface.getContext('2d',{colorSpace:'display-p3'});}catch{/* Older engines may reject the colour space. */}
   if(!context){try{context=surface.getContext('2d');}catch{/* The caption and price reading remain available. */}}

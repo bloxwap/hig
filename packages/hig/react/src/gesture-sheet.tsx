@@ -96,7 +96,7 @@ function useDynamicHeight(open:boolean,reducedMotion:boolean){
   const card=content?.parentElement;if(!open||!content||!card)return;
   let previous:number|null=null;
   let running:{animation:Animation;from:number;to:number;minHeight:string}|null=null;
-  const inline=typeof MutationObserver==='undefined'?null:new MutationObserver(()=>{if(card.style.height)cancel();});
+  const inline=new MutationObserver(()=>{if(card.style.height)cancel();});
   const cancel=()=>{
    if(!running)return;
    const {animation,minHeight}=running;running=null;
@@ -191,8 +191,8 @@ export function GestureSheet({open,onOpenChange,title,description,trigger,childr
   else{ref.current=element;bound.current={ref,release:()=>{ref.current=null;}};}
  },[]);
  const seen=useRef<HTMLDivElement|null>(null);
- const take=useCallback((element:HTMLDivElement)=>{panel.current=element;bind(element);engine.attach(element);},[bind,engine]);
- const setPanel=useCallback((element:HTMLDivElement|null)=>{if(!element)return;seen.current=element;if(element!==panel.current)take(element);},[take]);
+ const take=useCallback((element:HTMLDivElement)=>{if(element===panel.current)return;panel.current=element;bind(element);engine.attach(element);},[bind,engine]);
+ const setPanel=useCallback((element:HTMLDivElement|null)=>{if(!element)return;seen.current=element;take(element);},[take]);
  const setBackdrop=useCallback((element:HTMLDivElement|null)=>{if(element)engine.attachOverlay(element);},[engine]);
  const drop=useCallback(()=>{if(!panel.current)return;panel.current=null;bind(null);engine.release();},[bind,engine]);
  useCommitEffect(()=>{if(!mounted)drop();},[mounted,drop]);
@@ -200,7 +200,7 @@ export function GestureSheet({open,onOpenChange,title,description,trigger,childr
  useCommitEffect(()=>{engine.sync();},[engine,open,active,side,points?.join('|'),backend.fadeFromIndex,backend.container]);
  // Strict mode runs this cleanup once while the sheet is still on the page; the sheet is taken up again.
  useEffect(()=>{
-  if(!panel.current&&seen.current?.isConnected)take(seen.current);
+  if(seen.current?.isConnected)take(seen.current);
   return ()=>{if(frame.current!==null)cancelAnimationFrame(frame.current);frame.current=null;drop();};
  },[take,drop]);
  const dynamic=!!enableDynamicSizing&&(side==='top'||side==='bottom');

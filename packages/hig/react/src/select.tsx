@@ -70,7 +70,6 @@ export function Select({label,options,value,defaultValue,disabled,onValueChange}
  }
  function onKeyDown(event:React.KeyboardEvent<HTMLButtonElement>){
   if(disabled)return;
-  if(event.key==='Escape'&&expanded){event.preventDefault();event.stopPropagation();setOpen(false);return;}
   if(event.key==='Tab'){setOpen(false);return;}
   if(event.key==='ArrowDown'||event.key==='ArrowUp'){
    event.preventDefault();

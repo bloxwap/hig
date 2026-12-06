@@ -38,13 +38,13 @@ const ButtonContext=createContext<Pick<HIGContext,'density'|'onAccepted'|'feedba
 export function useButtonEnvironment(){return useContext(ButtonContext);}
 const FeedbackContext=createContext<FeedbackSink|undefined>(undefined);
 const DecorationContext=createContext<DrawPressLayer|undefined>(undefined);
-const ThemeContext=createContext<{style?:React.CSSProperties;primaryColor?:string}>({});
+const ThemeContext=createContext<{style?:React.CSSProperties;colors?:Readonly<Record<keyof typeof nativeSrgb,string>>}>({});
 const Context=createContext<HIGContext&{drawPress?:DrawPressLayer;provided?:boolean}>({...defaultEnvironment,messages:{}});
 const marketColor=(value:unknown)=>typeof value==='string'&&value!==''?value:undefined;
 const motionReaders=new Set<(reduced:boolean)=>void>();
 let motionQuery:MediaQueryList|undefined;
 function notifyMotionReaders(){
- if(motionQuery)for(const reader of motionReaders)reader(motionQuery.matches);
+ for(const reader of motionReaders)reader(motionQuery!.matches);
 }
 function subscribeOSMotion(reader:(reduced:boolean)=>void){
  if(!motionQuery){
@@ -62,7 +62,7 @@ export function HIGProvider({children,density,locale,direction,reducedMotion,onA
  const parent=useContext(Context);density??=parent.density;locale??=parent.locale;direction??=parent.direction;onAccepted??=parent.onAccepted;feedback??=parent.feedback;const inherited=parent.messages;const resolved=useMemo(()=>resolveMessages(inherited,messages,true),[inherited,messages]);
  const market=marketColors??parent.marketColors;const up=marketColor(market?.up),down=marketColor(market?.down);
  const inheritedMarket=useMemo(()=>up===undefined&&down===undefined?undefined:{up,down},[up,down]);
- const accent=primaryColor??parent.primaryColor;const theme=useMemo(()=>marketStyle(primaryStyle(accent),up,down),[accent,up,down]);
+ const accent=primaryColor??parent.primaryColor;const primary=useMemo(()=>accent===undefined?undefined:resolvePrimaryColor(accent),[accent]);const themeValue=useMemo(()=>({style:marketStyle(primary&&{'--hig-action':primary.action,'--hig-focus':primary.focus,'--hig-onAction':primary.onAction,'--hig-button-ink':primaryButtonInk(primary)} as React.CSSProperties,up,down),colors:primary?{...nativeSrgb,...primary}:nativeSrgb}),[primary,up,down]);
  const decorate=pressDecoration??parent.pressDecoration;const drawPress=useMemo(()=>decorate?pressLayer(decorate):undefined,[decorate]);
  const [osReduced,setOSReduced]=useState(false);
  useEffect(()=>parent.provided?undefined:subscribeOSMotion(setOSReduced),[parent.provided]);
@@ -81,7 +81,6 @@ export function HIGProvider({children,density,locale,direction,reducedMotion,onA
  const staleLabel=resolved.stale;
  const plainReadout=useMemo(()=>({locale:numericLocale,staleLabel}),[numericLocale,staleLabel]);
  const readout=useMemo(()=>({locale:numericLocale,numberFormat:presentation,staleLabel}),[numericLocale,presentation,staleLabel]);
- const themeValue=useMemo(()=>({style:theme,primaryColor:accent}),[theme,accent]);
  return (
   <Context.Provider value={value}>
    <ThemeContext.Provider value={themeValue}>
@@ -96,7 +95,7 @@ export function HIGProvider({children,density,locale,direction,reducedMotion,onA
           <NumberLocaleContext.Provider value={numericLocale}>
             <NumberFormatContext.Provider value={presentation}>
               <PlainReadoutContext.Provider value={plainReadout}><ReadoutContext.Provider value={readout}>
-                <div style={theme} data-hig-density={density} data-hig-motion={reduced?'reduced':'full'} dir={direction} lang={locale}>
+                <div style={themeValue.style} data-hig-density={density} data-hig-motion={reduced?'reduced':'full'} dir={direction} lang={locale}>
                   {children}
                 </div>
               </ReadoutContext.Provider></PlainReadoutContext.Provider>
@@ -152,11 +151,6 @@ function forwardPress(event:React.MouseEvent<HTMLSpanElement>,input?:React.RefOb
   return;
  }
 }
-function primaryStyle(primaryColor?:string):React.CSSProperties|undefined {
- if(primaryColor===undefined)return undefined;
- const colors=resolvePrimaryColor(primaryColor);
- return {'--hig-action':colors.action,'--hig-focus':colors.focus,'--hig-onAction':colors.onAction,'--hig-button-ink':primaryButtonInk(colors)} as React.CSSProperties;
-}
 /** Adds `--hig-up` / `--hig-down` for a market colour override; without one the style is returned unchanged. */
 function marketStyle(style:React.CSSProperties|undefined,up?:string,down?:string):React.CSSProperties|undefined {
  if(up===undefined&&down===undefined)return style;
@@ -165,10 +159,11 @@ function marketStyle(style:React.CSSProperties|undefined,up?:string,down?:string
 /** Scoped primary and market colour variables for host-owned portals outside the provider's DOM. */
 export function useThemeStyle():React.CSSProperties|undefined {return useContext(ThemeContext).style;}
 /** Resolved sRGB roles for canvas and host-drawn content. CSS retains the default wide-gamut palette. */
-export function useColors():Readonly<Record<keyof typeof nativeSrgb,string>> {const {primaryColor}=useContext(ThemeContext);return useMemo(()=>primaryColor===undefined?nativeSrgb:{...nativeSrgb,...resolvePrimaryColor(primaryColor)},[primaryColor]);}
+export function useColors():Readonly<Record<keyof typeof nativeSrgb,string>> {return useContext(ThemeContext).colors??nativeSrgb;}
 export function useMessageOverrides(){return useContext(MessagesContext);}
+const fullMessages=/* @__PURE__ */ new WeakMap<Readonly<Partial<HIGMessages>>,HIGMessages>();
 /** Complete built-in copy for the nearest HIGProvider: host translations over the English defaults. */
-export function useMessages():HIGMessages{const overrides=useMessageOverrides();return useMemo(()=>Object.keys(overrides).length===0?defaultMessages:{...defaultMessages,...overrides},[overrides]);}
+export function useMessages():HIGMessages{const o=useMessageOverrides();let m=fullMessages.get(o);if(!m){m=Object.keys(o).length?{...defaultMessages,...o}:defaultMessages;fullMessages.set(o,m);}return m;}
 /** Controlled values never silently switch to internal state. `intent: null` commits without provider feedback. */
 export function useControllable<T>(value:T|undefined,initial:T,onChange?: (value:T)=>void,intent:FeedbackIntent|null='selection'):[T,(next:T)=>void]{
  const [internal,setInternal]=useState(initial);const controlled=useRef(value!==undefined).current,last=useRef(initial),warned=useRef(false);

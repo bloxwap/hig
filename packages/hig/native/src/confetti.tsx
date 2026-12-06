@@ -28,24 +28,24 @@ function starWedges(size:number,color:string):ViewStyle[]{
  return fifths.map(fifth=>({position:'absolute',left:height-width/2,top:0,width:0,height:0,borderLeftWidth:width/2,borderRightWidth:width/2,borderBottomWidth:height,borderLeftColor:clear,borderRightColor:clear,borderBottomColor:color,transform:[{translateY:height/2},{rotate:`${fifth*72}deg`},{translateY:-height/2}]}));
 }
 const StarPiece=React.memo(function StarPiece({particle,physics,clock,left,top,color}:{particle:ConfettiParticle;physics:ConfettiPhysics;clock:SharedValue<number>;left:number;top:number;color:string}){
- const box=confettiBox('star',physics),half=box/2;
+ const box=confettiBox('star',physics),half=box/2,originX=left-half,originY=top-half;
  const wedges=useMemo(()=>starWedges(physics.size,color),[physics.size,color]);
  // Stars never rotate or scale, so only translation and opacity are computed each frame.
  const motion=useAnimatedStyle(()=>{
   'worklet';
   const t=clock.value,tr=confettiTravel(physics,t);
-  return {opacity:confettiOpacity(physics,t),transform:[{translateX:left+particle.dx*tr+physics.drift*t-half},{translateY:top+particle.dy*tr+physics.gravity*t-half},{rotate:'0rad'},{scaleX:1},{scaleY:1}]};
+  return {opacity:confettiOpacity(physics,t),transform:[{translateX:originX+particle.dx*tr+physics.drift*t},{translateY:originY+particle.dy*tr+physics.gravity*t},{rotate:'0rad'},{scaleX:1},{scaleY:1}]};
  });
  // The triangles overlap at the centre, so the star fades as one picture, not triangle by triangle.
  return <Reanimated.View needsOffscreenAlphaCompositing style={[styles.piece,{width:box,height:box},motion]}>{wedges.map((wedge,fifth)=><View key={fifth} style={wedge}/>)}</Reanimated.View>;
 });
 const Piece=React.memo(function Piece({particle,physics,clock,left,top,color}:{particle:ConfettiParticle;physics:ConfettiPhysics;clock:SharedValue<number>;left:number;top:number;color:string}){
- const box=confettiBox(particle.shape,physics),half=box/2;
+ const box=confettiBox(particle.shape,physics),half=box/2,originX=left-half,originY=top-half;
  // Transform and opacity only: the view keeps its layout for the whole flight.
  const motion=useAnimatedStyle(()=>{
   'worklet';
   const t=clock.value,pose=confettiPose(particle,physics,t);
-  return {opacity:confettiOpacity(physics,t),transform:[{translateX:left+pose.x-half},{translateY:top+pose.y-half},{rotate:`${pose.rotate}rad`},{scaleX:pose.scaleX},{scaleY:pose.scaleY}]};
+  return {opacity:confettiOpacity(physics,t),transform:[{translateX:originX+pose.x},{translateY:originY+pose.y},{rotate:`${pose.rotate}rad`},{scaleX:pose.scaleX},{scaleY:pose.scaleY}]};
  });
  return <Reanimated.View style={[styles.piece,{width:box,height:box,borderRadius:particle.shape==='circle'?half:0,backgroundColor:color},motion]}/>;
 });
@@ -139,7 +139,7 @@ export function Confetti({trigger,options,style,testID}:ConfettiProps){
  useEffect(()=>{
   hosts.push(host);
   // Only a host that stays out is gone; its promises then resolve.
-  return()=>{const index=hosts.indexOf(host);if(index>=0)hosts.splice(index,1);void Promise.resolve().then(()=>{if(!hosts.includes(host))host.stop();});};
+  return()=>{hosts.splice(hosts.indexOf(host),1);void Promise.resolve().then(()=>{if(!hosts.includes(host))host.stop();});};
  },[host]);
  useEffect(()=>{
   if(ready.current)return;

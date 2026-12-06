@@ -17,6 +17,7 @@ button[data-search-full] {
   border-radius: 9999px;
   background: var(--hig-surface);
   color: var(--hig-muted);
+  transition: background-color var(--hig-motion-duration-fast) var(--hig-motion-easing-standard), color var(--hig-motion-duration-fast) var(--hig-motion-easing-standard);
 }
 
 button[data-search-full]:hover {
@@ -269,3 +270,19 @@ button[data-search-full] kbd {
 .home-shortcut kbd { padding:.125rem .35rem;font-size:.75rem; }
 .home-search-icon { position:relative;width:.875rem;height:.875rem;border:1.5px solid currentColor;border-radius:50%; }
 .home-search-icon::after { content:'';position:absolute;width:.4rem;height:1.5px;bottom:-.12rem;right:-.25rem;background:currentColor;transform:rotate(45deg); }
+
+/* Segmented control (tablist) and hero package install, matching Bloxwap font/sfx docs. */
+.seg { display:inline-flex;flex-wrap:wrap;padding:var(--hig-space-xs);gap:var(--hig-space-xs);border-radius:var(--hig-radius-pill);background:var(--hig-surface);max-width:100%; }
+.seg button { flex:none;min-height:2rem;max-width:100%;padding:var(--hig-space-xs) var(--hig-space-lg);overflow-wrap:anywhere;border:0;border-radius:var(--hig-radius-pill);background:transparent;color:var(--hig-muted);font:600 .875rem/1 var(--hig-font-sans);cursor:pointer;transition:background-color var(--hig-motion-duration-fast) var(--hig-motion-easing-standard),color var(--hig-motion-duration-fast) var(--hig-motion-easing-standard); }
+.seg button:hover { color:var(--hig-text); }
+.seg button[aria-checked='true'],.seg button[aria-selected='true'] { background:var(--hig-nested);color:var(--hig-text); }
+.seg--mono button { font-family:var(--hig-font-mono); }
+.package-install { width:fit-content;max-width:100%;margin:var(--hig-space-xxl) auto 0; }
+.install-command { display:flex;align-items:center;gap:var(--hig-space-lg);min-width:0;margin-top:var(--hig-space-md);padding:var(--hig-space-xs) var(--hig-space-xs) var(--hig-space-xs) var(--hig-space-xl);border-radius:var(--hig-radius-pill);background:var(--hig-surface);font:600 .875rem/1.5 var(--hig-font-mono);text-align:left; }
+.install-prompt { flex:none;color:var(--hig-muted);user-select:none; }
+.install-command code { min-width:0;overflow-wrap:anywhere;user-select:all;font:inherit;background:none;padding:0; }
+.install-command .copy-btn { margin-left:auto;width:var(--hig-button);min-width:var(--hig-button);min-height:var(--hig-button);padding:0; }
+.copy-btn svg { width:1rem;height:1rem; }
+.copy-btn[data-state='ok'] { color:var(--hig-action); }
+.home-intro .install-platforms,.install-platforms { margin:var(--hig-space-md) auto 0;color:var(--hig-muted);font-size:.875rem;line-height:1.5; }
+@media (max-width:600px) { .install-command { gap:var(--hig-space-sm);padding-left:var(--hig-space-lg);font-size:clamp(.75rem,3.4vw,.875rem); } }

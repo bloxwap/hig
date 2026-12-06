@@ -209,9 +209,9 @@ it('reuses host-formatted reels until the displayed digits change',()=>{
 });
 
 it('uses the static reading before requesting reel data for a bidi affix',()=>{
- const parts=jest.spyOn(Intl.NumberFormat.prototype,'formatToParts');
+ const model=jest.spyOn(require('../../packages/hig/native/src/animated-number-model'),'createNumberReelModel');
  mount(example({prefix:'מחיר ',value:2}));update(example({prefix:'מחיר ',value:3}));
- expect(parts).not.toHaveBeenCalled();
+ expect(model).not.toHaveBeenCalled();
  expect(finalText().props.accessibilityLabel).toBe('Price: מחיר 3');
- update(example({prefix:'USD ',value:4}));expect(parts).toHaveBeenCalled();
+ update(example({prefix:'USD ',value:4}));expect(model).toHaveBeenCalled();
 });

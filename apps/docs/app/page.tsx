@@ -1,6 +1,7 @@
 import {SiteFooter} from '@/components/site-footer';
 import {HomeHeader} from '@/components/home-header';
 import {HomeBlockPreview} from '@/components/home-block-preview';
+import {HomeInstallCommand} from '@/components/home-install-command';
 import {basePath} from '@/lib/site';
 import content from '../src/demo-content.json';
 
@@ -39,6 +40,7 @@ export default function Page() {
           <a className="hig-button" href={`${basePath}/docs/guides/installation/`}>Get started</a>
           <a id="explore-components" className="hig-button" data-intent="secondary" href={`${basePath}/docs/catalog/`}>View components</a>
         </div>
+        <HomeInstallCommand/>
       </section>
       <div className="home-gallery-frame">
       <section id="blocks" className="home-gallery" aria-label="Block gallery">

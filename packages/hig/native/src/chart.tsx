@@ -316,7 +316,7 @@ export function AltimeterChart({summary,paused=false,price,feed=bitcoinPrice,hei
    }else if(Math.abs(display-anchor)>40*spacing||trailX(spaces[trail.current],now)>MAX_TRAVEL){
     const nextSpacing=tickSpacingFor(display),nextAnchor=Math.round(display/nextSpacing)*nextSpacing;
     // The new space begins where the tiles of this one end, so the two meet on a tile edge.
-    const space:TrailSpace={t0:Number.isFinite(trail.edge)?trail.edge:spaces[trail.current].t0,p0:nextAnchor,spacing:nextSpacing};
+    const space:TrailSpace={t0:trail.edge,p0:nextAnchor,spacing:nextSpacing};
     pending={spacing:nextSpacing,anchor:nextAnchor,space};
     spaces=trail.current===0?[spaces[0],space]:[space,spaces[1]];told=true;
    }
@@ -507,7 +507,7 @@ export function AltimeterChart({summary,paused=false,price,feed=bitcoinPrice,hei
    bottom=Math.max(bottom,center+piece.top+piece.height+(high-space.p0)/space.spacing*ALTIMETER_TICK_PX);
   };
   for(const tile of drawn.tiles)cover(tile);
-  if(drawn.live)cover(drawn.live);
+  cover(drawn.live!);
   // Room either side for the few milliseconds the UI thread's reading of the tween may differ from this frame's.
   top=Math.max(0,Math.floor(top)-VEIL_MARGIN);bottom=Math.min(height,Math.ceil(bottom)+VEIL_MARGIN);
   return bottom>top?{top,height:bottom-top}:null;
@@ -541,13 +541,12 @@ export function AltimeterChart({summary,paused=false,price,feed=bitcoinPrice,hei
       <LadderTicks rows={ladder.length} left={width-18} top={ladder[0].y} color={colors.muted}/>
       {ladder.map((row,index)=><LadderLabel key={row.tick} y={row.y} label={row.label} hidden={hidden?.[index]??false} right={width-32} color={colors.muted} font={monoFontFamily}/>)}
       {following.map(({level,y})=><TargetLine key={level.id} y={y} width={width} color={level.color??colors.action}/>)}
-      {following.map(({level,labelTop})=>level.label&&labelTop!=null?<TargetLabel key={level.id} top={labelTop} right={width-8} text={targetTexts.get(level.id)??''} color={level.color??colors.action} ground={colors.background}/>:null)}
+      {following.map(({level,labelTop})=>level.label&&labelTop!=null?<TargetLabel key={level.id} top={labelTop} right={width-8} text={targetTexts.get(level.id)!} color={level.color??colors.action} ground={colors.background}/>:null)}
      </>:null;
      // On the GPU the layer needs a box of its own (a RenderEffect draws only inside its view): the band the drawn rows span,
      // with a row to spare each side, and the rows inside it exactly where they were.
      if(GpuLayer&&gpuLadder&&content){
-      let low=Infinity,high=-Infinity;for(const row of ladder){if(row.y<low)low=row.y;if(row.y>high)high=row.y;}
-      const top=low-ALTIMETER_TICK_PX,bottom=high+ALTIMETER_TICK_PX;
+      const top=ladder[0].y-ALTIMETER_TICK_PX,bottom=ladder[ladder.length-1].y+ALTIMETER_TICK_PX;
       // Drive a standard Fabric view on the UI thread. A transform applied directly
       // to the host Expo view can update only on React commits between price ticks.
       return <Reanimated.View key={space} collapsable={false} pointerEvents="none" style={[styles.layer,{width,height},motion]}>
@@ -562,7 +561,7 @@ export function AltimeterChart({summary,paused=false,price,feed=bitcoinPrice,hei
     <Reanimated.View pointerEvents="none" style={[styles.layer,gridMotion]}>
      <Grid width={width} height={height} color={gridInk.color} opacity={gridInk.opacity}/>
     </Reanimated.View>
-    {pinned.map(({level,labelTop})=><TargetLabel key={level.id} top={labelTop} right={width-8} text={targetTexts.get(level.id)??''} color={level.color??colors.action} ground={colors.background}/>)}
+    {pinned.map(({level,labelTop})=><TargetLabel key={level.id} top={labelTop} right={width-8} text={targetTexts.get(level.id)!} color={level.color??colors.action} ground={colors.background}/>)}
     {degen&&!reducedMotion&&mark!==null&&<BurstLayer direction={lastBurst.current?.direction??'up'} color={lastBurst.current?.color??colors.action} progress={burstProgress} x={end+pillWidth/2} y={center} width={pillWidth}/>}
     {mark==null?<View pointerEvents="none" style={[styles.layer,{width,height,alignItems:'center',justifyContent:'center'}]}><Text style={{color:colors.muted}}>{status}</Text></View>:
     /* The pill is a native rounded box, not a canvas, and its figure is native text so its digits can roll. */

@@ -125,7 +125,7 @@ export function OutcomeChart({summary,paused=false,outcomes,feed=championsLeague
  // Outcomes wait for their first price stacked at the bottom; when it arrives, the capsule glides from the stack to its place.
  const arrival=useRef({clock:NaN,priced:new Map<string,boolean>(),at:new Map<string,number>(),moving:new Map<string,{from:number;start:number}>()});
  const settledRest=useRef<number[]|null>(null);
- const place=useRef((_now?:number): number[]=>[]);
+ const place=useRef<(now?:number)=>number[]>(null!);
  place.current=frameTime=>{
   const {shown,rest,scale,reducedMotion}=settings.current,state=arrival.current;
   if(frameTime!==undefined)state.clock=frameTime;
@@ -152,7 +152,7 @@ export function OutcomeChart({summary,paused=false,outcomes,feed=championsLeague
  };
  useLayoutEffect(()=>{settings.current={shown,rest,scale,gridRows,colors,reducedMotion};place.current();});
  useEffect(()=>{
-  const surface=canvas.current,container=box.current;if(!surface||!container)return;
+  const surface=canvas.current!,container=box.current!;
   let context:CanvasRenderingContext2D|null=null;
   try{context=surface.getContext('2d');}catch{/* No canvas: the caption, ladder and capsules remain. */}
   let width=container.clientWidth,sampled=-Infinity;

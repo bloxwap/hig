@@ -151,8 +151,9 @@ export function useColors():HIGColors{return useContext(ColorsContext);}
 export function useColorSpace():HIGColorSpace{return useContext(Context).colorSpace==='display-p3'&&Platform.OS==='ios'?'display-p3':'srgb';}
 export function useBrandColors():Readonly<Record<HIGTableColorRole,string>>{return colorTable(useContext(Context).colorSpace);}
 export function useMessageOverrides(){return useContext(MessagesContext);}
+const fullMessagesCache=new WeakMap<Readonly<Partial<HIGMessages>>,HIGMessages>();
 /** Complete built-in copy for the nearest HIGProvider: host translations over the English defaults. */
-export function useMessages():HIGMessages{const overrides=useMessageOverrides();return useMemo(()=>Object.keys(overrides).length===0?defaultMessages:{...defaultMessages,...overrides},[overrides]);}
+export function useMessages():HIGMessages{const overrides=useMessageOverrides();let full=fullMessagesCache.get(overrides);if(!full){full=Object.keys(overrides).length===0?defaultMessages:{...defaultMessages,...overrides};fullMessagesCache.set(overrides,full);}return full;}
 /** Controlled values never silently switch to internal state. `intent: null` commits without provider feedback. */
 export function useControllable<T>(value:T|undefined,initial:T,onChange?: (value:T)=>void,intent:FeedbackIntent|null='selection'):[T,(next:T)=>void]{
  const [internal,setInternal]=useState(initial);const controlled=useRef(value!==undefined).current,last=useRef(initial),warned=useRef(false);

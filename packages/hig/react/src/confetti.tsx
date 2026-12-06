@@ -45,7 +45,7 @@ function measure(current:Layer):void{
  // Resizing the canvas resets its state, so the scale is set again: pieces are placed in CSS pixels and painted in device pixels.
  current.context.setTransform(ratio,0,0,ratio,0,0);current.stale=false;
 }
-const resized=()=>{if(layer)layer.stale=true;};
+const resized=()=>{layer!.stale=true;};
 function open(zIndex:number):Layer|null{
  const canvas=document.createElement('canvas'),context=paintContext(canvas);if(!context)return null;
  // Decoration: nothing for assistive technology to read.
@@ -56,7 +56,7 @@ function open(zIndex:number):Layer|null{
  return current;
 }
 function close(current:Layer):void{
- if(layer===current)layer=null;
+ layer=null;
  if(current.frame)cancelAnimationFrame(current.frame);current.frame=0;
  window.removeEventListener('resize',resized);current.canvas.remove();
 }
@@ -167,7 +167,7 @@ export function Confetti({trigger,options}:ConfettiProps){
   // together with the provider's own, and the effect below runs once both are in.
   if(systemReducedMotion())setSettled(true);else host.ready=true;
   return()=>{
-   const index=hosts.indexOf(host);if(index>=0)hosts.splice(index,1);
+   hosts.splice(hosts.indexOf(host),1);
    // Only a host that stays out is gone; what it still held is over.
    void Promise.resolve().then(()=>{if(!hosts.includes(host))for(const wait of host.waiting.splice(0))wait.resolve();});
   };

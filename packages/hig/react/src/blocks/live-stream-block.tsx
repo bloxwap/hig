@@ -14,7 +14,6 @@ function ChatService({chat,onDone}:{chat:LiveStreamChatService;onDone:()=>void})
  const {status,labels}=chat;
  const busy=pending||status==='connecting';
  const connect=()=>{
-  if(busy)return;
   setPending(true);
   Promise.resolve().then(()=>chat.onConnect()).then(()=>{setPending(false);onDone();},()=>setPending(false));
  };

@@ -8,10 +8,10 @@ export function createWebSoundAdapter(load:()=>Promise<SfxEngine>=()=>import('@b
  const cancel=()=>{generation++;scope?.abort();scope=undefined;};
  const getEngine=()=>{
   if(defaultEngine){
-   if(!shared){const pending=load();shared=pending.catch(error=>{if(shared===pending)shared=undefined;throw error;});}
+   if(!shared){const pending=load().catch(error=>{if(shared===pending)shared=undefined;throw error;});shared=pending;}
    return shared;
   }
-  if(!local){const pending=load();local=pending.catch(error=>{if(local===pending)local=undefined;throw error;});}
+  if(!local){const pending=load().catch(error=>{if(local===pending)local=undefined;throw error;});local=pending;}
   return local;
  };
  return {capability:{available:typeof window!=='undefined',mechanism:'web-audio',observed:false,reason:'Shared engine with per-root abort where supported; API readiness is not observed playback'},
