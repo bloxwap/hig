@@ -35,7 +35,7 @@
 #nd-page .prose{line-height:1.75}
 
 #nd-page .group\/heading > button,
-#nd-page figure.shiki button[aria-live] { min-width:44px;min-height:44px; }
+#nd-page figure.shiki button[aria-live] { min-width:var(--docs-target-size);min-height:var(--docs-target-size); }
 #nd-page .group\/heading > button:focus-visible { opacity:1;transition:none; }
 @media (hover:none) {
  #nd-page .group\/heading > button { opacity:1; }
