@@ -1,0 +1,19 @@
+{
+  "name": "nvda-drop",
+  "provenance": "synthetic",
+  "coin": "xyz:NVDA",
+  "durationMs": 6000,
+  "stepMs": 50,
+  "path": [
+    { "t": 0, "p": 180 },
+    { "t": 1000, "p": 180, "ease": "linear" },
+    { "t": 4000, "p": 161, "ease": "ease" }
+  ],
+  "noise": { "bps": 4, "seed": 3 },
+  "ticks": { "meanMs": 520, "burst": 0.4 },
+  "events": [
+    { "t": 400, "do": "open", "side": "short" },
+    { "t": 5000, "do": "close" }
+  ],
+  "demo": { "balanceUsd": 1000, "notionalUsd": 1000 }
+}

@@ -1,0 +1,19 @@
+{
+  "name": "btc-long",
+  "provenance": "synthetic",
+  "coin": "BTC",
+  "durationMs": 20000,
+  "stepMs": 50,
+  "path": [
+    { "t": 0, "p": 64000 },
+    { "t": 5000, "p": 64090, "ease": "ease" },
+    { "t": 8000, "p": 64040, "ease": "ease" },
+    { "t": 15000, "p": 64420, "ease": "spring" }
+  ],
+  "noise": { "bps": 1.5, "seed": 7 },
+  "events": [
+    { "t": 1500, "do": "open", "side": "long" },
+    { "t": 17500, "do": "close" }
+  ],
+  "demo": { "balanceUsd": 1000, "notionalUsd": 1000 }
+}

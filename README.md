@@ -72,7 +72,7 @@ For stable citations, use the installed HIG version, chapter anchor, and an immu
 
 ## Development
 
-This is a Bun workspace requiring Node.js 24 or newer. The published package lives in [`packages/hig`](packages/hig), documentation in [`apps/docs`](apps/docs), and test consumers in [`fixtures`](fixtures).
+This is a Bun workspace requiring Node.js 24 or newer. The published package lives in [`packages/hig`](packages/hig), documentation in [`apps/docs`](apps/docs), and test consumers in [`fixtures`](fixtures). [`scripts/tape`](scripts/tape) records scripted trade videos of the real web app (an entry, an exit and the payout, with the app's sounds): `npm run tape` from a script, or `npm run tape:studio` for a local page that edits and records them.
 
 ```sh
 bun install --frozen-lockfile
