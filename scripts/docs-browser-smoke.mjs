@@ -5,6 +5,15 @@ import AxeBuilder from '@axe-core/playwright';
 import assert from 'node:assert/strict';
 import {writeFileSync,readFileSync} from 'node:fs';
 import {selectHIGOption} from './select-option.mjs';
+const shellTargetSelectors=['button[data-search-full]','#nd-subnav > a','#nd-subnav button','#nd-sidebar a[data-active]','#nd-sidebar button[aria-expanded]','[data-toc-popover-trigger]','.docs-page-links > a','.component-link','.example-links a','.example-toolbar .hig-input','.example-platforms > div > [role=tablist] > .hig-button','.example-frame > div > [role=tablist] > .hig-button','.code-toolbar .hig-button','#nd-page figure.shiki button[aria-live]','.seg button','.install-command .copy-btn','.home-header a','.home-header button','.home-intro-actions > .hig-button','.footer-col a'];
+async function assertShellTargets(page,selectors=shellTargetSelectors,minimum=44){
+ const failures=await page.evaluate(({selectors,minimum})=>selectors.flatMap(selector=>[...document.querySelectorAll(selector)].flatMap(element=>{
+  if(!element.getClientRects().length||element.closest('[hidden],[inert]')||getComputedStyle(element).visibility==='hidden')return [];
+  const rect=element.getBoundingClientRect();
+  return rect.width+0.01>=minimum&&rect.height+0.01>=minimum?[]:[{selector,text:element.textContent?.trim().slice(0,60),width:rect.width,height:rect.height,minimum}];
+ })),{selectors,minimum});
+ assert.deepEqual(failures,[]);
+}
 const stage=process.argv[2]??'m4';
 const browser=await chromium.launch({...(process.env.HIG_CHROME?{executablePath:process.env.HIG_CHROME}:{}),args:['--no-sandbox','--disable-dev-shm-usage'],headless:true});
 try{
@@ -23,6 +32,9 @@ for(const entry of catalog.filter(entry=>entry.family==='blocks')){
 }
 
 assert.equal(await page.evaluate(()=>{const control=document.querySelector('.hig-button');const configured=getComputedStyle(document.documentElement).getPropertyValue('--font-bloxwap-sans').trim().split(',')[0].replaceAll('"','').trim();return !!control&&!!configured&&getComputedStyle(control).fontFamily.replaceAll('"','').includes(configured);}),true,'HIG controls must use the shipped Next Bloxwap face, not the host fallback font');
+assert.equal(await page.locator('button[data-search-full]').evaluate(el=>getComputedStyle(el).fontSize),'14px');
+assert.equal(await page.locator('button[data-search-full] kbd').first().evaluate(el=>{const rect=el.getBoundingClientRect();return rect.width>=24&&rect.height===24;}),true);
+await assertShellTargets(page);
 await page.screenshot({path:`evidence/${stage}-landing-desktop.png`,fullPage:true});
 assert.equal(await page.locator('#playground, a[href$="#playground"]').count(),0);
 await page.setViewportSize({width:390,height:844});
@@ -33,13 +45,18 @@ await page.locator('#nd-sidebar-mobile').getByRole('link',{name:'Component catal
 await page.getByRole('heading',{name:'Component catalog',exact:true}).waitFor();
 assert.equal(await page.locator('.component-link').count(),catalog.length,'Every component remains reachable from the grouped catalog');
 for(const entry of catalog)assert.equal(await page.locator(`.component-link[href$="/docs/${entry.route}/"]`).count(),1,entry.name);
+await assertShellTargets(page);
 await page.screenshot({path:`evidence/${stage}-catalog-mobile.png`,fullPage:true});
 await page.setViewportSize({width:1440,height:1000});
 await settleLayout();
+await assertShellTargets(page);
 await page.screenshot({path:`evidence/${stage}-catalog-desktop.png`,fullPage:true});
 await page.setViewportSize({width:390,height:844});
 await page.goto(origin+'docs/',{waitUntil:'networkidle'});
 await page.getByRole('button',{name:/search/i}).first().click();
+await assertShellTargets(page,['.search-header input','.search-header button']);
+await page.getByRole('dialog').getByRole('combobox',{name:'Search',exact:true}).focus();
+assert.equal(await page.evaluate(()=>{const input=document.querySelector('.search-header input');const header=document.querySelector('.search-header');return document.activeElement===input&&getComputedStyle(input).outlineStyle==='none'&&getComputedStyle(header).boxShadow!=='none';}),true,'Search input keeps a visible rounded-header focus treatment');
 await page.getByRole('dialog').getByRole('combobox',{name:'Search',exact:true}).fill('precision');
 await page.getByRole('dialog').getByRole('option').first().waitFor();
 await page.getByRole('dialog').getByRole('option').first().click();
@@ -65,10 +82,15 @@ await selectHIGOption(page,'Example state','Busy');
 assert.equal(await page.getByRole('button',{name:'Review order',exact:false}).isDisabled(),true);
 await page.getByRole('tab',{name:'Code',exact:true}).click();
 await page.waitForFunction(()=>document.querySelector('.example-frame code')?.textContent.includes('busy=true'));
+assert.equal(await page.locator('.code-toolbar .hig-button').count(),1);
+await assertShellTargets(page,['.code-toolbar .hig-button']);
 await page.getByRole('tab',{name:'Preview',exact:true}).click();
 await selectHIGOption(page,'Example state','Default');
+await assertShellTargets(page);
 assert.equal(await page.getByRole('link',{name:'View source',exact:true}).getAttribute('href'),'https://github.com/bloxwap/hig/blob/main/docs/components/actions-surfaces.md');
 await page.evaluate(()=>{document.documentElement.style.fontSize='200%';});
+assert.equal(await page.locator('.example-toolbar .hig-input').evaluate(el=>el.getBoundingClientRect().height>=80),true,'Example state keeps its scalable 200% target');
+assert.equal(await page.locator('.example-links a').first().evaluate(el=>el.getBoundingClientRect().height>=64),true,'Example states keep their scalable 200% targets');
 const enlargedLayout=await page.evaluate(()=>({width:innerWidth,scrollWidth:document.documentElement.scrollWidth,overflow:[...document.querySelectorAll('body *')].filter(e=>e.getBoundingClientRect().right>innerWidth+1).map(e=>({tag:e.tagName,className:e.className,text:e.textContent?.slice(0,60)}))}));
 assert.equal(enlargedLayout.scrollWidth<=enlargedLayout.width,true,JSON.stringify(enlargedLayout));
 await page.evaluate(()=>{document.documentElement.style.fontSize='';});
@@ -98,10 +120,29 @@ assert.deepEqual((await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wca
 await page.evaluate(()=>{document.documentElement.style.fontSize='';});
 await page.setViewportSize({width:1440,height:1000});
 await page.goto(origin+'docs/guides/installation/',{waitUntil:'networkidle'});
+await assertShellTargets(page);
 await page.screenshot({path:`evidence/${stage}-guide-desktop.png`,fullPage:true});
 await page.goto(origin,{waitUntil:'networkidle'});await page.setViewportSize({width:390,height:844});
 await page.screenshot({path:`evidence/${stage}-landing-mobile.png`,fullPage:true});
-writeFileSync(`evidence/${stage}-browser.json`,JSON.stringify({version:workspaceVersion,browser:await browser.version(),checks:['all generated production routes/base-safe assets','200% text without viewport overflow','source links target existing main branch','controls use the shipped Bloxwap font face',`production ${basePath}/ base`,'direct component deep link','mobile navigation/search','landing block gallery and navigation','busy/default states','keyboard-capable previews','no overflow or page errors','axe serious/critical check'],violations,physicalNative:'not observed; runnable Expo gallery only'},null,2)+'\n');
+await page.setViewportSize({width:320,height:720});
+assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'Landing fits a 320px viewport');
+await page.setViewportSize({width:390,height:844});
+await page.evaluate(()=>{document.documentElement.style.fontSize='200%';});
+assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'Landing fits a 390px viewport at 200% text');
+await assertShellTargets(page);
+await page.evaluate(()=>{document.documentElement.style.fontSize='';});
+const touchContext=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true,reducedMotion:'reduce'});
+const touchPage=await touchContext.newPage();touchPage.setDefaultTimeout(120000);touchPage.on('pageerror',e=>errors.push(e.message));
+for(const route of ['','docs/catalog/','docs/components/button/']){
+ await touchPage.goto(origin+route,{waitUntil:'networkidle'});await touchPage.evaluate(()=>document.fonts.ready);
+ assert.equal(await touchPage.evaluate(()=>matchMedia('(pointer: coarse)').matches),true);
+ await assertShellTargets(touchPage,shellTargetSelectors,48);
+}
+await touchPage.getByRole('button',{name:/search/i}).first().click();
+await assertShellTargets(touchPage,['.search-header input','.search-header button'],48);
+await touchContext.close();
+assert.deepEqual(errors,[]);
+writeFileSync(`evidence/${stage}-browser.json`,JSON.stringify({version:workspaceVersion,browser:await browser.version(),checks:['all generated production routes/base-safe assets','320px landing and 200% text without viewport overflow','source links target existing main branch','controls use the shipped Bloxwap font face',`production ${basePath}/ base`,'direct component deep link','mobile navigation/search','44px docs shell targets and 48px coarse-pointer targets','landing block gallery and navigation','busy/default states','keyboard-capable previews','no overflow or page errors','axe serious/critical check'],violations,physicalNative:'not observed; runnable Expo gallery only'},null,2)+'\n');
 console.log('Docs browser: landing gallery, deep links, mobile/search, code, states, accessibility and screenshots passed');
 
 }finally{await browser.close();}
