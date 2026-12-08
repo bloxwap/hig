@@ -18,6 +18,7 @@
     "**/.expo/**",
     "**/.next/**",
     "**/.source/**",
+    "tools/price-replay/client/main.ts",
     "**/out/**",
     ".local/**",
     "artifacts/**",

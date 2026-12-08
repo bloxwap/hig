@@ -72,7 +72,7 @@ For stable citations, use the installed HIG version, chapter anchor, and an immu
 
 ## Development
 
-This is a Bun workspace requiring Node.js 24 or newer. The published package lives in [`packages/hig`](packages/hig), documentation in [`apps/docs`](apps/docs), and test consumers in [`fixtures`](fixtures).
+This is a Bun workspace requiring Node.js 24 or newer. The published package lives in [`packages/hig`](packages/hig), documentation in [`apps/docs`](apps/docs), and test consumers in [`fixtures`](fixtures). [`tools/price-replay`](tools/price-replay) holds the price-to-MP4 replay renderer, copied from the monorepo's share worker. It is not a workspace and is not published; its README covers status and tests.
 
 ```sh
 bun install --frozen-lockfile
