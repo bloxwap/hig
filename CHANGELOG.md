@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Add `scripts/tape`, copied from the monorepo: `npm run tape` records the web app's trade screen while a scripted price plays, taps UP or DOWN and CLOSE, and writes an MP4 with the app's sounds (payout chimes, win cue, toast and confetti). The app runs logged out, in Demo, so nothing trades. `npm run tape:studio` is a local page that builds the script with presets, a keyframe table, a draggable chart and Hyperliquid's live price, records it with the same recorder, and plays the result. The package is unchanged.
 - Native `AltimeterChart` places target labels on the UI thread, in the same display frame as their lines. A label held at a `targetLabelInsets` edge or by a neighbouring label no longer drifts with the ladder between React frames and snaps back; a label beside its line stays on the line's device pixel, and the hand-over between the two is continuous. Labels have their own layers above the ladder, so the ladder's motion blur no longer smears them, and a target line is drawn from four rows outside the chart. `@bloxwap/hig/chart/altimeter-core` adds `targetLabelTops` and `targetLayout().labels()` for renderers that move lines between layouts. The web chart is unchanged.
 
 ## 0.12.0

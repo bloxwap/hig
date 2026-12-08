@@ -1,0 +1,128 @@
+import assert from 'node:assert/strict';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { request } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { after, before, describe, test } from 'node:test';
+import { createStudioServer, recordOptions } from './server.mjs';
+
+const script = {
+  name: 'studio-test',
+  provenance: 'synthetic',
+  coin: 'BTC',
+  durationMs: 4000,
+  path: [{ t: 0, p: 64000 }, { t: 3000, p: 64300 }],
+  events: [{ t: 500, do: 'open', side: 'long' }, { t: 3500, do: 'close' }],
+};
+
+describe('tape studio server', () => {
+  let server;
+  let base;
+  let outDir;
+  let release;
+  const recorded = [];
+
+  before(async () => {
+    outDir = await mkdtemp(join(tmpdir(), 'tape-studio-'));
+    // A fake recorder: holds until released, then writes a stand-in MP4 where the real one would go.
+    const record = async (options) => {
+      recorded.push(options);
+      options.log('recording');
+      await new Promise((resolve) => {
+        release = resolve;
+      });
+      await writeFile(options.out, 'mp4');
+      return { out: options.out, poster: options.out.replace(/\.mp4$/, '.jpg') };
+    };
+    server = createStudioServer({ port: 0, outDir, record });
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const { port } = server.address();
+    // Host and Origin checks are keyed to the port the server was created with.
+    server.close();
+    server = createStudioServer({ port, outDir, record });
+    await new Promise((resolve) => server.listen(port, '127.0.0.1', resolve));
+    base = `http://127.0.0.1:${port}`;
+  });
+  after(async () => {
+    server.close();
+    await rm(outDir, { recursive: true, force: true });
+  });
+
+  const post = (path, body, origin = base) =>
+    fetch(`${base}${path}`, { method: 'POST', headers: { 'content-type': 'application/json', origin }, body: JSON.stringify(body) });
+
+  test('serves the page and the examples', async () => {
+    const page = await fetch(`${base}/`);
+    assert.equal(page.status, 200);
+    assert.match(await page.text(), /Tape studio/);
+    const examples = await (await fetch(`${base}/api/examples`)).json();
+    assert.ok(examples.examples.some((e) => e.file === 'btc-long.json'));
+    assert.deepEqual(examples.devices, ['iphone-17-pro', 'story', 'iphone-air']);
+  });
+
+  test('compiles a script into a preview, and reports what the parser refuses', async () => {
+    const ok = await (await post('/api/compile', { script })).json();
+    assert.equal(ok.ok, true);
+    assert.equal(ok.points[0][0], 0);
+    assert.equal(ok.points.at(-1)[0], script.durationMs / 50);
+    assert.ok(ok.high >= ok.low);
+    const bad = await (await post('/api/compile', { script: { ...script, provenance: 'real' } })).json();
+    assert.deepEqual(bad, { ok: false, error: 'script: provenance must be "synthetic"' });
+  });
+
+  test('refuses other origins and other host names', async () => {
+    assert.equal((await post('/api/compile', { script }, 'https://example.com')).status, 403);
+    assert.equal((await post('/api/compile', { script }, 'null')).status, 403);
+    // fetch drops a Host header, so this one goes through node:http.
+    const status = await new Promise((resolve, reject) => {
+      const req = request(`${base}/`, { headers: { host: 'attacker.example' } }, (res) => {
+        res.resume();
+        resolve(res.statusCode);
+      });
+      req.on('error', reject);
+      req.end();
+    });
+    assert.equal(status, 421);
+  });
+
+  test('records one tape at a time and serves the result', async () => {
+    const started = await (await post('/api/record', { script, options: { fps: 30, tailMs: 1000 } })).json();
+    assert.equal(started.ok, true);
+    assert.equal((await post('/api/record', { script })).status, 409);
+    assert.equal(recorded[0].url, 'https://bloxwap.app');
+    assert.equal(recorded[0].headed, false);
+    assert.equal((await (await fetch(`${base}/api/record/${started.id}`)).json()).state, 'running');
+
+    release();
+    let job;
+    for (let i = 0; i < 50; i += 1) {
+      job = await (await fetch(`${base}/api/record/${started.id}`)).json();
+      if (job.state !== 'running') break;
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    assert.equal(job.state, 'done');
+    assert.match(job.file, /^studio-test-[a-z0-9]+\.mp4$/);
+    const video = await fetch(`${base}/api/record/${started.id}/video`);
+    assert.equal(video.headers.get('content-type'), 'video/mp4');
+    assert.equal(await video.text(), 'mp4');
+  });
+
+  test('rejects a script or options the recorder cannot use', async () => {
+    assert.equal((await post('/api/record', { script: { ...script, coin: 'not a coin' } })).status, 400);
+    assert.equal((await post('/api/record', { script, options: { device: 'pixel' } })).status, 400);
+  });
+});
+
+describe('studio recording options', () => {
+  test('fills defaults and keeps only the app origin', () => {
+    assert.deepEqual(recordOptions({}), { url: 'https://bloxwap.app', device: 'iphone-17-pro', fps: 30, tailMs: 4000, leadInMs: 6000, audio: true });
+    assert.equal(recordOptions({ url: 'http://localhost:3000/trade/BTC' }).url, 'http://localhost:3000');
+    assert.equal(recordOptions({ audio: false }).audio, false);
+  });
+
+  test('refuses other protocols and out-of-range numbers', () => {
+    assert.throws(() => recordOptions({ url: 'file:///etc/passwd' }), /http or https/);
+    assert.throws(() => recordOptions({ fps: 120 }), /fps/);
+    assert.throws(() => recordOptions({ tailMs: -1 }), /tailMs/);
+  });
+});
