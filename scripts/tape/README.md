@@ -7,12 +7,13 @@ chimes while P&L climbs, the tap and win cues), plus a poster JPEG.
 
 ```sh
 npm run tape -- --script scripts/tape/examples/btc-long.json
-# → artifacts/tape/btc-long.mp4 (1206×2622, the iPhone 17 Pro's screen, 30 fps) and artifacts/tape/btc-long.jpg
+# → artifacts/tape/btc-long.mp4 (1206×2622, the iPhone 17 Pro's screen, 120 fps) and artifacts/tape/btc-long.jpg
 npm run tape -- --script my.json --url http://localhost:3000 --device story --headed  # 1080×1920 (9:16)
 ```
 
 Needs `ffmpeg` on PATH and the Playwright Chromium that `playwright-core` (a HIG dev dependency through Playwright)
-resolves. A 20 s script takes about 90 s end to end.
+resolves. Each frame is rendered on its own (see Capture below), so a 24 s take at 120 fps takes about
+5½ minutes on an M-series Mac; `--live` records in real time instead, for drafts.
 
 Copied on 2026-12-08 from the monorepo's `tooling/scripts/tape/`, unchanged apart from paths, so it can grow a
 UI here. `npm run tape:studio` is that UI (see Studio below).
@@ -31,10 +32,27 @@ without editing JSON:
   `artifacts/tape/studio/`. **Download script** saves the JSON for `npm run tape`, and
   **Copy CLI command** copies the matching command.
 
-The studio records with a 4 s tail by default (the CLI uses 1.5 s), so the payout toast and
-confetti stay on screen. It records one tape at a time. The server listens on 127.0.0.1 only and
+The studio records at 120 fps with a 4 s tail by default (the CLI uses 1.5 s), so the payout toast
+and confetti stay on screen. Its **Fast draft** box is `--live`. It records one tape at a time. The server listens on 127.0.0.1 only and
 refuses requests whose `Host` or `Origin` is not the studio itself, because a request launches a
 browser and writes files. `--port` and `--out` change the port and the output folder.
+
+## Capture
+
+By default tape owns the page's clock (`clock.mjs`, installed before any app code). While the app
+loads, the clock follows real time. When recording starts it stops, and each frame moves it forward
+by exactly 1/fps: due timers run, animation-frame callbacks run once, and every CSS and Web Animation
+is seeked to the new time. Then the frame is screenshotted. Each frame is a distinct moment, evenly
+spaced, however long the screenshot takes, so 120 fps is real 120 fps. Taps are touches at the
+control's center, sent on the frame they fall on.
+
+The app's `AudioContext` becomes an `OfflineAudioContext` on the same clock. Sounds are scheduled into
+it as they play and rendered after the last frame, so each cue lines up with the frame that caused
+it. Chrome's own frame control (`HeadlessExperimental.beginFrame`) would do this natively, but it is
+not supported on macOS.
+
+`--live` uses the DevTools screencast and records page audio with a MediaRecorder in real time
+instead. It is about four times faster and judders.
 
 ## How it works
 
@@ -70,7 +88,8 @@ The run:
    the real market, the run fails rather than recording it.
 3. Idle on the first keyframe for `--lead-in` ms, so the chart's history is the tape's own. An
    untrusted `pointerdown` wakes the app's AudioContext first, or the first tap would be silent.
-4. Start the DevTools screencast, call `window.__tape.start()`, and tap at each event's time.
+4. Stop the page clock (or, with `--live`, start the screencast), call `window.__tape.start()`, and
+   step frame by frame, tapping on each event's frame.
 5. Trim to the start stamp and encode a constant-frame-rate MP4 from Chromium's frame timestamps.
 
 ## Script format
@@ -132,13 +151,13 @@ vertical wall. At 40×, +0.65% on the price is about +26% on the position.
 - `compile.mjs`: keyframes → bids on the tick grid (easing + seeded Brownian bridge).
 - `inject.mjs`: the page-side rewriter (self-contained; serialized into the page).
 - `audio-tap.mjs`: the page-side sound recorder (self-contained).
-- `record.mjs`: browser, taps, screencast, ffmpeg.
+- `record.mjs`: browser, taps, frame capture, ffmpeg.
+- `clock.mjs`: the page's virtual clock (timers, animation frames, CSS and Web Animations, Web Audio) for frame-exact capture.
 - `cli.mjs`: arguments.
 - `studio/`: the local studio page (`server.mjs`, `index.html`, `studio.js`, `studio.css`) and its tests.
 - `tape.test.mjs`: unit tests. `npm run test:tape` runs them with the studio's.
 
 ## Known limits
 
-- Capture runs in real time at about 30–35 fps, so output defaults to 30 fps. `--fps 60`
-  duplicates frames; true 60 fps needs virtual-time capture.
+- `--live` capture runs in real time at about 30–35 uneven fps; asking it for more frames only duplicates them.
 - Web only. The mobile app's screenshot build freezes prices and can't play a tape as it stands.

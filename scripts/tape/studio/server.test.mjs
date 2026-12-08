@@ -115,14 +115,15 @@ describe('tape studio server', () => {
 
 describe('studio recording options', () => {
   test('fills defaults and keeps only the app origin', () => {
-    assert.deepEqual(recordOptions({}), { url: 'https://bloxwap.app', device: 'iphone-17-pro', fps: 30, tailMs: 4000, leadInMs: 6000, audio: true });
+    assert.deepEqual(recordOptions({}), { url: 'https://bloxwap.app', device: 'iphone-17-pro', fps: 120, tailMs: 4000, leadInMs: 6000, audio: true, live: false });
+    assert.equal(recordOptions({ live: true }).live, true);
     assert.equal(recordOptions({ url: 'http://localhost:3000/trade/BTC' }).url, 'http://localhost:3000');
     assert.equal(recordOptions({ audio: false }).audio, false);
   });
 
   test('refuses other protocols and out-of-range numbers', () => {
     assert.throws(() => recordOptions({ url: 'file:///etc/passwd' }), /http or https/);
-    assert.throws(() => recordOptions({ fps: 120 }), /fps/);
+    assert.throws(() => recordOptions({ fps: 480 }), /fps/);
     assert.throws(() => recordOptions({ tailMs: -1 }), /tailMs/);
   });
 });

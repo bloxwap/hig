@@ -15,7 +15,8 @@ const USAGE = `Usage: npm run tape -- --script <file.json> [options]
   --url <origin>      web app origin (default https://bloxwap.app; http://localhost:3000 for dev)
   --out <path>        output MP4 (default artifacts/tape/<name>.mp4)
   --device <name>     ${Object.keys(DEVICES).join(' | ')} (default iphone-17-pro = 1206×2622)
-  --fps <n>           output frame rate (default 30)
+  --fps <n>           output frame rate (default 120); every frame is a distinct moment
+  --live              capture in real time with the screencast: fast, but ~30 uneven fps (drafts)
   --lead-in <ms>      idle time on the start price before recording (default 6000)
   --tail <ms>         extra time recorded after durationMs (default 1500)
   --headed            show the browser
@@ -30,7 +31,8 @@ async function main() {
       url: { type: 'string', default: 'https://bloxwap.app' },
       out: { type: 'string' },
       device: { type: 'string', default: 'iphone-17-pro' },
-      fps: { type: 'string', default: '30' },
+      fps: { type: 'string', default: '120' },
+      live: { type: 'boolean', default: false },
       'lead-in': { type: 'string', default: '6000' },
       tail: { type: 'string', default: '1500' },
       headed: { type: 'boolean', default: false },
@@ -67,7 +69,8 @@ async function main() {
     url: values.url,
     out: values.out ?? `artifacts/tape/${script.name}.mp4`,
     device: /** @type {keyof typeof DEVICES} */ (values.device),
-    fps: number('fps') || 30,
+    fps: Math.min(240, number('fps') || 120),
+    live: values.live,
     leadInMs: number('lead-in'),
     tailMs: number('tail'),
     headed: values.headed,

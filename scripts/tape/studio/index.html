@@ -84,10 +84,12 @@
         </div>
         <div class="row">
           <label>Frame <select id="device"></select></label>
-          <label>FPS <input id="fps" type="number" min="1" max="60" step="1"></label>
+          <label>FPS <input id="fps" type="number" min="1" max="240" step="1"></label>
           <label>Tail (s) <input id="tail" type="number" min="0" max="15" step="0.5"></label>
           <label class="check"><input id="audio" type="checkbox"> Sound</label>
+          <label class="check"><input id="live" type="checkbox"> Fast draft</label>
         </div>
+        <p class="hint">Each frame is rendered on its own, so 120 fps is smooth but takes about 13 s of work per second of video. Fast draft records in real time at about 30 uneven fps.</p>
       </details>
     </form>
 

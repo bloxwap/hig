@@ -1,7 +1,14 @@
 // Drive the web app in a phone-sized headless Chromium, play a compiled tape into it, tap the real
-// UP / DOWN / CLOSE controls at the scripted times, and capture the screen with the DevTools
-// screencast. Frames are captured in real time and stamped by Chromium; ffmpeg turns them into a
-// constant-frame-rate H.264 MP4.
+// UP / DOWN / CLOSE controls at the scripted times, and capture the screen; ffmpeg turns the frames
+// into a constant-frame-rate H.264 MP4.
+//
+// Two capture modes:
+//   exact (default) — clock.mjs takes over the page's time. Each frame advances it by exactly 1/fps
+//         and is then screenshotted, so every frame is a distinct, evenly spaced moment at any frame
+//         rate (120 fps included). Taps land on their frame, and the sounds are rendered offline on
+//         the same clock. Slower than real time: about 0.15 s of work per frame at 1206×2622.
+//   live  — the DevTools screencast in real time (audio-tap.mjs for sound). Fast, but Chromium
+//         delivers ~30 uneven frames a second, so motion judders; use it for drafts.
 
 import { spawn } from 'node:child_process';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
@@ -9,6 +16,7 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { installAudioTap } from './audio-tap.mjs';
+import { installClock } from './clock.mjs';
 import { installTape } from './inject.mjs';
 
 const require = createRequire(import.meta.url);
@@ -116,6 +124,63 @@ export function muxArgs(o) {
 }
 
 /**
+ * Frame-exact capture on the page's virtual clock (clock.mjs). Frame i shows tape time i/fps. Taps are
+ * touches at the control's center, sent just before the frame they fall on.
+ * @param {{ page: any, context: any, script: import('./script.mjs').TapeScript, tailMs: number, fps: number, workDir: string, audio: boolean, log: (line: string) => void }} o
+ */
+async function captureExact({ page, context, script, tailMs, fps, workDir, audio, log }) {
+  const framesDir = join(workDir, 'frames');
+  await mkdir(framesDir, { recursive: true });
+  const cdp = await context.newCDPSession(page);
+  const stepMs = 1000 / fps;
+  const totalMs = script.durationMs + tailMs;
+  const count = Math.round((totalMs / 1000) * fps);
+  const startVirtual = await page.evaluate(() => {
+    const w = /** @type {any} */ (window);
+    w.__clock.manual();
+    w.__tape.start();
+    return w.__clock.now();
+  });
+  log(`recording ${totalMs} ms frame by frame: ${count} frames at ${fps} fps`);
+  const pending = [...script.events].sort((a, b) => a.t - b.t);
+  /** @type {{ file: string, ts: number }[]} */
+  const frames = [];
+  const writes = [];
+  const began = Date.now();
+  for (let i = 0; i < count; i += 1) {
+    const t = i * stepMs;
+    while (pending.length && pending[0].t <= t) {
+      const event = /** @type {any} */ (pending.shift());
+      const name = event.do === 'open' ? OPEN_LABEL[event.side] : 'CLOSE';
+      const box = await page.getByRole('button', { name, exact: true }).boundingBox({ timeout: 3_000 }).catch(() => null);
+      if (!box) throw new Error(`${name} at ${event.t} ms: the control is not on screen`);
+      await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+      log(`  ${String(event.t).padStart(6)} ms  tapped ${name} (frame ${i})`);
+    }
+    if (i > 0) await page.evaluate((ms) => /** @type {any} */ (window).__clock.step(ms), stepMs);
+    const { data } = await cdp.send('Page.captureScreenshot', { format: 'jpeg', quality: 92, optimizeForSpeed: true });
+    const file = join(framesDir, `f${String(i).padStart(6, '0')}.jpg`);
+    frames.push({ file, ts: i / fps });
+    writes.push(writeFile(file, Buffer.from(data, 'base64')));
+    if (i > 0 && i % (fps * 5) === 0) log(`  ${(t / 1000).toFixed(0)} s of ${(totalMs / 1000).toFixed(0)} captured (${((Date.now() - began) / 1000).toFixed(0)} s so far)`);
+  }
+  await Promise.all(writes);
+  log(`captured ${count} frames in ${((Date.now() - began) / 1000).toFixed(0)} s`);
+  let audioPath = null;
+  if (audio) {
+    const sound = await page.evaluate(([from, ms]) => /** @type {any} */ (window).__clock.renderAudio(from, ms), [startVirtual, totalMs]);
+    if (sound) {
+      audioPath = join(workDir, 'audio.wav');
+      await writeFile(audioPath, Buffer.from(sound.base64, 'base64'));
+      log(`rendered the app's sounds offline (${sound.contexts} context${sound.contexts === 1 ? '' : 's'})`);
+    } else {
+      log('the page played no audio: the MP4 gets a silent track');
+    }
+  }
+  return { frames, audioPath };
+}
+
+/**
  * @param {{
  *   script: import('./script.mjs').TapeScript,
  *   tape: import('./compile.mjs').CompiledTape,
@@ -128,6 +193,7 @@ export function muxArgs(o) {
  *   headed: boolean,
  *   keepFrames: boolean,
  *   audio: boolean,
+ *   live?: boolean,
  *   log: (line: string) => void,
  * }} options
  */
@@ -155,8 +221,11 @@ export async function recordTape(options) {
     // PostHog's own hosts only: a URL match would also block the app's chunk that bundles
     // posthog-js (dev chunk names spell it out), and the app would never boot.
     await context.route((url) => url.hostname.includes('posthog'), (route) => route.abort());
+    const exact = !options.live;
+    // Generous room for the page's load before the tape: the offline soundtrack starts at page load.
+    if (exact) await context.addInitScript(installClock, { audio: options.audio, audioSeconds: 300 + (leadInMs + script.durationMs + tailMs) / 1000 });
     await context.addInitScript(seedStorage, script.demo);
-    if (options.audio) await context.addInitScript(installAudioTap);
+    if (options.audio && !exact) await context.addInitScript(installAudioTap);
     await context.addInitScript(installTape, { ...tape, hosts: HL_HOSTS, idleBps: Math.max(1, script.noise.bps / 2) });
     const page = await context.newPage();
     const pageErrors = [];
@@ -200,6 +269,19 @@ export async function recordTape(options) {
       await page.evaluate(() => window.dispatchEvent(new PointerEvent('pointerdown')));
     }
     await page.waitForTimeout(leadInMs);
+
+    if (exact) {
+      const result = await captureExact({ page, context, script, tailMs, fps, workDir, audio: options.audio, log });
+      if (pageErrors.length) log(`page errors during the run:\n  ${pageErrors.slice(0, 5).join('\n  ')}`);
+      const durationSec = result.frames.length / fps;
+      const listPath = join(workDir, 'frames.ffconcat');
+      await writeFile(listPath, concatList(result.frames, 0, durationSec));
+      await mkdir(dirname(out), { recursive: true });
+      await run('ffmpeg', muxArgs({ listPath, audioPath: result.audioPath, offsetMs: 0, durationSec, fps, width, height, out, withAudio: options.audio }));
+      const poster = out.replace(/\.mp4$/i, '') + '.jpg';
+      await run('ffmpeg', ['-y', '-loglevel', 'error', '-sseof', '-0.1', '-i', out, '-frames:v', '1', '-q:v', '2', poster]);
+      return { out, poster, frames: result.frames.length, width, height, workDir };
+    }
 
     const framesDir = join(workDir, 'frames');
     await mkdir(framesDir, { recursive: true });

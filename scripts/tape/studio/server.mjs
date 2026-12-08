@@ -44,10 +44,11 @@ export function recordOptions(raw) {
   return {
     url: url.origin,
     device: /** @type {keyof typeof DEVICES} */ (device),
-    fps: number('fps', 30, 1, 60),
+    fps: number('fps', 120, 1, 240),
     tailMs: number('tailMs', 4000, 0, 15_000),
     leadInMs: number('leadInMs', 6000, 0, 30_000),
     audio: o.audio !== false,
+    live: o.live === true,
   };
 }
 

@@ -2,7 +2,7 @@
 // and the server compiles it with the same code the recorder uses, so the preview is the tape.
 
 const $ = (id) => /** @type {any} */ (document.getElementById(id));
-const STORE = 'tape-studio:v1';
+const STORE = 'tape-studio:v2';
 const HL_INFO = 'https://api.hyperliquid.xyz/info';
 const COLORS = { up: '#00ff3f', down: '#ff479c', text: '#fafafa', muted: '#8f8f8f', grid: '#242424' };
 
@@ -111,6 +111,7 @@ function renderForm() {
   $('fps').value = options.fps;
   $('tail').value = sec(options.tailMs);
   $('audio').checked = options.audio;
+  $('live').checked = Boolean(options.live);
   renderKeys();
 }
 
@@ -155,10 +156,11 @@ function readForm() {
   options = {
     url: $('app-url').value.trim() || 'https://bloxwap.app',
     device: $('device').value,
-    fps: Number($('fps').value) || 30,
+    fps: Number($('fps').value) || 120,
     tailMs: ms($('tail').value || 0),
     leadInMs: options.leadInMs,
     audio: $('audio').checked,
+    live: $('live').checked,
   };
 }
 
@@ -482,7 +484,8 @@ async function boot() {
     const flags = [`--script ${script.name}.json`];
     if (options.url !== 'https://bloxwap.app') flags.push(`--url ${options.url}`);
     if (options.device !== 'iphone-17-pro') flags.push(`--device ${options.device}`);
-    if (options.fps !== 30) flags.push(`--fps ${options.fps}`);
+    if (options.fps !== 120) flags.push(`--fps ${options.fps}`);
+    if (options.live) flags.push('--live');
     flags.push(`--tail ${options.tailMs}`);
     if (!options.audio) flags.push('--no-audio');
     const command = `npm run tape -- ${flags.join(' ')}`;
