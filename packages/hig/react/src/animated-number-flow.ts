@@ -35,11 +35,42 @@ const shadow=(offset:number,opacity:number)=>`0px ${offset.toFixed(2)}px 0px col
  */
 export function numberFlowBlurFrames(delta:number,rowPx:number,timing:NumberFlowWebTiming):string[]|null{
  const samples=timing.samples;if(!samples||!delta||!(rowPx>0))return null;
+ // A ticker board turns the same few deltas at one type size over and over: the frames of a turn are worked out once.
+ let turns=blurFrames.get(samples);if(!turns){turns=new Map();blurFrames.set(samples,turns);}
+ const key=`${delta}|${rowPx}|${timing.duration}`;
+ if(turns.has(key))return turns.get(key)!;
  // The strip moves up for a positive turn: its offset starts a row per glyph below where it rests and comes back to zero.
  const travels=motionBlurTravels(samples,-delta*rowPx,timing.duration);
- if(!travels.some(travel=>motionBlurWeight(travel)>0))return null;
- return travels.map(travel=>Array.from({length:BLUR_COPIES},(_,index)=>{const copy=motionBlurCopy(travel,index+1,BLUR_COPIES);return shadow(copy.offset,copy.opacity);}).join(', '));
+ let last=-1;for(let index=0;index<travels.length;index++)if(motionBlurWeight(travels[index])>0)last=index;
+ const frames=last<0?null:travels.map(travel=>Array.from({length:BLUR_COPIES},(_,index)=>{const copy=motionBlurCopy(travel,index+1,BLUR_COPIES);return shadow(copy.offset,copy.opacity);}).join(', '));
+ if(frames)blurEnds.set(frames,Math.min(frames.length-1,last+1));
+ if(turns.size>=BLUR_TURNS)turns.delete(turns.keys().next().value!);
+ turns.set(key,frames);
+ return frames;
 }
+/**
+ * The first frame from which a turn's blur shows nothing until it ends. Past it the strip is too slow to smear, but a
+ * `text-shadow` animation still restyles and repaints its strip every frame, so the blur is played only up to that frame,
+ * over the same share of the turn: it looks the same and stops costing anything once the smear has gone.
+ */
+const blurEnds=new WeakMap<string[],number>();
+/** The frames a blur plays, up to the frame its smear has gone by, and how long that takes of `duration`. */
+function blurSpan(frames:string[],duration:number):{frames:string[];duration:number}{
+ const end=blurEnds.get(frames)!;
+ return {frames:frames.slice(0,end+1),duration:duration*end/(frames.length-1)};
+}
+/** The frames of the turns last worked out, by the curve they sample: a turn is its delta, its row height and its duration. */
+const blurFrames=new WeakMap<readonly number[],Map<string,string[]|null>>(),BLUR_TURNS=128;
+/**
+ * Each turn's blur keyframes parsed once, as an effect with no target. Parsing sixty-one keyframes of six `color-mix()`
+ * shadows is most of what a roll costs the main thread (forty figures a tick in a ticker board), and copying a parsed effect
+ * onto a strip (`new KeyframeEffect(source)`) costs a twentieth of that. Keyed by the frames, which live in `blurFrames`.
+ */
+const blurEffects=new WeakMap<string[],KeyframeEffect>();
+// Copying needs the effect constructor and an animation that takes one: a browser from before 2020, or a test double for
+// `animate`, plays the blur with `animate` instead. An element in another document (an iframe) does too, since the source was
+// parsed in this one.
+const copyable=(element:HTMLElement)=>typeof KeyframeEffect==='function'&&typeof Animation==='function'&&typeof document!=='undefined'&&element.ownerDocument===document;
 const part='[data-hig-flow-key]';
 // A browser without `linear()` throws on the first animation that asks for it; from then on every animation takes the fallback.
 let sampledEasing=true;
@@ -235,7 +266,7 @@ export class NumberFlowEngine {
     if(turn.animation&&rowPx>0){
      if(turning.blur)this.stop(turning.blur);
      const frames=numberFlowBlurFrames(spin.delta,rowPx,timing);
-     turning.blur=frames?this.play(turning.strip,{textShadow:frames},{duration:timing.duration,easing:'linear',fallback:'linear'},{},()=>{turning.blur=null;}):null;
+     turning.blur=frames?this.blur(turning.strip,frames,timing.duration,()=>{turning.blur=null;}):null;
     }
    }
   });
@@ -267,6 +298,16 @@ export class NumberFlowEngine {
  }
  private stop(animation:Animation){this.running.delete(animation);animation.onfinish=null;animation.cancel();}
  private settle(place:HTMLElement,reel:Reel){if(reel.blur){this.stop(reel.blur);reel.blur=null;}for(const turn of reel.active)this.stop(turn.animation);reel.active=[];reel.frame.remove();delete place.dataset.spinning;this.reels.delete(place);}
+ /** A turn's motion blur on its strip: a copy of the turn's parsed effect where the browser can copy one, else `animate`. */
+ private blur(element:HTMLElement,frames:string[],duration:number,done:()=>void):Animation|null{
+  if(!copyable(element)){const span=blurSpan(frames,duration);return this.play(element,{textShadow:span.frames},{duration:span.duration,easing:'linear',fallback:'linear'},{},done);}
+  let source=blurEffects.get(frames);
+  if(!source){const span=blurSpan(frames,duration);source=new KeyframeEffect(null,{textShadow:span.frames},{duration:span.duration,easing:'linear'});blurEffects.set(frames,source);}
+  const effect=new KeyframeEffect(source);effect.target=element;
+  const animation=new Animation(effect,document.timeline);animation.play();
+  this.running.add(animation);animation.onfinish=()=>{this.running.delete(animation);done();};
+  return animation;
+ }
  private play(element:HTMLElement,keyframes:PropertyIndexedKeyframes,timing:NumberFlowWebTiming,options:KeyframeAnimationOptions,done?:()=>void):Animation|null{
   // No duration is no motion: the part is simply where it ends.
   if(timing.duration<=0||typeof element.animate!=='function')return null;

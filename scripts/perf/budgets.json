@@ -1,0 +1,953 @@
+{
+ "note": "Written by `npm run bench:update` (scripts/perf/check.mjs). Counts are held as they are; sizes within 2%; speeds are scaled by `calibration` against the machine that runs the check, then allowed a quarter of the rate or four times the time.",
+ "calibration": 115,
+ "platform": "darwin-arm64",
+ "node": "v24.22.1",
+ "updatedAt": "2026-12-08",
+ "budgets": {
+  "avatar beamAvatar bytes/call": {
+   "kind": "alloc",
+   "max": 917
+  },
+  "avatar beamAvatar ops/s": {
+   "kind": "rate",
+   "min": 1390338
+  },
+  "avatar beamHash ops/s": {
+   "kind": "rate",
+   "min": 2990878
+  },
+  "bundle @bloxwap/hig/chart gzip B": {
+   "kind": "size",
+   "max": 26920
+  },
+  "bundle @bloxwap/hig/contracts/avatar gzip B": {
+   "kind": "size",
+   "max": 1262
+  },
+  "bundle @bloxwap/hig/contracts/confetti gzip B": {
+   "kind": "size",
+   "max": 1700
+  },
+  "bundle @bloxwap/hig/contracts/decimal gzip B": {
+   "kind": "size",
+   "max": 927
+  },
+  "bundle @bloxwap/hig/contracts/format gzip B": {
+   "kind": "size",
+   "max": 2458
+  },
+  "bundle @bloxwap/hig/contracts/number-flow gzip B": {
+   "kind": "size",
+   "max": 2045
+  },
+  "bundle @bloxwap/hig/contracts/qr gzip B": {
+   "kind": "size",
+   "max": 5566
+  },
+  "bundle @bloxwap/hig/contracts/toast gzip B": {
+   "kind": "size",
+   "max": 1478
+  },
+  "bundle @bloxwap/hig/feedback gzip B": {
+   "kind": "size",
+   "max": 1104
+  },
+  "bundle @bloxwap/hig/react/animated-number gzip B": {
+   "kind": "size",
+   "max": 12172
+  },
+  "bundle @bloxwap/hig/react/blocks/swap-block gzip B": {
+   "kind": "size",
+   "max": 32615
+  },
+  "bundle @bloxwap/hig/react/button gzip B": {
+   "kind": "size",
+   "max": 1139
+  },
+  "bundle @bloxwap/hig/react/field gzip B": {
+   "kind": "size",
+   "max": 1517
+  },
+  "bundle @bloxwap/hig/react/gesture-sheet gzip B": {
+   "kind": "size",
+   "max": 9907
+  },
+  "bundle @bloxwap/hig/react/provider gzip B": {
+   "kind": "size",
+   "max": 5412
+  },
+  "bundle @bloxwap/hig/react/qr-code gzip B": {
+   "kind": "size",
+   "max": 6190
+  },
+  "bundle @bloxwap/hig/react/toast gzip B": {
+   "kind": "size",
+   "max": 1779
+  },
+  "bundle @bloxwap/hig/tokens gzip B": {
+   "kind": "size",
+   "max": 2406
+  },
+  "confetti hermes 300 create pieces/s": {
+   "kind": "rate",
+   "min": 189562
+  },
+  "confetti hermes 300 flight pieces/s": {
+   "kind": "rate",
+   "min": 912286
+  },
+  "confetti hermes 300 pose pieces/s": {
+   "kind": "rate",
+   "min": 555521
+  },
+  "confetti hermes 300 style bytes/piece": {
+   "kind": "alloc",
+   "max": 980
+  },
+  "confetti hermes 300 style pieces/s": {
+   "kind": "rate",
+   "min": 209719
+  },
+  "confetti node 300 create pieces/s": {
+   "kind": "rate",
+   "min": 3551516
+  },
+  "confetti node 300 flight pieces/s": {
+   "kind": "rate",
+   "min": 3743544
+  },
+  "confetti node 300 pose pieces/s": {
+   "kind": "rate",
+   "min": 2943216
+  },
+  "confetti node 300 style bytes/piece": {
+   "kind": "alloc",
+   "max": 822
+  },
+  "confetti node 300 style pieces/s": {
+   "kind": "rate",
+   "min": 1106112
+  },
+  "css base.css gzip B": {
+   "kind": "size",
+   "max": 217
+  },
+  "css styles.css gzip B": {
+   "kind": "size",
+   "max": 21743
+  },
+  "css tokens.css gzip B": {
+   "kind": "size",
+   "max": 1330
+  },
+  "gesture-sheet default@1x cycle hostCommits/cycle": {
+   "kind": "count",
+   "max": 8
+  },
+  "gesture-sheet default@1x cycle pageCommits/cycle": {
+   "kind": "count",
+   "max": 0
+  },
+  "gesture-sheet default@1x cycles left elements": {
+   "kind": "count",
+   "max": 0
+  },
+  "gesture-sheet default@1x cycles left listeners": {
+   "kind": "count",
+   "max": 0
+  },
+  "gesture-sheet default@1x cycles left nodes": {
+   "kind": "count",
+   "max": 2
+  },
+  "gesture-sheet default@1x cycles left timers": {
+   "kind": "count",
+   "max": 0
+  },
+  "gesture-sheet default@1x drag hostCommits": {
+   "kind": "count",
+   "max": 0
+  },
+  "gesture-sheet default@1x drag layouts/call": {
+   "kind": "count",
+   "max": 0
+  },
+  "gesture-sheet default@1x drag pageCommits": {
+   "kind": "count",
+   "max": 0
+  },
+  "gesture-sheet default@1x drag sheetCommits": {
+   "kind": "count",
+   "max": 0
+  },
+  "gesture-sheet default@1x drag style recalcs/move": {
+   "kind": "count",
+   "max": 1.12
+  },
+  "gesture-sheet default@1x open hostCommits": {
+   "kind": "count",
+   "max": 5
+  },
+  "gesture-sheet default@1x open layouts": {
+   "kind": "count",
+   "max": 2
+  },
+  "gesture-sheet default@1x open pageCommits": {
+   "kind": "count",
+   "max": 0
+  },
+  "gesture-sheet default@1x open sheetCommits": {
+   "kind": "count",
+   "max": 1
+  },
+  "gesture-sheet default@1x release hostCommits": {
+   "kind": "count",
+   "max": 0
+  },
+  "gesture-sheet default@1x release layouts/call": {
+   "kind": "count",
+   "max": 0
+  },
+  "gesture-sheet default@1x release pageCommits": {
+   "kind": "count",
+   "max": 0
+  },
+  "gesture-sheet default@1x release sheetCommits": {
+   "kind": "count",
+   "max": 0
+  },
+  "gesture-sheet default@4x cycle hostCommits/cycle": {
+   "kind": "count",
+   "max": 8
+  },
+  "gesture-sheet default@4x cycle pageCommits/cycle": {
+   "kind": "count",
+   "max": 0
+  },
+  "gesture-sheet default@4x cycle task ms": {
+   "kind": "ms",
+   "max": 592.52
+  },
+  "gesture-sheet default@4x cycles left elements": {
+   "kind": "count",
+   "max": 0
+  },
+  "gesture-sheet default@4x cycles left listeners": {
+   "kind": "count",
+   "max": 0
+  },
+  "gesture-sheet default@4x cycles left nodes": {
+   "kind": "count",
+   "max": 2
+  },
+  "gesture-sheet default@4x cycles left timers": {
+   "kind": "count",
+   "max": 0
+  },
+  "gesture-sheet default@4x drag hostCommits": {
+   "kind": "count",
+   "max": 0
+  },
+  "gesture-sheet default@4x drag layouts/call": {
+   "kind": "count",
+   "max": 0
+  },
+  "gesture-sheet default@4x drag pageCommits": {
+   "kind": "count",
+   "max": 0
+  },
+  "gesture-sheet default@4x drag script ms/move": {
+   "kind": "ms",
+   "max": 2.184
+  },
+  "gesture-sheet default@4x drag sheetCommits": {
+   "kind": "count",
+   "max": 0
+  },
+  "gesture-sheet default@4x drag style recalcs/move": {
+   "kind": "count",
+   "max": 1.12
+  },
+  "gesture-sheet default@4x drag task ms/move": {
+   "kind": "ms",
+   "max": 11.232
+  },
+  "gesture-sheet default@4x open hostCommits": {
+   "kind": "count",
+   "max": 5
+  },
+  "gesture-sheet default@4x open layouts": {
+   "kind": "count",
+   "max": 2
+  },
+  "gesture-sheet default@4x open pageCommits": {
+   "kind": "count",
+   "max": 0
+  },
+  "gesture-sheet default@4x open sheetCommits": {
+   "kind": "count",
+   "max": 1
+  },
+  "gesture-sheet default@4x open task ms": {
+   "kind": "ms",
+   "max": 507.516
+  },
+  "gesture-sheet default@4x release hostCommits": {
+   "kind": "count",
+   "max": 0
+  },
+  "gesture-sheet default@4x release layouts/call": {
+   "kind": "count",
+   "max": 0
+  },
+  "gesture-sheet default@4x release pageCommits": {
+   "kind": "count",
+   "max": 0
+  },
+  "gesture-sheet default@4x release sheetCommits": {
+   "kind": "count",
+   "max": 0
+  },
+  "gesture-sheet dynamic@1x cycle hostCommits/cycle": {
+   "kind": "count",
+   "max": 8
+  },
+  "gesture-sheet dynamic@1x cycle pageCommits/cycle": {
+   "kind": "count",
+   "max": 0
+  },
+  "gesture-sheet dynamic@1x cycles left elements": {
+   "kind": "count",
+   "max": 0
+  },
+  "gesture-sheet dynamic@1x cycles left listeners": {
+   "kind": "count",
+   "max": 0
+  },
+  "gesture-sheet dynamic@1x cycles left nodes": {
+   "kind": "count",
+   "max": 3
+  },
+  "gesture-sheet dynamic@1x cycles left timers": {
+   "kind": "count",
+   "max": 0
+  },
+  "gesture-sheet dynamic@1x drag hostCommits": {
+   "kind": "count",
+   "max": 0
+  },
+  "gesture-sheet dynamic@1x drag layouts/call": {
+   "kind": "count",
+   "max": 0
+  },
+  "gesture-sheet dynamic@1x drag pageCommits": {
+   "kind": "count",
+   "max": 0
+  },
+  "gesture-sheet dynamic@1x drag sheetCommits": {
+   "kind": "count",
+   "max": 0
+  },
+  "gesture-sheet dynamic@1x drag style recalcs/move": {
+   "kind": "count",
+   "max": 1.12
+  },
+  "gesture-sheet dynamic@1x open hostCommits": {
+   "kind": "count",
+   "max": 5
+  },
+  "gesture-sheet dynamic@1x open layouts": {
+   "kind": "count",
+   "max": 2
+  },
+  "gesture-sheet dynamic@1x open pageCommits": {
+   "kind": "count",
+   "max": 0
+  },
+  "gesture-sheet dynamic@1x open sheetCommits": {
+   "kind": "count",
+   "max": 1
+  },
+  "gesture-sheet dynamic@1x release hostCommits": {
+   "kind": "count",
+   "max": 0
+  },
+  "gesture-sheet dynamic@1x release layouts/call": {
+   "kind": "count",
+   "max": 0
+  },
+  "gesture-sheet dynamic@1x release pageCommits": {
+   "kind": "count",
+   "max": 0
+  },
+  "gesture-sheet dynamic@1x release sheetCommits": {
+   "kind": "count",
+   "max": 0
+  },
+  "gesture-sheet dynamic@4x cycle hostCommits/cycle": {
+   "kind": "count",
+   "max": 8
+  },
+  "gesture-sheet dynamic@4x cycle pageCommits/cycle": {
+   "kind": "count",
+   "max": 0
+  },
+  "gesture-sheet dynamic@4x cycle task ms": {
+   "kind": "ms",
+   "max": 775.676
+  },
+  "gesture-sheet dynamic@4x cycles left elements": {
+   "kind": "count",
+   "max": 0
+  },
+  "gesture-sheet dynamic@4x cycles left listeners": {
+   "kind": "count",
+   "max": 0
+  },
+  "gesture-sheet dynamic@4x cycles left nodes": {
+   "kind": "count",
+   "max": 2
+  },
+  "gesture-sheet dynamic@4x cycles left timers": {
+   "kind": "count",
+   "max": 0
+  },
+  "gesture-sheet dynamic@4x drag hostCommits": {
+   "kind": "count",
+   "max": 0
+  },
+  "gesture-sheet dynamic@4x drag layouts/call": {
+   "kind": "count",
+   "max": 0
+  },
+  "gesture-sheet dynamic@4x drag pageCommits": {
+   "kind": "count",
+   "max": 0
+  },
+  "gesture-sheet dynamic@4x drag script ms/move": {
+   "kind": "ms",
+   "max": 2.248
+  },
+  "gesture-sheet dynamic@4x drag sheetCommits": {
+   "kind": "count",
+   "max": 0
+  },
+  "gesture-sheet dynamic@4x drag style recalcs/move": {
+   "kind": "count",
+   "max": 1.12
+  },
+  "gesture-sheet dynamic@4x drag task ms/move": {
+   "kind": "ms",
+   "max": 13.284
+  },
+  "gesture-sheet dynamic@4x open hostCommits": {
+   "kind": "count",
+   "max": 5
+  },
+  "gesture-sheet dynamic@4x open layouts": {
+   "kind": "count",
+   "max": 2
+  },
+  "gesture-sheet dynamic@4x open pageCommits": {
+   "kind": "count",
+   "max": 0
+  },
+  "gesture-sheet dynamic@4x open sheetCommits": {
+   "kind": "count",
+   "max": 1
+  },
+  "gesture-sheet dynamic@4x open task ms": {
+   "kind": "ms",
+   "max": 527.54
+  },
+  "gesture-sheet dynamic@4x release hostCommits": {
+   "kind": "count",
+   "max": 0
+  },
+  "gesture-sheet dynamic@4x release layouts/call": {
+   "kind": "count",
+   "max": 0
+  },
+  "gesture-sheet dynamic@4x release pageCommits": {
+   "kind": "count",
+   "max": 0
+  },
+  "gesture-sheet dynamic@4x release sheetCommits": {
+   "kind": "count",
+   "max": 0
+  },
+  "gesture-sheet snap@1x cycle hostCommits/cycle": {
+   "kind": "count",
+   "max": 8
+  },
+  "gesture-sheet snap@1x cycle pageCommits/cycle": {
+   "kind": "count",
+   "max": 0
+  },
+  "gesture-sheet snap@1x cycles left elements": {
+   "kind": "count",
+   "max": 0
+  },
+  "gesture-sheet snap@1x cycles left listeners": {
+   "kind": "count",
+   "max": 0
+  },
+  "gesture-sheet snap@1x cycles left nodes": {
+   "kind": "count",
+   "max": 2
+  },
+  "gesture-sheet snap@1x cycles left timers": {
+   "kind": "count",
+   "max": 0
+  },
+  "gesture-sheet snap@1x drag hostCommits": {
+   "kind": "count",
+   "max": 0
+  },
+  "gesture-sheet snap@1x drag layouts/call": {
+   "kind": "count",
+   "max": 0
+  },
+  "gesture-sheet snap@1x drag pageCommits": {
+   "kind": "count",
+   "max": 0
+  },
+  "gesture-sheet snap@1x drag sheetCommits": {
+   "kind": "count",
+   "max": 0
+  },
+  "gesture-sheet snap@1x drag style recalcs/move": {
+   "kind": "count",
+   "max": 1.12
+  },
+  "gesture-sheet snap@1x open hostCommits": {
+   "kind": "count",
+   "max": 5
+  },
+  "gesture-sheet snap@1x open layouts": {
+   "kind": "count",
+   "max": 2
+  },
+  "gesture-sheet snap@1x open pageCommits": {
+   "kind": "count",
+   "max": 0
+  },
+  "gesture-sheet snap@1x open sheetCommits": {
+   "kind": "count",
+   "max": 1
+  },
+  "gesture-sheet snap@1x release hostCommits": {
+   "kind": "count",
+   "max": 0
+  },
+  "gesture-sheet snap@1x release layouts/call": {
+   "kind": "count",
+   "max": 0
+  },
+  "gesture-sheet snap@1x release pageCommits": {
+   "kind": "count",
+   "max": 0
+  },
+  "gesture-sheet snap@1x release sheetCommits": {
+   "kind": "count",
+   "max": 0
+  },
+  "gesture-sheet snap@4x cycle hostCommits/cycle": {
+   "kind": "count",
+   "max": 8
+  },
+  "gesture-sheet snap@4x cycle pageCommits/cycle": {
+   "kind": "count",
+   "max": 0
+  },
+  "gesture-sheet snap@4x cycle task ms": {
+   "kind": "ms",
+   "max": 569.596
+  },
+  "gesture-sheet snap@4x cycles left elements": {
+   "kind": "count",
+   "max": 0
+  },
+  "gesture-sheet snap@4x cycles left listeners": {
+   "kind": "count",
+   "max": 0
+  },
+  "gesture-sheet snap@4x cycles left nodes": {
+   "kind": "count",
+   "max": 2
+  },
+  "gesture-sheet snap@4x cycles left timers": {
+   "kind": "count",
+   "max": 0
+  },
+  "gesture-sheet snap@4x drag hostCommits": {
+   "kind": "count",
+   "max": 0
+  },
+  "gesture-sheet snap@4x drag layouts/call": {
+   "kind": "count",
+   "max": 0
+  },
+  "gesture-sheet snap@4x drag pageCommits": {
+   "kind": "count",
+   "max": 0
+  },
+  "gesture-sheet snap@4x drag script ms/move": {
+   "kind": "ms",
+   "max": 1.944
+  },
+  "gesture-sheet snap@4x drag sheetCommits": {
+   "kind": "count",
+   "max": 0
+  },
+  "gesture-sheet snap@4x drag style recalcs/move": {
+   "kind": "count",
+   "max": 1.12
+  },
+  "gesture-sheet snap@4x drag task ms/move": {
+   "kind": "ms",
+   "max": 11.252
+  },
+  "gesture-sheet snap@4x open hostCommits": {
+   "kind": "count",
+   "max": 5
+  },
+  "gesture-sheet snap@4x open layouts": {
+   "kind": "count",
+   "max": 2
+  },
+  "gesture-sheet snap@4x open pageCommits": {
+   "kind": "count",
+   "max": 0
+  },
+  "gesture-sheet snap@4x open sheetCommits": {
+   "kind": "count",
+   "max": 1
+  },
+  "gesture-sheet snap@4x open task ms": {
+   "kind": "ms",
+   "max": 515.696
+  },
+  "gesture-sheet snap@4x release hostCommits": {
+   "kind": "count",
+   "max": 0
+  },
+  "gesture-sheet snap@4x release layouts/call": {
+   "kind": "count",
+   "max": 0
+  },
+  "gesture-sheet snap@4x release pageCommits": {
+   "kind": "count",
+   "max": 0
+  },
+  "gesture-sheet snap@4x release sheetCommits": {
+   "kind": "count",
+   "max": 0
+  },
+  "number-flow contracts formatNumber (currency) ops/s": {
+   "kind": "rate",
+   "min": 673855
+  },
+  "number-flow contracts formatSignedNumber (percent, exceptZero) ops/s": {
+   "kind": "rate",
+   "min": 637269
+  },
+  "number-flow contracts numberFlowDeltas (6 places) ops/s": {
+   "kind": "rate",
+   "min": 1489081
+  },
+  "number-flow contracts numberFlowDeltas (continuous) ops/s": {
+   "kind": "rate",
+   "min": 1269078
+  },
+  "number-flow contracts numberFlowDigitLength ops/s": {
+   "kind": "rate",
+   "min": 43285625
+  },
+  "number-flow contracts numberFlowEasingCSS (number-flow) ops/s": {
+   "kind": "rate",
+   "min": 50073150
+  },
+  "number-flow contracts numberFlowEasingSamples (bezier, cached) ops/s": {
+   "kind": "rate",
+   "min": 2881860
+  },
+  "number-flow contracts numberFlowNeutral ops/s": {
+   "kind": "rate",
+   "min": 23797126
+  },
+  "number-flow contracts presentNumberFormat ops/s": {
+   "kind": "rate",
+   "min": 4843564
+  },
+  "number-flow contracts resolveNumberFlowTimings ops/s": {
+   "kind": "rate",
+   "min": 8992141
+  },
+  "number-flow flow@1x tickers animations left": {
+   "kind": "count",
+   "max": 0
+  },
+  "number-flow flow@1x tickers blur parses/tick": {
+   "kind": "count",
+   "max": 0.86
+  },
+  "number-flow flow@1x tickers commits/tick": {
+   "kind": "count",
+   "max": 1.3
+  },
+  "number-flow flow@1x tickers keyframe parses/tick": {
+   "kind": "count",
+   "max": 133.74
+  },
+  "number-flow flow@1x tickers nodes left": {
+   "kind": "count",
+   "max": 0
+  },
+  "number-flow flow@1x unchanged layouts/tick": {
+   "kind": "count",
+   "max": 0
+  },
+  "number-flow flow@1x unchanged style recalcs/tick": {
+   "kind": "count",
+   "max": 0
+  },
+  "number-flow flow@4x tickers animations left": {
+   "kind": "count",
+   "max": 0
+  },
+  "number-flow flow@4x tickers blur parses/tick": {
+   "kind": "count",
+   "max": 0.86
+  },
+  "number-flow flow@4x tickers commits/tick": {
+   "kind": "count",
+   "max": 1.3
+  },
+  "number-flow flow@4x tickers keyframe parses/tick": {
+   "kind": "count",
+   "max": 133.6
+  },
+  "number-flow flow@4x tickers nodes left": {
+   "kind": "count",
+   "max": 0
+  },
+  "number-flow flow@4x tickers script ms/tick": {
+   "kind": "ms",
+   "max": 106.46
+  },
+  "number-flow flow@4x tickers task ms/tick": {
+   "kind": "ms",
+   "max": 613.812
+  },
+  "number-flow flow@4x unchanged layouts/tick": {
+   "kind": "count",
+   "max": 0
+  },
+  "number-flow flow@4x unchanged style recalcs/tick": {
+   "kind": "count",
+   "max": 0
+  },
+  "number-flow Intl.NumberFormat: construct (currency) ops/s": {
+   "kind": "rate",
+   "min": 45255
+  },
+  "number-flow Intl.NumberFormat: construct + format (currency) ops/s": {
+   "kind": "rate",
+   "min": 15122
+  },
+  "number-flow Intl.NumberFormat: format on a kept formatter ops/s": {
+   "kind": "rate",
+   "min": 867736
+  },
+  "number-flow Intl.NumberFormat: formatToParts on a kept formatter ops/s": {
+   "kind": "rate",
+   "min": 181295
+  },
+  "number-flow native createFormattedReelModel ops/s": {
+   "kind": "rate",
+   "min": 1834662
+  },
+  "number-flow native createNumberReelModel (currency) ops/s": {
+   "kind": "rate",
+   "min": 660994
+  },
+  "number-flow native createNumberReelModel (percent, exceptZero) ops/s": {
+   "kind": "rate",
+   "min": 523182
+  },
+  "number-flow native createNumberReelModel (reading handed in) ops/s": {
+   "kind": "rate",
+   "min": 515412
+  },
+  "number-flow native createNumberReelModel (same value again) ops/s": {
+   "kind": "rate",
+   "min": 583412
+  },
+  "number-flow native formatNumberReadout (currency) ops/s": {
+   "kind": "rate",
+   "min": 786314
+  },
+  "number-flow native numberFlowReelOffset ops/s": {
+   "kind": "rate",
+   "min": 10244656
+  },
+  "number-flow native numberReelPlaces ops/s": {
+   "kind": "rate",
+   "min": 3872902
+  },
+  "number-flow native roll onFrame (3 turns in flight) ops/s": {
+   "kind": "rate",
+   "min": 4271858
+  },
+  "number-flow native sampleReelEasing ops/s": {
+   "kind": "rate",
+   "min": 26220020
+  },
+  "number-flow slide@1x tickers animations left": {
+   "kind": "count",
+   "max": 0
+  },
+  "number-flow slide@1x tickers blur parses/tick": {
+   "kind": "count",
+   "max": 0.5
+  },
+  "number-flow slide@1x tickers commits/tick": {
+   "kind": "count",
+   "max": 1.6
+  },
+  "number-flow slide@1x tickers keyframe parses/tick": {
+   "kind": "count",
+   "max": 230.46
+  },
+  "number-flow slide@1x tickers nodes left": {
+   "kind": "count",
+   "max": 0
+  },
+  "number-flow slide@1x unchanged layouts/tick": {
+   "kind": "count",
+   "max": 0
+  },
+  "number-flow slide@1x unchanged style recalcs/tick": {
+   "kind": "count",
+   "max": 0
+  },
+  "number-flow slide@4x tickers animations left": {
+   "kind": "count",
+   "max": 0
+  },
+  "number-flow slide@4x tickers blur parses/tick": {
+   "kind": "count",
+   "max": 0.5
+  },
+  "number-flow slide@4x tickers commits/tick": {
+   "kind": "count",
+   "max": 1.34
+  },
+  "number-flow slide@4x tickers keyframe parses/tick": {
+   "kind": "count",
+   "max": 230.46
+  },
+  "number-flow slide@4x tickers nodes left": {
+   "kind": "count",
+   "max": 0
+  },
+  "number-flow slide@4x tickers script ms/tick": {
+   "kind": "ms",
+   "max": 56.664
+  },
+  "number-flow slide@4x tickers task ms/tick": {
+   "kind": "ms",
+   "max": 238.06
+  },
+  "number-flow slide@4x unchanged layouts/tick": {
+   "kind": "count",
+   "max": 0
+  },
+  "number-flow slide@4x unchanged style recalcs/tick": {
+   "kind": "count",
+   "max": 0
+  },
+  "number-flow web createAnimatedNumberModel (currency) ops/s": {
+   "kind": "rate",
+   "min": 563446
+  },
+  "number-flow web createAnimatedNumberModel (percent, exceptZero) ops/s": {
+   "kind": "rate",
+   "min": 632010
+  },
+  "number-flow web createAnimatedNumberTransitions ops/s": {
+   "kind": "rate",
+   "min": 1147439
+  },
+  "number-flow web createFormattedAnimatedNumberModel ops/s": {
+   "kind": "rate",
+   "min": 1443012
+  },
+  "number-flow web numberFlowPlaces ops/s": {
+   "kind": "rate",
+   "min": 6165653
+  },
+  "number-flow web numberFlowTokenKeys ops/s": {
+   "kind": "rate",
+   "min": 1689280
+  },
+  "number-flow web signature JSON.stringify ops/s": {
+   "kind": "rate",
+   "min": 1213042
+  },
+  "qr-code 500B high encode ms": {
+   "kind": "ms",
+   "max": 0.556
+  },
+  "qr-code 500B high geometry ms": {
+   "kind": "ms",
+   "max": 0.252
+  },
+  "qr-code wallet ops/s": {
+   "kind": "rate",
+   "min": 13158
+  },
+  "qr-code wallet path chars": {
+   "kind": "count",
+   "max": 29040
+  },
+  "toast 16 add ops/s": {
+   "kind": "rate",
+   "min": 3141268
+  },
+  "toast 16 restackCollapsed ops/s": {
+   "kind": "rate",
+   "min": 2587272
+  },
+  "toast 16 restackExpanded ops/s": {
+   "kind": "rate",
+   "min": 1970490
+  },
+  "toast 3 add ops/s": {
+   "kind": "rate",
+   "min": 9535381
+  },
+  "toast 3 restackCollapsed ops/s": {
+   "kind": "rate",
+   "min": 13960413
+  },
+  "toast 3 restackExpanded ops/s": {
+   "kind": "rate",
+   "min": 11781358
+  },
+  "toast 64 add ops/s": {
+   "kind": "rate",
+   "min": 904169
+  },
+  "toast 64 restackCollapsed ops/s": {
+   "kind": "rate",
+   "min": 690592
+  },
+  "toast 64 restackExpanded ops/s": {
+   "kind": "rate",
+   "min": 213893
+  }
+ }
+}

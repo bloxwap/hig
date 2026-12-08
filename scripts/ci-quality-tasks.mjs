@@ -17,6 +17,8 @@ export const qualityTasks = {
   'packed-css': ['smoke:packed-css'],
   'packed-react-css': ['smoke:packed-react-css'],
   release: ['release:dry-run', 'smoke:release-artifact'],
+  // Performance budgets (scripts/perf/budgets.json): counts held exactly, sizes and speeds within their slack.
+  perf: ['bench:check'],
 };
 
 export function qualityPlan(task) {

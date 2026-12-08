@@ -59,6 +59,7 @@ const bundleSpecs=[
  '@bloxwap/hig/react/animated-number',
  '@bloxwap/hig/react/qr-code',
  '@bloxwap/hig/react/toast',
+ '@bloxwap/hig/react/gesture-sheet',
  '@bloxwap/hig/react/blocks/swap-block',
  '@bloxwap/hig/chart',
 ];

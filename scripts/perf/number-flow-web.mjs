@@ -105,7 +105,13 @@ const bundled=async sources=>(await build({stdin:{contents:pageSource(sources),r
 // The other copy has to sit inside this checkout, where its imports resolve to the same React and the same built contracts.
 const bundles={current:await bundled('packages/hig/react/src'),...(against?{against:await bundled(relative(root,resolve(against)).split('\\').join('/'))}:null)};
 const css=readFileSync(`${root}/packages/hig/tokens/dist/tokens.css`,'utf8')+readFileSync(`${root}/packages/hig/react/src/styles.css`,'utf8')+'body{margin:24px;background:var(--hig-background);color:var(--hig-text);font-family:system-ui;font-size:20px}#board{display:flex;flex-wrap:wrap;gap:8px 24px}.cell{display:inline-block;min-width:140px}';
-const html=`<html><head><style>${css}</style></head><body><div id='root'></div></body></html>`;
+// Keyframes the page parses: every animate() call, and every KeyframeEffect built from keyframes rather than copied from a
+// parsed one. Counted before anything else runs, so `blurParses` (those animating text-shadow, the motion blur) repeats
+// exactly from run to run where milliseconds do not.
+const parseCounter=`(()=>{const count={parses:0,blurParses:0};window.higParses=count;const blur=keyframes=>!!keyframes&&(Array.isArray(keyframes)?keyframes.some(frame=>'textShadow' in frame):'textShadow' in keyframes);
+const animate=Element.prototype.animate;Element.prototype.animate=function(keyframes,options){count.parses++;if(blur(keyframes))count.blurParses++;return animate.call(this,keyframes,options);};
+const Effect=window.KeyframeEffect;window.KeyframeEffect=class extends Effect{constructor(target,keyframes,options){if(target instanceof Effect){super(target);return;}super(target,keyframes,options);count.parses++;if(blur(keyframes))count.blurParses++;}};})();`;
+const html=`<html><head><style>${css}</style><script>${parseCounter}</script></head><body><div id='root'></div></body></html>`;
 const counters=async cdp=>Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map(metric=>[metric.name,metric.value]));
 const round=value=>typeof value==='number'?Math.round(value*1000)/1000:value;
 async function measure(browser,bundle,scenario,motion,rate,inspect=''){
@@ -119,9 +125,9 @@ async function measure(browser,bundle,scenario,motion,rate,inspect=''){
   if(traced)await browser.startTracing(page,{categories:['devtools.timeline','disabled-by-default-devtools.timeline']});
   if(warm){await page.evaluate(()=>window.higPerf.run());await page.evaluate(([scenario,motion,quiet])=>window.higPerf.prepare(scenario,motion,quiet),[scenario,motion,quiet]);await page.waitForTimeout(1500);}
   if(profiled){await cdp.send('Profiler.enable');await cdp.send('Profiler.setSamplingInterval',{interval:100});await cdp.send('Profiler.start');}
-  await cdp.send('HeapProfiler.collectGarbage');const before=await counters(cdp);
+  await cdp.send('HeapProfiler.collectGarbage');const before=await counters(cdp);const parsedBefore=await page.evaluate(()=>({...window.higParses}));
   const ran=await page.evaluate(()=>window.higPerf.run());
-  const after=await counters(cdp);
+  const after=await counters(cdp);const parsedAfter=await page.evaluate(()=>({...window.higParses}));
   if(profiled)return {top:selfTimes((await cdp.send('Profiler.stop')).profile)};
   if(traced)return {ticks:ran.ticks,mainThreadMs:timeline(JSON.parse((await browser.stopTracing()).toString()),await page.evaluate(()=>window.higPerf.started))};
   await cdp.send('HeapProfiler.collectGarbage');const settled=await counters(cdp);
@@ -130,7 +136,8 @@ async function measure(browser,bundle,scenario,motion,rate,inspect=''){
   const delta=name=>after[name]-before[name],per=(value,count)=>count?value/count:0,{updates,ticks,commits,...rest}=ran;
   return {...rest,ticks,updates,commits:production?null:commits,
    scriptMsPerUpdate:per(delta('ScriptDuration')*1000,updates),taskMsPerUpdate:per(delta('TaskDuration')*1000,updates),layoutsPerUpdate:per(delta('LayoutCount'),updates),styleRecalcsPerUpdate:per(delta('RecalcStyleCount'),updates),commitsPerUpdate:production?null:per(commits,updates),
-   perTick:{scriptMs:per(delta('ScriptDuration')*1000,ticks),taskMs:per(delta('TaskDuration')*1000,ticks),layoutMs:per(delta('LayoutDuration')*1000,ticks),styleMs:per(delta('RecalcStyleDuration')*1000,ticks),layouts:per(delta('LayoutCount'),ticks),styleRecalcs:per(delta('RecalcStyleCount'),ticks),commits:production?null:per(commits,ticks)},
+   perTick:{scriptMs:per(delta('ScriptDuration')*1000,ticks),taskMs:per(delta('TaskDuration')*1000,ticks),layoutMs:per(delta('LayoutDuration')*1000,ticks),styleMs:per(delta('RecalcStyleDuration')*1000,ticks),layouts:per(delta('LayoutCount'),ticks),styleRecalcs:per(delta('RecalcStyleCount'),ticks),commits:production?null:per(commits,ticks),
+    keyframeParses:per(parsedAfter.parses-parsedBefore.parses,ticks),blurParses:per(parsedAfter.blurParses-parsedBefore.blurParses,ticks)},
    totals:{scriptMs:delta('ScriptDuration')*1000,taskMs:delta('TaskDuration')*1000,layoutMs:delta('LayoutDuration')*1000,styleMs:delta('RecalcStyleDuration')*1000,layouts:delta('LayoutCount'),styleRecalcs:delta('RecalcStyleCount')},
    heapGrowthKB:(settled.JSHeapUsedSize-before.JSHeapUsedSize)/1024,...probe};
  }finally{await page.close();}
