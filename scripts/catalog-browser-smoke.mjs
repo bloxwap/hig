@@ -32,7 +32,10 @@ async function chooseState(page,entry,state){
   if(entry.name==='ModalBlock'){
    await page.getByRole('tablist',{name:'App modals'}).getByRole('tab',{name:state==='default'?'Welcome':label.replaceAll('-',' ').replace(/\bv(\d+)\b/g,'V$1'),exact:true}).click();
   }else{
-   await page.locator('.block-demo .example-links').getByRole('link',{name:label,exact:true}).click();
+   const href=state==='default'?'?':'?state='+state;
+   const link=page.locator(`.block-demo .example-links a[href="\${href}"]`);
+   await link.click();
+   assert.equal(await link.getAttribute('aria-current'),'true');
   }
   return;
  }
