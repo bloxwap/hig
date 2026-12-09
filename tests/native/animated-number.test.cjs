@@ -190,12 +190,22 @@ describe('the readout is as wide as what it draws',()=>{
 it('resolves flow timings only in flow mode and reuses them across balance updates',()=>{
  const duration=jest.fn(()=>200),spinTiming={get duration(){return duration();}};
  mount(example({value:1,spinTiming}));
+ update(example({value:1,spinTiming:{get duration(){return duration();}},digits:{1:{max:5}}}));
  update(example({value:2,spinTiming}));
  expect(duration).not.toHaveBeenCalled();
  update(example({value:3,spinTiming,motion:'flow'}));
  expect(duration).toHaveBeenCalled();duration.mockClear();
  update(example({value:4,spinTiming,motion:'flow'}));
  expect(duration).not.toHaveBeenCalled();
+});
+
+it('restarts a sliding digit after React StrictMode simulated unmount cleanup',()=>{
+ mount(h(React.StrictMode,null,example({value:1,trend:1})));measure();
+ const state=global.__numberReanimated;
+ update(h(React.StrictMode,null,example({value:2,trend:1})));
+ expect(state.animations.length).toBeGreaterThanOrEqual(2);
+ expect(state.animations[state.animations.length-1].toValue).toBe(2);
+ expect(state.cancel).toHaveBeenCalled();
 });
 
 it('reuses host-formatted reels until the displayed digits change',()=>{

@@ -84,7 +84,7 @@ jobs:
       fail-fast: false
       # No max-parallel cap: independent lanes use every available runner.
       matrix:
-        task: [checks, unit-web, unit-native, packed, packed-compat, packed-og, packed-boundaries, packed-chart-workspace, packed-fumadocs, packed-examples, packed-next, packed-css, packed-react-css, release]
+        task: [checks, unit-web, unit-native, packed, packed-compat, packed-og, packed-boundaries, packed-chart-workspace, packed-fumadocs, packed-examples, packed-next, packed-css, packed-react-css, release, perf]
     env:
       HIG_QUALITY_TASK: ${{ matrix.task }}
       NEXT_TELEMETRY_DISABLED: '1'
@@ -111,8 +111,8 @@ jobs:
       - name: Native fonts (on-disk reuse)
         run: bash scripts/ci-native-fonts.sh
       # Reuse ~/Library/Caches/ms-playwright on disk, never via actions/cache.
-      - name: Install browsers for packed browser consumers
-        if: contains(fromJSON('["packed-next", "packed-css", "packed-react-css"]'), matrix.task)
+      - name: Install browsers for packed browser consumers and performance budgets
+        if: contains(fromJSON('["packed-next", "packed-css", "packed-react-css", "perf"]'), matrix.task)
         run: bunx playwright install chromium webkit
       - name: Run isolated quality lane
         run: node scripts/ci-quality-tasks.mjs
@@ -127,6 +127,7 @@ jobs:
             artifacts/*.tgz
             artifacts/og/
             artifacts/release-candidate/
+            artifacts/perf-report.json
             apps/docs/dist/
             apps/docs/out/
           retention-days: 7

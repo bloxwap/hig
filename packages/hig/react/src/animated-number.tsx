@@ -1,8 +1,8 @@
 "use client";
 import React,{useContext,useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {type NumberProps} from './data.js';
-import {animatedNumberReading,createAnimatedNumberModel,createAnimatedNumberTransitions,createFormattedAnimatedNumberModel,flatKey,numberFlowPlaces,numberFlowTokenKeys} from './animated-number-model.js';
-import {NumberFlowEngine,numberFlowCommit,numberFlowWebMotion,type NumberFlowSpin} from './animated-number-flow.js';
+import {animatedNumberReading,createAnimatedNumberModel,createAnimatedNumberTransitions,createFormattedAnimatedNumberModel,flatKey,numberFlowModelKeys,numberFlowPlaces} from './animated-number-model.js';
+import {NumberFlowEngine,numberFlowCommit,numberFlowWebMotion,playSlideEffect,type NumberFlowSpin} from './animated-number-flow.js';
 import {forEachNumberFlowTurn,numberFlowNeutral,resolveNumberFlowTimings,type NumberFlowDigits,type NumberFlowTiming} from '@bloxwap/hig/contracts/number-flow';
 import {useLayoutDirection,useReadoutFormat,useReducedMotion} from './provider.js';
 import {tokens as higTokens} from '@bloxwap/hig/tokens';
@@ -86,15 +86,16 @@ function slideFrames(movement:-1|0|1){
  }
  return {outgoing,incoming};
 }
+const useCommitEffect=typeof window==='undefined'?useEffect:useLayoutEffect;
 const slideDown=slideFrames(-1),slideFade=slideFrames(0),slideUp=slideFrames(1);
 function SlideReadout({optionsKey,duration=180,trend,options:requested,formattedValue,animateFormatted=false,animated=true,className,...rest}:AnimatedNumberProps&{optionsKey?:string}){
- const {locale,numberFormat,staleLabel}=useReadoutFormat(requested?.style==='currency');const direction=useLayoutDirection(),reducedMotion=useReducedMotion()||!animated;const props={...rest,options:presentNumberFormat(requested,numberFormat)};const element=useRef<HTMLSpanElement>(null);const previous=useRef<{value:number|null|undefined;signature:string;getModel:()=>ReturnType<typeof createAnimatedNumberModel>}|null>(null);const generation=useRef(0);const active=useRef<Animation[]>([]);
+ const {locale,numberFormat,staleLabel}=useReadoutFormat(requested?.style==='currency');const direction=useLayoutDirection(),reducedMotion=useReducedMotion()||!animated,hidden=typeof document!=='undefined'&&document.visibilityState==='hidden';const props={...rest,options:presentNumberFormat(requested,numberFormat)};const element=useRef<HTMLSpanElement>(null);const previous=useRef<{value:number|null|undefined;signature:string;getModel:()=>ReturnType<typeof createAnimatedNumberModel>}|null>(null);const generation=useRef(0);const active=useRef<Animation[]>([]);
  const known=props.value!=null&&Number.isFinite(props.value),own=known&&!!formattedValue;
  const signature=readoutSignature(locale,direction,props.options,requested,optionsKey,own,animateFormatted);
  const {canonical,getModel}=useNumberReading(props.value,locale,props.options,signature,formattedValue,animateFormatted);
  const frame=useMemo(()=>{
   const prior=previous.current;
-  if(!prior||prior.signature!==signature||Object.is(prior.value,props.value)||reducedMotion||!Number.isFinite(duration)||duration<=0){
+  if(!prior||prior.signature!==signature||Object.is(prior.value,props.value)||reducedMotion||hidden||!Number.isFinite(duration)||duration<=0){
    return {getModel,reading:canonical,tokens:null,movement:0};
   }
   const model=getModel(),before=prior.getModel();
@@ -102,24 +103,26 @@ function SlideReadout({optionsKey,duration=180,trend,options:requested,formatted
   if(model.animatable&&before.animatable&&Number.isFinite(prior.value)&&Number.isFinite(props.value)){
    const requested=typeof trend==='function'?trend(prior.value as number,props.value as number):trend??Math.sign((props.value as number)-(prior.value as number));movement=requested===-1||requested===1?requested:0;
   }
-  return {getModel,reading:model.reading,tokens:model.animatable?createAnimatedNumberTransitions(before,model):null,movement};
- },[getModel,reducedMotion,duration]);
+  const transitions=model.animatable?createAnimatedNumberTransitions(before,model):null;
+  return {getModel,reading:model.reading,tokens:transitions?.some(token=>token.changed)?transitions:null,movement};
+ },[getModel,reducedMotion,hidden,duration]);
  const [settled,setSettled]=useState<typeof frame|null>(null);
  const reading=known?`${props.prefix??''}${frame.reading}${props.suffix??''}`:frame.reading,staleText=staleLabel??en.stale,accessible=`${props.label?`${props.label}: `:''}${reading}${props.stale?` ${staleText}`:''}`;
  // Raw ticks still advance the trend baseline while the displayed reading stays the same.
  useEffect(()=>{previous.current={value:props.value,signature,getModel:frame.getModel};},[props.value,signature,frame]);
- useEffect(()=>{const id=++generation.current;const cancel=()=>{const running=active.current;active.current=[];for(const animation of running){animation.onfinish=null;animation.cancel();}};cancel();
+ useCommitEffect(()=>{const id=++generation.current;const cancel=()=>{const running=active.current;active.current=[];for(const animation of running){animation.onfinish=null;animation.cancel();}};cancel();
   if(!frame.tokens)return;
   const places=element.current?.querySelectorAll<HTMLElement>('[data-hig-animated-number-change]');
-  const created:Animation[]=[],timing:KeyframeAnimationOptions={duration:Math.min(duration,500),easing:slideEasing,fill:'forwards'};
+  const dur=Math.min(duration,500),created:Animation[]=[],timing:KeyframeAnimationOptions={duration:dur,easing:slideEasing,fill:'forwards'};
   let index=0;
   for(const token of frame.tokens){
    if(!token.changed)continue;
    const place=places?.[index++];if(!place)break;
    const movement=frame.movement||(token.value!==undefined&&token.oldValue!==undefined?Math.sign(token.value-token.oldValue):0);
    const frames=movement>0?slideUp:movement<0?slideDown:slideFade;
-   const outgoing=token.oldText!==undefined?place.firstElementChild?.animate?.(frames.outgoing,timing):undefined;
-   const incoming=token.text?place.lastElementChild?.animate?.(frames.incoming,timing):undefined;
+   const run=(el:Element,kind:string,kf:Keyframe[])=>playSlideEffect(el as HTMLElement,`sl|${movement}|${kind}|${dur}`,kf,timing);
+   const outgoing=token.oldText!==undefined?run(place.firstElementChild!,'o',frames.outgoing):null;
+   const incoming=token.text?run(place.lastElementChild!,'i',frames.incoming):null;
    if(outgoing)created.push(outgoing);
    if(incoming)created.push(incoming);
   }
@@ -166,7 +169,6 @@ class BeforeCommit extends React.Component<{before:()=>void;children:React.React
  componentDidUpdate(){/* Required beside getSnapshotBeforeUpdate. */}
  render(){return this.props.children;}
 }
-const useCommitEffect=typeof window==='undefined'?useEffect:useLayoutEffect;
 let defaultFlowMotion:ReturnType<typeof numberFlowWebMotion>|undefined;
 function FlowReadout(all:AnimatedNumberProps&{optionsKey?:string;motionKey?:string}){
  const {duration,trend,options:requested,formattedValue,animateFormatted=false,animated=true,spinTiming,transformTiming,opacityTiming,digits,continuous=false,willChange=false,motionBlur=true,className,...rest}=all;
@@ -174,7 +176,7 @@ function FlowReadout(all:AnimatedNumberProps&{optionsKey?:string;motionKey?:stri
  const known=props.value!=null&&Number.isFinite(props.value),own=known&&!!formattedValue;
  const signature=readoutSignature(locale,direction,props.options,requested,all.optionsKey,own,animateFormatted);
  const model=useNumberReading(props.value,locale,props.options,signature,formattedValue,animateFormatted).getModel();
- const keys=useMemo(()=>numberFlowTokenKeys(model.tokens),[model]);
+ const keys=useMemo(()=>numberFlowModelKeys(model),[model]);
  const customTiming=spinTiming||transformTiming||opacityTiming;
  const timings=customTiming?resolveNumberFlowTimings({duration,spinTiming,transformTiming,opacityTiming}):undefined;
  const timingKey=timings?flatKey(timings):duration;
@@ -185,28 +187,38 @@ function FlowReadout(all:AnimatedNumberProps&{optionsKey?:string;motionKey?:stri
  const layoutMotion=flowMotion.transform.duration>0||flowMotion.opacity.duration>0,instant=flowMotion.spin.duration===0&&!layoutMotion;
  const staleText=staleLabel??en.stale,prefix=known?props.prefix??'':'',suffix=known?props.suffix??'':'',reading=`${prefix}${model.reading}${suffix}`,accessible=`${props.label?`${props.label}: `:''}${reading}${props.stale?` ${staleText}`:''}`;
  // Everything the visual draws, so an affix or the stale mark changing is a change to slide for as much as a digit is.
- const drawn=`${prefix}\0${model.reading}\0${suffix}\0${props.stale?staleText:''}`,placeable=!model.animatable||numberFlowNeutral(model.reading),moving=animated&&!reducedMotion&&placeable&&model.animatable;
- const visual=useRef<HTMLSpanElement>(null),engine=useRef<NumberFlowEngine|null>(null),committed=useRef<{value:number|null|undefined;signature:string;model:typeof model;drawn:string;keys:readonly string[];affixes:number;places?:ReturnType<typeof numberFlowPlaces>}|null>(null),live=useRef({moving:moving&&layoutMotion,motion:flowMotion});
+ const affixText=`${prefix}\0${suffix}\0${props.stale?staleText:''}`,drawn=`${affixText}\0${model.reading}`,placeable=!model.animatable||numberFlowNeutral(model.reading),moving=animated&&!reducedMotion&&placeable&&model.animatable;
+ const visual=useRef<HTMLSpanElement>(null),engine=useRef<NumberFlowEngine|null>(null),committed=useRef<{value:number|null|undefined;signature:string;model:typeof model;drawn:string;affixText:string;keys:readonly string[];affixes:number;places?:ReturnType<typeof numberFlowPlaces>}|null>(null),live=useRef({moving:moving&&layoutMotion,motion:flowMotion});
  useEffect(()=>group?.join({measure:()=>{if(live.current.moving)engine.current?.measure();},flip:()=>engine.current?.flip(live.current.motion)}),[group]);
  useEffect(()=>()=>engine.current?.cancel(),[]);
  // A figure that is about to change holds its writes until every figure changing in the same commit has read its positions.
  const affixes=(prefix?1:0)+(suffix?2:0)+(props.stale?4:0);
+ const syncLive=()=>{live.current.moving=moving&&layoutMotion;live.current.motion=flowMotion;};
  const expected=useRef(false),before=()=>{
+  syncLive();
   const prior=committed.current;
   if(!prior||!moving||(prior.model===model&&prior.drawn===drawn))return;
   if(document.visibilityState==='hidden'||(!group&&(!layoutMotion||prior.signature!==signature||!prior.model.animatable)))return;
-  const sameParts=!group&&prior.affixes===affixes&&keys.length===prior.keys.length&&keys.every((key,i)=>key===prior.keys[i]);
+  const sameParts=!group&&prior.affixes===affixes&&(keys===prior.keys||(keys.length===prior.keys.length&&keys.every((key,i)=>key===prior.keys[i])));
   // With only fades enabled, persistent parts have no layout motion to start.
   if(sameParts&&flowMotion.transform.duration===0&&!engine.current?.busy)return;
+  let changedKeys:string[]|undefined;
+  if(sameParts&&direction==='ltr'&&prior.affixText===affixText){
+   changedKeys=[];
+   for(let i=0;i<model.tokens.length;i++){
+    const prev=prior.model.tokens[i],next=model.tokens[i];
+    if(prev!==next&&prev.text!==next.text){if(!next.digit){changedKeys=undefined;break;}changedKeys.push(keys[i]);}
+   }
+  }
   expected.current=true;numberFlowCommit.expect();
-  if(group)group.willUpdate();else engine.current?.measure(sameParts);
+  if(group)group.willUpdate();else engine.current?.measure(sameParts,changedKeys);
  };
  const change=()=>{
   // A reading that slides instead is drawn by another tree; whatever comes back after it is a first paint, not a change.
-  if(!placeable){committed.current=null;engine.current?.cancel();return;}
-  const flow=engine.current??=new NumberFlowEngine();flow.attach(visual.current);live.current={moving:moving&&layoutMotion,motion:flowMotion};
-  const prior=committed.current;committed.current={value:props.value,signature,model,drawn,keys,affixes,places:prior?.model===model?prior.places:undefined};
-  if((!moving||instant)&&flow.busy)flow.cancel();
+  if(!placeable){live.current.moving=false;committed.current=null;const flow=engine.current;if(flow){flow.cancel();flow.attach(null);}return;}
+  const flow=engine.current??=new NumberFlowEngine();flow.attach(visual.current);syncLive();
+  const prior=committed.current;committed.current={value:props.value,signature,model,drawn,affixText,keys,affixes,places:prior?.model===model?prior.places:undefined};
+  if(!moving||instant)flow.cancel();
   if(!prior||(prior.model===model&&prior.drawn===drawn))return;
   // A new locale, format or direction is a different reading rather than a new value, and a hidden page has nobody to move for.
   if(!moving||instant||prior.signature!==signature||!prior.model.animatable||document.visibilityState==='hidden'){flow.cancel();group?.didUpdate();return;}

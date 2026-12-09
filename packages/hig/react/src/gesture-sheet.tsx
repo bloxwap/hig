@@ -3,7 +3,7 @@ import React,{useCallback,useEffect,useLayoutEffect,useRef,useState} from 'react
 import * as Modal from '@radix-ui/react-dialog';
 import * as en from '@bloxwap/hig/contracts/messages';
 import {SHEET_CLOSE,SHEET_RESIZE,SHEET_SCROLL_LOCK,SHEET_VIEW_ENTER,SHEET_VIEW_SCALE,validateSnapPoints} from '@bloxwap/hig/contracts/gesture-sheet';
-import {useHIG,useThemeStyle} from './provider.js';
+import {useLayoutDirection,useLocale,useMessageOverrides,useReducedMotion,useThemeStyle} from './provider.js';
 import {Button} from './button.js';
 import type {DialogProps,DialogContentProps} from './dialog.js';
 import {SheetEngine,cssCurve,cssNumber,sharedPoint,type SheetDirection,type SheetPoint} from './gesture-sheet-engine.js';
@@ -84,7 +84,16 @@ const OWNED_OVERLAY=new Set(['children','asChild','forceMount','ref','dangerousl
 const OWNED_HANDLE=new Set(['children','aria-hidden','ref','dangerouslySetInnerHTML','onClick','onPointerDown','onPointerMove','onPointerCancel']);
 const OWNED_SHEET_DATA=new Set(['data-hig-sheet','data-hig-sheet-direction','data-hig-sheet-snap-points','data-hig-sheet-overlay','data-hig-sheet-handle','data-hig-sheet-handle-hitarea','data-hig-sheet-dragging','data-hig-sheet-overshoot']);
 const DYNAMIC_BACKEND=new Set<SnapPointBackendProp>(['snapPoints','snapPoint','activeSnapPoint','setActiveSnapPoint','fadeFromIndex','snapToSequentialPoint']);
-const safeProps=<Props extends object>(props:Props|undefined,owned:Set<string>)=>Object.fromEntries(Object.entries(props??{}).filter(([key])=>!owned.has(key)&&!OWNED_SHEET_DATA.has(key))) as Props;
+const EMPTY=Object.freeze({});
+function safeProps<Props extends object>(props:Props|undefined,owned:Set<string>):Props{
+ if(!props)return EMPTY as Props;
+ let dirty=false;
+ for(const key in props){if(owned.has(key)||OWNED_SHEET_DATA.has(key)){dirty=true;break;}}
+ if(!dirty)return props;
+ const next:Record<string,unknown>={};
+ for(const key in props)if(!owned.has(key)&&!OWNED_SHEET_DATA.has(key))next[key]=(props as Record<string,unknown>)[key];
+ return next as Props;
+}
 // One curve for the height and both views: no spring and no overshoot, a short ease in and a long ease out.
 const VIEW_SWAP:KeyframeAnimationOptions={duration:SHEET_RESIZE.duration,easing:cssCurve(SHEET_RESIZE.curve)};
 const VIEW_SMALL=`scale(${cssNumber(SHEET_VIEW_SCALE)})`;
@@ -96,11 +105,11 @@ function useDynamicHeight(open:boolean,reducedMotion:boolean){
   const card=content?.parentElement;if(!open||!content||!card)return;
   let previous:number|null=null;
   let running:{animation:Animation;from:number;to:number;minHeight:string}|null=null;
-  const inline=new MutationObserver(()=>{if(card.style.height)cancel();});
+  let inline:MutationObserver|null=null;
   const cancel=()=>{
    if(!running)return;
    const {animation,minHeight}=running;running=null;
-   inline?.disconnect();
+   inline!.disconnect();
    animation.onfinish=animation.oncancel=null;
    animation.cancel();card.style.minHeight=minHeight;
   };
@@ -113,7 +122,7 @@ function useDynamicHeight(open:boolean,reducedMotion:boolean){
     from=running.from+(running.to-running.from)*progress;
     cancel();
    }
-   if(from===null||Math.abs(from-next)<.5||reducedMotion||card.style.height||typeof card.animate!=='function')return;
+   if(from===null||Math.abs(from-next)<.5||reducedMotion||card.style.height||card.hasAttribute('data-hig-sheet-dragging')||typeof card.animate!=='function')return;
    // Keep the larger surface behind the content. Move its visible edge into place with `translate`,
    // without resizing the scroll container on every frame or touching the engine's drag `transform`.
    const extent=Math.max(from,next),sign=card.dataset.higSheetDirection==='top'?-1:1;
@@ -121,12 +130,13 @@ function useDynamicHeight(open:boolean,reducedMotion:boolean){
    if(from>next)card.style.minHeight=`${extent}px`;
    const animation=card.animate([{translate:`0 ${sign*(extent-from)}px`},{translate:`0 ${sign*(extent-next)}px`}],{...VIEW_SWAP,fill:'both'});
    running={animation,from,to:next,minHeight};
-   // Only watch inline height while a resize animation is active; dragging writes `transform` every frame.
-   inline?.observe(card,{attributes:true,attributeFilter:['style']});
+   // Only watch inline height and dragging while a resize animation is active; dragging writes `transform` every frame.
+   inline??=new MutationObserver(()=>{if(card.style.height||card.hasAttribute('data-hig-sheet-dragging'))cancel();});
+   inline.observe(card,{attributes:true,attributeFilter:['style','data-hig-sheet-dragging']});
    animation.onfinish=animation.oncancel=()=>{if(running?.animation===animation)cancel();};
   };
   const resize=typeof ResizeObserver==='undefined'?null:new ResizeObserver(measure);resize?.observe(content,{box:'border-box'});measure();
-  cleanup.current=()=>{resize?.disconnect();inline?.disconnect();cancel();};
+  cleanup.current=()=>{resize?.disconnect();cancel();};
  },[open,reducedMotion]);
 }
 
@@ -137,8 +147,7 @@ function useDynamicHeight(open:boolean,reducedMotion:boolean){
 export function GestureSheet({open,onOpenChange,title,description,trigger,children,titleHidden,descriptionHidden,contentProps,contentRef,closeButton,closeLabel,backendProps,contentMode='default',handle=true,handleProps,handleRef,overlayProps,enableDynamicSizing=false,maxDynamicContentSize,labelledBy}:GestureSheetProps){
  if(enableDynamicSizing&&Object.entries(backendProps??{}).some(([key,value])=>value!==undefined&&DYNAMIC_BACKEND.has(key as SnapPointBackendProp)))throw new Error('Dynamic GestureSheet does not accept snap-point props.');
  if(maxDynamicContentSize!==undefined&&(!Number.isFinite(maxDynamicContentSize)||maxDynamicContentSize<=0))throw new Error('GestureSheet maxDynamicContentSize must be finite and greater than zero.');
- const {messages,direction,locale,reducedMotion}=useHIG();
- const themeStyle=useThemeStyle();
+ const messages=useMessageOverrides(),direction=useLayoutDirection(),locale=useLocale(),reducedMotion=useReducedMotion(),themeStyle=useThemeStyle();
  const backend:GestureSheetBackendProps=safeProps(backendProps,OWNED_ROOT);
  const side=backend.direction??'bottom',points=backend.snapPoints?.length?backend.snapPoints:undefined;
  if(points)validateSnapPoints(points.map(sharedPoint));
@@ -151,16 +160,25 @@ export function GestureSheet({open,onOpenChange,title,description,trigger,childr
  const engineRef=useRef<SheetEngine|null>(null);
  const engine=engineRef.current??=new SheetEngine();
  // What the sheet last asked the host for, until the host answers: `onAnimationEnd` reports only an accepted request.
- const requested=useRef<boolean|null>(null),frame=useRef<number|null>(null);
+ const requested=useRef<boolean|null>(null),frame=useRef<number|null>(null),pendingSnap=useRef(false),lastBodyRef=useRef<React.ReactNode>(null);
  const setAnatomy=useDynamicHeight(open,reducedMotion);
  // A frame after a request, a host that declined it still shows the old state: the sheet goes back to it.
- const reconcile=()=>{frame.current??=requestAnimationFrame(()=>{frame.current=null;if(requested.current!==currentOpen.current)requested.current=null;engine.settle();});};
+ const reconcile=(snap=false)=>{
+  if(snap)pendingSnap.current=true;
+  frame.current??=requestAnimationFrame(()=>{
+   frame.current=null;
+   const snapSettle=pendingSnap.current;pendingSnap.current=false;
+   const declined=requested.current!==null&&requested.current!==currentOpen.current;
+   if(declined)requested.current=null;
+   if(declined||snapSettle)engine.settle();
+  });
+ };
  const requestOpen=(next:boolean)=>{
   if(!next&&backend.dismissible===false)return;
   requested.current=next;reconcile();
   onOpenChange(next);
  };
- const selectSnap=(point:SheetPoint)=>{setOwnSnap(point);backend.setActiveSnapPoint?.(point);reconcile();};
+ const selectSnap=(point:SheetPoint)=>{if(backend.activeSnapPoint===undefined)setOwnSnap(point);backend.setActiveSnapPoint?.(point);reconcile(true);};
  engine.options={
   open,direction:side,snapPoints:points,activeSnapPoint:active,fadeFromIndex:backend.fadeFromIndex,
   snapToSequentialPoint:backend.snapToSequentialPoint??false,handleOnly:backend.handleOnly??false,dismissible:backend.dismissible??true,
@@ -172,10 +190,11 @@ export function GestureSheet({open,onOpenChange,title,description,trigger,childr
   onSettled:settled=>{
    if(!settled){
     // The next open starts on the first detent.
-    if(points&&active!==points[0]){setOwnSnap(points[0]);backend.setActiveSnapPoint?.(points[0]);}
+    if(points&&active!==points[0]){if(backend.activeSnapPoint===undefined)setOwnSnap(points[0]);backend.setActiveSnapPoint?.(points[0]);}
     setMounted(false);
    }
-   if(requested.current===settled){requested.current=null;backend.onAnimationEnd?.(settled);}
+   const matched=requested.current===settled;requested.current=null;
+   if(matched)backend.onAnimationEnd?.(settled);
   },
  };
  // Radix composes its refs anew on every render, so React hands these the element again each time, after a null. Only a
@@ -197,38 +216,42 @@ export function GestureSheet({open,onOpenChange,title,description,trigger,childr
  const drop=useCallback(()=>{if(!panel.current)return;panel.current=null;bind(null);engine.release();},[bind,engine]);
  useCommitEffect(()=>{if(!mounted)drop();},[mounted,drop]);
  useCommitEffect(()=>{if(panel.current&&(bound.current?.ref??undefined)!==(contentRef??undefined))bind(panel.current);},[contentRef,bind]);
- useCommitEffect(()=>{engine.sync();},[engine,open,active,side,points?.join('|'),backend.fadeFromIndex,backend.container]);
+ useCommitEffect(()=>{engine.sync();},[engine,open,active,side,points?.join('|'),backend.fadeFromIndex,backend.container,backend.shouldScaleBackground]);
  // Strict mode runs this cleanup once while the sheet is still on the page; the sheet is taken up again.
  useEffect(()=>{
   if(seen.current?.isConnected)take(seen.current);
   return ()=>{if(frame.current!==null)cancelAnimationFrame(frame.current);frame.current=null;drop();};
  },[take,drop]);
- const dynamic=!!enableDynamicSizing&&(side==='top'||side==='bottom');
- const {className,style,onOpenAutoFocus,onPointerDown,onPointerMove,onPointerUp,onPointerCancel,onLostPointerCapture,onContextMenu,onClickCapture,...content}=safeProps(contentProps,OWNED_CONTENT);
- const {className:overlayClass,...overlay}=safeProps(overlayProps,OWNED_OVERLAY);
- const {className:handleClass,preventCycle,...grip}=safeProps(handleProps,OWNED_HANDLE);
- // A tap on the handle steps up one detent, and closes from the tallest.
- const cycle=()=>{
-  if(preventCycle||!points||engine.dragged)return;
-  const index=Math.max(0,points.indexOf(active as SheetPoint));
-  if(index===points.length-1)requestOpen(false);else selectSnap(points[index+1]);
- };
- // The click that ends a drag is not a press on what lies under the pointer. A keyboard click has no detail.
- const swallow=(event:React.MouseEvent<HTMLDivElement>)=>{onClickCapture?.(event);if(engine.dragged&&event.detail!==0){engine.dragged=false;event.preventDefault();event.stopPropagation();}};
- const detent=handle&&<div {...grip} ref={handleRef} className={['hig-gesture-handle',handleClass].filter(Boolean).join(' ')} data-hig-sheet-handle='' aria-hidden='true' onClick={cycle}><span data-hig-sheet-handle-hitarea='' aria-hidden='true'/></div>;
- const pinned=!!detent&&contentMode==='default'&&side==='bottom';
- const body=<>
-  {pinned
-   ?<div className='hig-detent-bar'>{detent}</div>
-   :detent}
-  <Modal.Title className={titleHidden||labelledBy?'hig-sr-only':undefined} aria-hidden={labelledBy?true:undefined}>{title}</Modal.Title>
-  {description&&<Modal.Description className={descriptionHidden?'hig-sr-only':undefined}>{description}</Modal.Description>}
-  {children}
-  {closeButton!==null&&<Modal.Close asChild>{closeButton??<Button intent='secondary' suppressFeedback>{closeLabel??messages.close??en.close}</Button>}</Modal.Close>}
- </>;
- return <Modal.Root open={open} onOpenChange={requestOpen} modal>
-  {trigger&&<Modal.Trigger asChild>{trigger}</Modal.Trigger>}
-  {mounted&&<Modal.Portal forceMount container={backend.container??undefined}>
+ let portal:React.ReactNode=null;
+ if(!mounted){
+  lastBodyRef.current=null;
+ }else{
+  const dynamic=!!enableDynamicSizing&&(side==='top'||side==='bottom');
+  const {className,style,onOpenAutoFocus,onPointerDown,onPointerMove,onPointerUp,onPointerCancel,onLostPointerCapture,onContextMenu,onClickCapture,...content}=safeProps(contentProps,OWNED_CONTENT);
+  const {className:overlayClass,...overlay}=safeProps(overlayProps,OWNED_OVERLAY);
+  const pinned=handle&&contentMode==='default'&&side==='bottom';
+  let body=lastBodyRef.current;
+  if(open){
+   const {className:handleClass,preventCycle,...grip}=safeProps(handleProps,OWNED_HANDLE);
+   // A tap on the handle steps up one detent, and closes from the tallest.
+   const cycle=()=>{
+    if(preventCycle||!points||engine.dragged)return;
+    const index=Math.max(0,points.indexOf(active as SheetPoint));
+    if(index===points.length-1)requestOpen(false);else selectSnap(points[index+1]);
+   };
+   const detent=handle&&<div {...grip} ref={handleRef} className={['hig-gesture-handle',handleClass].filter(Boolean).join(' ')} data-hig-sheet-handle='' aria-hidden='true' onClick={cycle}><span data-hig-sheet-handle-hitarea='' aria-hidden='true'/></div>;
+   body=lastBodyRef.current=<>
+    {pinned?<div className='hig-detent-bar'>{detent}</div>:detent}
+    <Modal.Title className={titleHidden||labelledBy?'hig-sr-only':undefined} aria-hidden={labelledBy?true:undefined}>{title}</Modal.Title>
+    {description&&<Modal.Description className={descriptionHidden?'hig-sr-only':undefined}>{description}</Modal.Description>}
+    {children}
+    {closeButton!==null&&<Modal.Close asChild>{closeButton??<Button intent='secondary' suppressFeedback>{closeLabel??messages.close??en.close}</Button>}</Modal.Close>}
+   </>;
+  }
+  // The click that ends a drag is not a press on what lies under the pointer. A keyboard click has no detail.
+  const swallow=(event:React.MouseEvent<HTMLDivElement>)=>{onClickCapture?.(event);if(engine.dragged&&event.detail!==0){engine.dragged=false;event.preventDefault();event.stopPropagation();}};
+  const dynamicMax=maxDynamicContentSize??style?.maxHeight;
+  portal=<Modal.Portal forceMount container={backend.container??undefined}>
    <Modal.Overlay {...overlay} ref={setBackdrop} className={['hig-backdrop','hig-gesture-backdrop',overlayClass].filter(Boolean).join(' ')} data-hig-sheet-overlay='' data-hig-motion={reducedMotion?'reduced':'full'}/>
    <Modal.Content {...content} {...(!description?{'aria-describedby':undefined}:{})} {...(labelledBy?{'aria-labelledby':labelledBy}:{})} ref={setPanel}
     className={['hig-gesture-sheet',pinned&&'hig-pin',className].filter(Boolean).join(' ')} role='dialog' dir={direction} lang={locale} style={{...themeStyle,...style,...(dynamic&&maxDynamicContentSize!==undefined&&{maxHeight:maxDynamicContentSize})}}
@@ -242,9 +265,13 @@ export function GestureSheet({open,onOpenChange,title,description,trigger,childr
     onClickCapture={swallow}
     data-hig-sheet='' data-hig-sheet-direction={side} data-hig-sheet-snap-points={points?'true':'false'}
     data-hig-content-mode={contentMode} data-hig-motion={reducedMotion?'reduced':'full'} data-hig-dynamic={dynamic?'true':undefined}>
-    {dynamic?<div ref={setAnatomy} className='hig-gesture-dynamic' data-hig-content-mode={contentMode}>{body}</div>:body}
+    {dynamic?<div ref={setAnatomy} className='hig-gesture-dynamic' data-hig-content-mode={contentMode} style={dynamicMax!==undefined?{maxHeight:dynamicMax}:undefined}>{body}</div>:body}
    </Modal.Content>
-  </Modal.Portal>}
+  </Modal.Portal>;
+ }
+ return <Modal.Root open={open} onOpenChange={requestOpen} modal>
+  {trigger&&<Modal.Trigger asChild>{trigger}</Modal.Trigger>}
+  {portal}
  </Modal.Root>;
 }
 
@@ -260,16 +287,17 @@ export interface GestureSheetViewProps extends React.HTMLAttributes<HTMLDivEleme
  * inert and hidden from assistive technology while it leaves.
  */
 export function GestureSheetView({viewKey,children,className,...rest}:GestureSheetViewProps){
- const {reducedMotion}=useHIG();
+ const reducedMotion=useReducedMotion();
  type View={key:string|number;node:React.ReactNode};
- const committed=useRef<View>({key:viewKey,node:children}),enter=useRef<HTMLDivElement>(null),exit=useRef<HTMLDivElement>(null),mounted=useRef(false);
+ const committed=useRef<View>({key:viewKey,node:children}),enter=useRef<HTMLDivElement>(null),exit=useRef<HTMLDivElement>(null),previousKey=useRef(viewKey);
  const [shown,setShown]=useState(viewKey),[leaving,setLeaving]=useState<View|null>(null);
  // The children of the view that was last on screen are kept so it can be drawn once more while it leaves.
  if(shown!==viewKey){setShown(viewKey);setLeaving(reducedMotion||committed.current.key===viewKey?null:committed.current);}
- useEffect(()=>{committed.current={key:viewKey,node:children};});
+ useCommitEffect(()=>{committed.current={key:viewKey,node:children};},[viewKey,children]);
  useCommitEffect(()=>{
-  if(!mounted.current){mounted.current=true;return;}
-  if(reducedMotion){setLeaving(null);return;}
+  if(reducedMotion){previousKey.current=viewKey;setLeaving(null);return;}
+  if(previousKey.current===viewKey)return;
+  previousKey.current=viewKey;
   const incoming=enter.current?.animate?.([{opacity:0,transform:VIEW_SMALL},{opacity:1,transform:'scale(1)'}],{...VIEW_SWAP,duration:SHEET_VIEW_ENTER});
   const out=exit.current?.animate?.([{opacity:1,transform:'scale(1)'},{opacity:0,transform:VIEW_SMALL}],{...VIEW_SWAP,fill:'forwards'});
   if(!out){setLeaving(null);return()=>incoming?.cancel();}

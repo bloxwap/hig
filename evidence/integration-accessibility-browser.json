@@ -1,0 +1,21 @@
+{
+  "version": "0.12.0",
+  "browser": "156.0.8078.4",
+  "checks": [
+    "all generated production routes/base-safe assets",
+    "320px landing and 200% text without viewport overflow",
+    "source links target existing main branch",
+    "controls use the shipped Bloxwap font face",
+    "production /hig/ base",
+    "direct component deep link",
+    "mobile navigation/search",
+    "44px docs shell targets and 48px coarse-pointer targets",
+    "landing block gallery and navigation",
+    "busy/default states",
+    "keyboard-capable previews",
+    "no overflow or page errors",
+    "axe serious/critical check"
+  ],
+  "violations": [],
+  "physicalNative": "not observed; runnable Expo gallery only"
+}

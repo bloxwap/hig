@@ -60,7 +60,7 @@ const sampleCache=new Map<string,readonly number[]>();
  */
 export function numberFlowEasingSamples(easing:NumberFlowEasing):readonly number[]{
  const bezier=numberFlowBezier(easing);if(!bezier)return numberFlowCurve;
- const key=bezier.join(','),cached=sampleCache.get(key);if(cached)return cached;
+ const key=typeof easing==='string'?easing:bezier.join(','),cached=sampleCache.get(key);if(cached)return cached;
  const steps=60,samples=Array.from({length:steps+1},(_,index)=>index===0?0:index===steps?1:numberFlowBezierAt(bezier,index/steps));
  if(sampleCache.size>=64)sampleCache.delete(sampleCache.keys().next().value!);
  sampleCache.set(key,samples);return samples;
@@ -70,19 +70,19 @@ export function sampleNumberFlowEasing(samples:readonly number[],progress:number
  const scaled=Math.max(0,Math.min(1,progress))*(samples.length-1),index=Math.floor(scaled),start=samples[index],end=samples[index+1]??start;
  return start+(end-start)*(scaled-index);
 }
+const clamped=(value:number)=>Math.max(0,Math.min(numberFlowMaxDuration,value));
 /** A host timing over a fallback: a finite duration is kept within 0 and `numberFlowMaxDuration`, a known curve is kept, anything else falls back. */
 export function resolveNumberFlowTiming(timing:NumberFlowTiming|undefined,fallback:NumberFlowResolvedTiming):NumberFlowResolvedTiming{
- const requested=finite(timing?.duration)?timing.duration:fallback.duration;
- const duration=Math.max(0,Math.min(numberFlowMaxDuration,requested));
- return {duration,easing:validEasing(timing?.easing)?timing.easing:fallback.easing};
+ return {duration:clamped(finite(timing?.duration)?timing.duration:fallback.duration),easing:validEasing(timing?.easing)?timing.easing:fallback.easing};
 }
 /**
  * The three timings of one figure. `duration` is the shorthand: it sets how long digits roll and places slide, and fades take
  * half of it. `transformTiming` is also the roll's timing until `spinTiming` says otherwise, as in NumberFlow.
  */
 export function resolveNumberFlowTimings({duration,spinTiming,transformTiming,opacityTiming}:{duration?:number;spinTiming?:NumberFlowTiming;transformTiming?:NumberFlowTiming;opacityTiming?:NumberFlowTiming}):NumberFlowTimings{
- const shorthand=finite(duration)?Math.min(numberFlowMaxDuration,duration):undefined,transform=resolveNumberFlowTiming(transformTiming,resolveNumberFlowTiming({duration:shorthand},numberFlowDefaults.transform));
- return {transform,spin:resolveNumberFlowTiming(spinTiming,transform),opacity:resolveNumberFlowTiming(opacityTiming,resolveNumberFlowTiming({duration:shorthand===undefined?undefined:shorthand/2},numberFlowDefaults.opacity))};
+ const shorthand=finite(duration)?clamped(duration):undefined;
+ const transform=resolveNumberFlowTiming(transformTiming,shorthand===undefined?numberFlowDefaults.transform:{...numberFlowDefaults.transform,duration:shorthand});
+ return {transform,spin:resolveNumberFlowTiming(spinTiming,transform),opacity:resolveNumberFlowTiming(opacityTiming,shorthand===undefined?numberFlowDefaults.opacity:{...numberFlowDefaults.opacity,duration:shorthand/2})};
 }
 /** How many glyphs a place rolls through before it wraps: ten, or `max + 1` where `digits` limits an integer place, and never fewer than the digit it must show. */
 export function numberFlowDigitLength(digits:NumberFlowDigits|undefined,place:number|null,digit=0):number{
@@ -120,7 +120,7 @@ export function numberFlowLoopStart(previous:readonly NumberFlowPlace[],next:rea
    if(place===null)continue;
    const aligned=other[index+offset];
    if(aligned?.place===place&&aligned.digit===digit)continue;
-   const match=other.findIndex(candidate=>candidate.place===place&&candidate.digit===digit);
+   let match=-1;for(let j=0;j<other.length;j++)if(other[j].place===place&&other[j].digit===digit){match=j;break;}
    if(match<0)return place;
    // After an insertion or removal the next surviving place usually has the same displacement.
    offset=match-index;

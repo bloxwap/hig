@@ -31,8 +31,8 @@ function SkeletonRail({side}: {side: 'left' | 'right'}) {
 
 export default function Page() {
   const gallery = columns.map((names, index) => [...names, ...additional.filter((_, i) => i % columns.length === index).map(entry => entry.name)]);
-  return <div id="nd-home-layout"><HomeHeader/>
-    <main id="main-content">
+  return <div id="nd-home-layout"><a className="home-skip-link" href="#main-content">Skip to content</a><HomeHeader/>
+    <main id="main-content" tabIndex={-1}>
       <section className="home-intro">
         <h1>Bloxwap HIG</h1>
         <p>Build trading and wallet interfaces for React and React Native. Explore the blocks that power accounts, swaps, positions, and rewards.</p>

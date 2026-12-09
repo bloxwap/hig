@@ -10,7 +10,7 @@ export type SheetSnapPoint=number|`${number}%`;
 export function detentHeight(point:SheetSnapPoint,room:number):number{
  'worklet';
  const raw=typeof point==='number'?point:parseFloat(point)/100*room;
- return Number.isFinite(raw)?Math.max(0,Math.min(raw,room)):0;
+ return Number.isFinite(raw)&&Number.isFinite(room)?Math.max(0,Math.min(raw,room)):0;
 }
 /** Detent heights for fixed snap points: clamped to the room, sorted increasing, without duplicates or empty detents. */
 export function detentHeights(points:readonly SheetSnapPoint[],room:number):number[]{
@@ -25,7 +25,7 @@ export function detentHeights(points:readonly SheetSnapPoint[],room:number):numb
  */
 export function rubberBand(overshoot:number,limit:number):number{
  'worklet';
- if(overshoot<=0||limit<=0)return 0;
+ if(!(overshoot>0)||!(limit>0)||!Number.isFinite(limit))return 0;
  return (1-1/(overshoot*0.55/limit+1))*limit;
 }
 /** Where a drag puts the sheet: 1:1 between the top detent and closed, resisting above the top detent, and resisting below the lowest detent when it cannot be dismissed. */
@@ -82,12 +82,12 @@ export function releaseTarget(position:number,velocity:number,positions:readonly
  'worklet';
  if(positions.length===0)return -1;
  const lowestIndex=positions.length-1,lowest=positions[lowestIndex];
- let nearest=0;
- for(let index=1;index<positions.length;index++)if(Math.abs(positions[index]-position)<Math.abs(positions[nearest]-position))nearest=index;
+ let nearest=0,nearestDist=Math.abs(positions[0]-position);
+ for(let index=1;index<positions.length;index++){const dist=Math.abs(positions[index]-position);if(dist<nearestDist){nearest=index;nearestDist=dist;}}
  const moved=Math.abs(position-start),speed=Math.abs(velocity);
  if(!scrolled&&speed>=SHEET_FLICK&&moved>=SHEET_FLICK_TRAVEL){
-  const closes=dismissible&&position+velocity*SHEET_PROJECTION>lowest+(closed-lowest)*SHEET_CLOSE;
   if(velocity>0){
+   const closes=dismissible&&position+velocity*SHEET_PROJECTION>lowest+(closed-lowest)*SHEET_CLOSE;
    if(positions.length>1&&speed>=SHEET_THROW)return closes?-1:lowestIndex;
    if(moved<room*SHEET_FLICK_REACH){
     // The next detent below where the finger let go, or closed when the momentum reaches the closing line.
@@ -111,13 +111,13 @@ export function backdropProgress(position:number,lowest:number,closed:number):nu
  if(closed<=lowest)return position>=closed?0:1;
  return Math.max(0,Math.min(1,(closed-position)/(closed-lowest)));
 }
+const PERCENT=/^\d+(?:\.\d+)?%$/;
 /** Invalid fixed detents are programmer errors, before they reach either sheet backend. */
 export function validateSnapPoints(points:readonly SheetSnapPoint[],initialIndex=0){
  if(!points.length)throw new Error('GestureSheet requires at least one snap point.');
  if(!Number.isInteger(initialIndex)||initialIndex<0)throw new RangeError('GestureSheet initialIndex must be a nonnegative integer.');
  for(const point of points){
-  const percent=typeof point==='string';
-  const value=percent?Number(point.slice(0,-1)):point;
-  if((percent&&!/^\d+(?:\.\d+)?%$/.test(point))||!Number.isFinite(value)||value<=0||(percent&&value>100))throw new RangeError('GestureSheet snap points must be positive finite points or percentages up to 100%.');
+  const percent=typeof point==='string',value=percent?(PERCENT.test(point)?Number(point.slice(0,-1)):Number.NaN):point;
+  if(!Number.isFinite(value)||value<=0||(percent&&value>100))throw new RangeError('GestureSheet snap points must be positive finite points or percentages up to 100%.');
  }
 }

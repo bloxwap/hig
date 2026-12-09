@@ -35,6 +35,8 @@
     "tape:studio": "node scripts/tape/studio/server.mjs",
     "test:tape": "node --test scripts/tape/tape.test.mjs scripts/tape/studio/server.test.mjs",
     "bench": "node scripts/perf/run-all.mjs",
+    "bench:check": "node scripts/perf/check.mjs --report=artifacts/perf-report.json",
+    "bench:update": "node scripts/perf/check.mjs --update",
     "smoke:packed-native": "node scripts/packed-native-smoke.mjs",
     "smoke:packed-og": "node scripts/packed-og-smoke.mjs",
     "generate:cues": "node scripts/export-cues.mjs",

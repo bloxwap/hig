@@ -122,6 +122,7 @@ describe('curves',()=>{
    expect(numberFlowEasingSamples(easing)).toBe(samples);
   }
   expect(numberFlowEasingSamples('number-flow')).toBe(numberFlowCurve);
+  expect(numberFlowEasingSamples([0,0,0.58,1])).toEqual(numberFlowEasingSamples('ease-out'));
   const linear=numberFlowEasingSamples('linear');for(const progress of [0.1,0.37,0.5,0.93])expect(sampleNumberFlowEasing(linear,progress)).toBeCloseTo(progress,4);
   expect(sampleNumberFlowEasing(linear,-1)).toBe(0);expect(sampleNumberFlowEasing(linear,2)).toBe(1);
   // NumberFlow's settle has covered most of the distance by half time.

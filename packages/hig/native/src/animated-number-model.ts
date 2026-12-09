@@ -33,22 +33,45 @@ const asciiDigits:readonly string[]=['0','1','2','3','4','5','6','7','8','9'];
 interface KeptFormat {unsigned:Intl.NumberFormat;numberingSystem?:string|null;digits?:readonly string[]|null;parts?:Intl.NumberFormat|null;separators?:Map<readonly string[],string|null>;decimalModels?:NumberReelModel[]}
 let latestFormat:KeptFormat|undefined,latestLocale='',latestOptions:Intl.NumberFormatOptions|undefined;
 const keptFormats=new Map<string,KeptFormat>(),keptLocaleDigits=new Map<string,readonly string[]>();let keptFor:unknown;
+let keptByObject=new WeakMap<object,{locale:string;kept:KeptFormat;snapshot:Intl.NumberFormatOptions}>();
 const keptSystemDigits=new Map<string,readonly string[]>(),keptSeparators=new Map<string,string>();
-function current(){if(keptFor!==Intl.NumberFormat){keptFormats.clear();keptLocaleDigits.clear();keptSystemDigits.clear();keptSeparators.clear();latestFormat=undefined;latestLocale='';latestOptions=undefined;keptFor=Intl.NumberFormat;}}
+function current(){if(keptFor!==Intl.NumberFormat){keptFormats.clear();keptLocaleDigits.clear();keptSystemDigits.clear();keptSeparators.clear();keptByObject=new WeakMap();latestFormat=undefined;latestLocale='';latestOptions=undefined;keptFor=Intl.NumberFormat;}}
 export function sameOptions(a:Intl.NumberFormatOptions|undefined,b:Intl.NumberFormatOptions|undefined):boolean{
  if(a===b)return true;if(!a||!b)return false;
  let n=0;for(const k in a){if(!Object.is((a as Record<string,unknown>)[k],(b as Record<string,unknown>)[k]))return false;n++;}
  for(const _ in b)n--;return n===0;
 }
+/** Canonical order-independent key for a flat `Intl.NumberFormatOptions` object. */
+export function formatOptionsKey(options:Intl.NumberFormatOptions|undefined):string{
+ if(!options)return '';
+ const keys=Object.keys(options);
+ if(keys.length>1)keys.sort();
+ let key='';
+ for(let i=0;i<keys.length;i++){
+  const name=keys[i],value=(options as Record<string,unknown>)[name];
+  if(value!==undefined)key+=`${name}\u0001${typeof value}:${String(value)}\u0002`;
+ }
+ return key;
+}
+function hasGetter(obj:object):boolean{
+ for(const k of Object.keys(obj))if(Object.getOwnPropertyDescriptor(obj,k)!.get)return true;
+ return false;
+}
 function formatFor(locale:string,options:Intl.NumberFormatOptions|undefined):KeptFormat{
  current();
+ if(options){
+  const hit=keptByObject.get(options);
+  // The snapshot catches an options object edited in place since it was cached.
+  if(hit&&hit.locale===locale&&sameOptions(options,hit.snapshot))return hit.kept;
+ }
  if(latestFormat!==undefined&&locale===latestLocale&&sameOptions(options,latestOptions))return latestFormat;
- const key=`${locale}\u0000${options?JSON.stringify(options):''}`;let kept=keptFormats.get(key);
+ const key=`${locale}\u0000${formatOptionsKey(options)}`;let kept=keptFormats.get(key);
  if(!kept){
   const {signDisplay:_sign,...rest}=options??{};kept={unsigned:new Intl.NumberFormat(locale,rest)};
   if(keptFormats.size>=64)keptFormats.delete(keptFormats.keys().next().value!);
   keptFormats.set(key,kept);
  }else if(keptFormats.size===64&&kept!==latestFormat){keptFormats.delete(key);keptFormats.set(key,kept);}
+ if(options&&!hasGetter(options))keptByObject.set(options,{locale,kept,snapshot:{...options}});
  latestFormat=kept;latestLocale=locale;latestOptions=options?{...options}:undefined;
  return kept;
 }
@@ -86,9 +109,18 @@ export function createFormattedReelModel(text:string,locale:string,direction:str
  const digits=localeDigits(locale);if(!digits)return null;
  for(const c of text)if(digits.includes(c))count++;
  if(!count)return null;
- let run='';const flush=()=>{if(run){tokens.push({key:`static:${tokens.length}`,kind:'static',type:'literal',value:run,partIndex:tokens.length});run='';}};
- for(const c of text){const d=digits.indexOf(c);if(d<0){run+=c;continue;}flush();const place=count-++seen;tokens.push({key:`digit:${place}`,kind:'digit',type:'integer',value:c,partIndex:tokens.length,digit:d,place});}
- flush();return {canonical:text,digits,tokens};
+ let s=-1,offset=0;
+ for(const c of text){
+  const d=digits.indexOf(c);
+  if(d<0){if(s<0)s=offset;}
+  else{
+   if(s>=0){tokens.push({key:`static:${tokens.length}`,kind:'static',type:'literal',value:text.slice(s,offset),partIndex:tokens.length});s=-1;}
+   const place=count-++seen;tokens.push({key:`digit:${place}`,kind:'digit',type:'integer',value:c,partIndex:tokens.length,digit:d,place});
+  }
+  offset+=c.length;
+ }
+ if(s>=0)tokens.push({key:`static:${tokens.length}`,kind:'static',type:'literal',value:text.slice(s),partIndex:tokens.length});
+ return {canonical:text,digits,tokens};
 }
 interface NumberPart {type:string;value:string}
 const minusSign=/[-−‐-―﹣－]/u;
@@ -100,7 +132,7 @@ function reelDigits(locale:string,kept:KeptFormat,text:string):readonly string[]
  return kept.digits===undefined?kept.digits=systemDigits(locale,numberingSystem):kept.digits;
 }
 function systemDigits(locale:string,numberingSystem:string):readonly string[]|null{
- const key=JSON.stringify([locale,numberingSystem]);
+ const key=`${locale}\u0000${numberingSystem}`;
  const cached=keptSystemDigits.get(key);if(cached)return cached;
  const formatter=new Intl.NumberFormat(locale,{numberingSystem,useGrouping:false,minimumFractionDigits:0,maximumFractionDigits:0});
  const digits=Array.from({length:10},(_,digit)=>{
@@ -133,7 +165,7 @@ function intlParts(value:number,locale:string,options:Intl.NumberFormatOptions|u
 function decimalSeparator(locale:string,options:Intl.NumberFormatOptions|undefined,digits:readonly string[]):string|null{
  const {style,currency,currencyDisplay,numberingSystem}=options??{};
  const probeOptions={...(style==='currency'&&currency?{style,currency,currencyDisplay}:null),...(numberingSystem?{numberingSystem}:null),useGrouping:false,minimumFractionDigits:1,maximumFractionDigits:1};
- const key=JSON.stringify([locale,probeOptions,digits]);
+ const key=`${locale}\u0000${formatOptionsKey(probeOptions)}\u0000${digits.join('\u0001')}`;
  const cached=keptSeparators.get(key);if(cached!==undefined)return cached;
  const probe=new Intl.NumberFormat(locale,probeOptions);
  const characters=Array.from(probe.format(1.5)),first=characters.findIndex(character=>digits.includes(character));
@@ -147,7 +179,7 @@ function decimalSeparator(locale:string,options:Intl.NumberFormatOptions|undefin
 function textParts(text:string,locale:string,options:Intl.NumberFormatOptions|undefined,digits:readonly string[],kept:KeptFormat):NumberPart[]|null{
  if(options?.notation==='scientific'||options?.notation==='engineering')return null;
  const characters=nonAscii.test(text)?Array.from(text):text;
- const isDigit=(character:string)=>digits.includes(character);
+ const isDigit=digits===asciiDigits?(character:string)=>{const c=character.charCodeAt(0);return c>=48&&c<=57;}:(character:string)=>digits.includes(character);
  let first=0;
  while(first<characters.length&&!isDigit(characters[first]))first++;
  if(first===characters.length)return null;
@@ -178,21 +210,26 @@ function textParts(text:string,locale:string,options:Intl.NumberFormatOptions|un
  }
  return parts;
 }
+function contiguousBmpDigits(digits:readonly string[]):boolean{
+ const zero=digits[0].charCodeAt(0);
+ for(let i=0;i<10;i++)if(digits[i].length!==1||digits[i].charCodeAt(0)!==zero+i)return false;
+ return true;
+}
 function matchDecimalModel(p:NumberReelModel,c:string):NumberReelModel|null{
  if(p.canonical===c)return p;
  if(p.canonical.length!==c.length)return null;
- const pt=p.tokens,n=pt.length,ts:NumberReelToken[]=new Array(n);let o=0;
+ const digits=p.digits,zero=digits[0].charCodeAt(0),pt=p.tokens,n=pt.length,ts:NumberReelToken[]=new Array(n);let o=0;
  for(let i=0;i<n;i++){
   const t=pt[i];
   if(t.kind==='digit'){
-   const d=c.charCodeAt(o)-48;if(d<0||d>9)return null;
-   ts[i]=d===t.digit?t:{key:t.key,kind:'digit',type:t.type,value:asciiDigits[d],partIndex:t.partIndex,digit:d,place:t.place};o++;
+   const d=c.charCodeAt(o)-zero;if(d<0||d>9)return null;
+   ts[i]=d===t.digit?t:{key:t.key,kind:'digit',type:t.type,value:digits[d],partIndex:t.partIndex,digit:d,place:t.place};o++;
   }else{
    const v=t.value;if(v.length===1?c.charCodeAt(o)!==v.charCodeAt(0):!c.startsWith(v,o))return null;
    ts[i]=t;o+=v.length;
   }
  }
- return {canonical:c,digits:asciiDigits,tokens:ts};
+ return {canonical:c,digits,tokens:ts};
 }
 /** The reels of a reading, or `null` where it is drawn static. `reading` is the readout's own text for the value (`formatNumberReadout(...).core`) when the caller already has it, so it is not formatted twice. */
 export function createNumberReelModel(value:number|null|undefined,locale:string,options:Intl.NumberFormatOptions|undefined,formattedValue:string|undefined,direction:string,animateFormatted=false,reading?:string):NumberReelModel|null{
@@ -202,7 +239,15 @@ export function createNumberReelModel(value:number|null|undefined,locale:string,
   const kept=formatFor(locale,options),sign=options?.signDisplay;
   const canonical=reading!==undefined?reading:sign===undefined||sign==='auto'?kept.unsigned.format(value):formatNumber(value,locale,options);
   const cached=kept.decimalModels;
-  if(cached)for(let i=cached.length-1;i>=0;i--){const m=matchDecimalModel(cached[i],canonical);if(m)return m;}
+  if(cached)for(let i=cached.length-1;i>=0;i--){
+   const m=matchDecimalModel(cached[i],canonical);
+   if(m){
+    const last=cached.length-1;
+    for(let j=i;j<last;j++)cached[j]=cached[j+1];
+    cached[last]=m;
+    return m;
+   }
+  }
   const digits=reelDigits(locale,kept,canonical);
   if(!digits||!safeNumberLayout(canonical,direction))return null;
   const parts=intlParts(value,locale,options,canonical,kept)??textParts(canonical,locale,options,digits,kept);if(!parts)return null;
@@ -220,7 +265,7 @@ export function createNumberReelModel(value:number|null|undefined,locale:string,
    }
   }
   const model:NumberReelModel={canonical,digits,tokens};
-  if(isAscii&&(!options?.notation||options.notation==='standard')&&(!options?.style||options.style==='decimal'||options.style==='percent'||(options.style==='currency'&&options.currencyDisplay!=='name'))){
+  if((isAscii||contiguousBmpDigits(digits))&&(!options?.notation||options.notation==='standard')&&(!options?.style||options.style==='decimal'||options.style==='percent'||(options.style==='currency'&&options.currencyDisplay!=='name'))){
    const models=kept.decimalModels??=[];if(models.length>=8)models.shift();models.push(model);
   }
   return model;
@@ -252,7 +297,7 @@ export function sampleReelEasing(samples:readonly number[],progress:number):numb
  const scaled=Math.max(0,Math.min(1,progress))*(samples.length-1),index=Math.floor(scaled),start=samples[index],end=index+1<samples.length?samples[index+1]:start;
  return start+(end-start)*(scaled-index);
 }
-export type NumberFlowTurn={delta:number;start:number;duration:number};
+export type NumberFlowTurn={delta:number;start:number;duration:number;samples?:readonly number[]};
 /** A Reanimated animation object: one reel position, which is its target less what every turn still in flight has left to go. */
 export type NumberFlowRoll={type:'hig-number-flow';current:number;toValue:number;turns:NumberFlowTurn[];reduceMotion:false;
  onStart:(animation:NumberFlowRoll,value:number,now:number,previous?:{type?:string;toValue?:unknown;turns?:NumberFlowTurn[]}|null)=>void;
@@ -274,11 +319,13 @@ export function createNumberFlowRoll(delta:number,duration:number,samples:readon
  return {type:'hig-number-flow',current:Number.NaN,toValue:0,turns:[],reduceMotion:false,
   onStart(animation,value,now,previous){
    'worklet';
-   const continuing=!!previous&&previous.type==='hig-number-flow'&&typeof previous.toValue==='number';
-   animation.turns=continuing&&previous?.turns?previous.turns.filter(turn=>now<turn.start+turn.duration):[];
-   animation.toValue=(continuing?previous?.toValue as number:Math.round(value))+delta;
-   if(duration>0&&delta!==0)animation.turns.push({delta,start:now,duration});
-   animation.current=animation.turns.length?value:animation.toValue;
+   const continuing=!!previous&&previous.type==='hig-number-flow'&&Number.isFinite(previous.toValue);
+   const finiteValue=Number.isFinite(value);
+   animation.turns=continuing&&previous!.turns?previous!.turns.filter(turn=>now<turn.start+turn.duration):[];
+   const base=continuing?previous!.toValue as number:finiteValue?Math.round(value):0;
+   animation.toValue=base+delta;
+   if(duration>0&&delta!==0)animation.turns.push({delta,start:now,duration,samples});
+   animation.current=animation.turns.length?finiteValue?value:base:animation.toValue;
   },
   onFrame(animation,now){
    'worklet';
@@ -287,8 +334,13 @@ export function createNumberFlowRoll(delta:number,duration:number,samples:readon
    for(let index=0;index<turns.length;index++){
     const turn=turns[index],progress=(now-turn.start)/turn.duration;
     if(progress>=1)continue;
-    remaining+=turn.delta*(1-sampleReelEasing(samples,progress));
-    if(speed)rate+=turn.delta*sampleReelEasingSlope(samples,progress)/turn.duration;
+    if(progress<0)remaining+=turn.delta;
+    else{
+     const curve=turn.samples??samples,steps=curve.length-1,scaled=progress*steps;
+     const sample=Math.min(steps-1,Math.floor(scaled)),start=curve[sample],diff=curve[sample+1]-start;
+     remaining+=turn.delta*(1-(start+diff*(scaled-sample)));
+     if(speed)rate+=turn.delta*diff*steps/turn.duration;
+    }
     if(index!==active)turns[active]=turn;
     active++;
    }

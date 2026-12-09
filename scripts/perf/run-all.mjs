@@ -1,5 +1,5 @@
-// Unified offline benchmark runner for @bloxwap/hig: executes all 5 pure-model
-// micro-benchmarks (number-flow, avatar, confetti, qr-code, toast) plus an
+// Unified offline benchmark runner for @bloxwap/hig: executes all 6 pure-model
+// micro-benchmarks (number-flow, gesture-sheet, avatar, confetti, qr-code, toast) plus an
 // esbuild minified/gzip/brotli bundle-size census for key package subpaths.
 //
 //   node scripts/perf/run-all.mjs                 human summary table
@@ -48,6 +48,7 @@ const bundleSpecs=[
  '@bloxwap/hig/contracts/format',
  '@bloxwap/hig/contracts/decimal',
  '@bloxwap/hig/contracts/number-flow',
+ '@bloxwap/hig/contracts/gesture-sheet',
  '@bloxwap/hig/contracts/qr',
  '@bloxwap/hig/contracts/confetti',
  '@bloxwap/hig/contracts/avatar',
@@ -59,6 +60,7 @@ const bundleSpecs=[
  '@bloxwap/hig/react/animated-number',
  '@bloxwap/hig/react/qr-code',
  '@bloxwap/hig/react/toast',
+ '@bloxwap/hig/react/gesture-sheet',
  '@bloxwap/hig/react/blocks/swap-block',
  '@bloxwap/hig/chart',
 ];
@@ -125,6 +127,7 @@ const report={
 };
 
 if(want('number-flow'))report.models.numberFlow=runModel('number-flow',[],'number-flow-model.mjs',msArg?[msArg]:[]);
+if(want('gesture-sheet'))report.models.gestureSheet=runModel('gesture-sheet',[],'gesture-sheet-model.mjs',msArg?[msArg]:[]);
 if(want('avatar'))report.models.avatar=runModel('avatar',['--expose-gc'],'avatar-model.mjs');
 if(want('confetti'))report.models.confetti=runModel('confetti',[],'confetti-model.mjs');
 if(want('qr-code'))report.models.qrCode=runModel('qr-code',[],'qr-code-model.mjs');
@@ -151,6 +154,13 @@ if(jsonOnly){
    'contracts numberFlowDeltas (6 places)',
   ]){
    if(c[key])console.log(`  ${key.padEnd(54)} ${fmt(c[key].opsPerSec).padStart(12)} ops/s  (${c[key].usPerOp} us)`);
+  }
+ }
+ if(report.models.gestureSheet){
+  const c=report.models.gestureSheet.data.cases;
+  console.log(`\n[gesture-sheet] (${report.models.gestureSheet.durationMs} ms)`);
+  for(const [key,value] of Object.entries(c)){
+   console.log(`  ${key.padEnd(54)} ${fmt(value.opsPerSec).padStart(12)} ops/s  (${value.usPerOp} us)`);
   }
  }
  if(report.models.avatar){

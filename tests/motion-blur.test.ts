@@ -40,6 +40,10 @@ it('reads travel through a curve, fastest early for a settle and still at its en
  expect(fastest).toBeLessThan(travels.length/3);
  expect(Math.abs(travels.at(-1)!)).toBeLessThan(motionBlurThreshold);
  expect(motionBlurTravels([0,1],10,0)).toEqual([0,0]);
+ expect(motionBlurTravels([0],10,500)).toEqual([0]);
+ expect(motionBlurTravels([0,1],Number.NaN,500)).toEqual([0,0]);
+ // Coarse sampled curves with step intervals longer than the real-time stall guard still report their velocity.
+ expect(motionBlurTravels([0,1],100,500)).toEqual([2.5,2.5]);
 });
 
 it('keyframes a NumberFlow roll as trailing text shadows, and leaves a slow roll alone',()=>{

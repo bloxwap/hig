@@ -32,7 +32,7 @@ export function SwingSignalCard({
       aria-label={label}
       className={cn(
         toastWidth,
-        'flex items-center gap-3 rounded-full border-2 bg-background/95 pl-4 font-[family-name:var(--font-bloxwap-sans)] text-foreground',
+        'flex flex-wrap items-center gap-3 rounded-full border-2 bg-background/95 pl-4 font-[family-name:var(--font-bloxwap-sans)] text-foreground',
         closeInset ? `${singleRowLayout} pr-12` : 'py-2 pr-2',
         long
           ? 'border-(--hig-up) toast-glow-up-soft'
@@ -40,7 +40,7 @@ export function SwingSignalCard({
       )}
     >
       <SignalStrength level={level} className={long ? 'text-(--hig-up)' : 'text-(--hig-down)'} />
-      <span aria-hidden="true" className="min-w-0 truncate text-base font-extrabold">{coin}</span>
+      <span aria-hidden="true" className="min-w-0 text-base font-extrabold">{coin}</span>
       <span aria-hidden="true" className="shrink-0 text-sm font-bold text-muted-foreground">{leverage}×</span>
       <span
         aria-hidden="true"
