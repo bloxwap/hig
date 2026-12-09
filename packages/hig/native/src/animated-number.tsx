@@ -338,6 +338,8 @@ function samePlain(a:unknown,b:unknown):boolean{
 }
 const isFlowOnlyProp=(k:string)=>k==='spinTiming'||k==='transformTiming'||k==='opacityTiming'||k==='digits';
 type InternalNumberReadoutProps=AnimatedNumberProps&{renderFontScale:number};
+/** What each options object held when a readout last drew with it, so one edited in place still reads as a change. */
+const drawnOptions=new WeakMap<object,Intl.NumberFormatOptions>();
 function sameReadoutProps(prev:InternalNumberReadoutProps,next:InternalNumberReadoutProps):boolean{
  if(!Object.is(prev.value,next.value)||!Object.is(prev.motion,next.motion))return false;
  const a=prev as unknown as Record<string,unknown>,b=next as unknown as Record<string,unknown>;
@@ -346,7 +348,7 @@ function sameReadoutProps(prev:InternalNumberReadoutProps,next:InternalNumberRea
  for(const k in a){
   if(bothSlide&&isFlowOnlyProp(k))continue;
   n++;
-  if(Object.is(a[k],b[k]))continue;
+  if(Object.is(a[k],b[k])){if(k==='options'&&next.options){const drawn=drawnOptions.get(next.options);if(drawn&&!sameOptions(next.options,drawn))return false;}continue;}
   if(k==='options'){if(!sameOptions(prev.options,next.options))return false;}
   else if(k==='style'||isFlowOnlyProp(k)){if(!samePlain(a[k],b[k]))return false;}
   else return false;
@@ -367,9 +369,11 @@ const MemoNumberReadout=memo(function NativeNumberReadout({renderFontScale,value
  const {locale,staleLabel,numberFormat}=useReadoutFormat(requested?.style==='currency');
  const {direction,fontFamily,fontFamilies,fontFamiliesByScript,letterSpacingByScript,maxFontSizeMultiplier:providerMaxFontSizeMultiplier}=useTextEnvironment();
  const colors=useColors(),reducedMotion=useReducedMotion()||!animated;
+ if(requested)drawnOptions.set(requested,{...requested});
  const options=presentNumberFormat(requested,numberFormat);
  const optRef=useRef<{o?:Intl.NumberFormatOptions;k:string}|null>(null);
- if(!optRef.current||!sameOptions(options,optRef.current.o))optRef.current={o:options,k:formatOptionsKey(options)};
+ // A snapshot, not the caller's object: options edited in place must still read as a change.
+ if(!optRef.current||!sameOptions(options,optRef.current.o))optRef.current={o:options?{...options}:undefined,k:formatOptionsKey(options)};
  const stableOptions=optRef.current.o,optionsKey=optRef.current.k;
  // The reading and its reels depend on the value and the format alone. A readout draws more often than its value changes (its
  // parent draws, the digits are measured, a turn is worked out), and none of those renders formats anything again.

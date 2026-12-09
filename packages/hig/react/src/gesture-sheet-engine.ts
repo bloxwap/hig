@@ -275,7 +275,7 @@ export class SheetEngine {
    if(wrapper){const next=recede(pos);if(next!==lastWrapperTransform){lastWrapperTransform=next;wrapper.style.transform=next;}}
   };
   const hint=(moving:boolean)=>{
-   if(moving){sheet!.style.setProperty(HINT,'transform');overlay?.style.setProperty(HINT,'opacity');}
+   if(moving){sheet!.style.willChange='transform';if(overlay)overlay.style.willChange='opacity';}
    else{sheet!.style.removeProperty(HINT);overlay?.style.removeProperty(HINT);}
   };
   const halt=()=>{

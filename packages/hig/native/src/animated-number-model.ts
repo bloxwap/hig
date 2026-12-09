@@ -33,7 +33,7 @@ const asciiDigits:readonly string[]=['0','1','2','3','4','5','6','7','8','9'];
 interface KeptFormat {unsigned:Intl.NumberFormat;numberingSystem?:string|null;digits?:readonly string[]|null;parts?:Intl.NumberFormat|null;separators?:Map<readonly string[],string|null>;decimalModels?:NumberReelModel[]}
 let latestFormat:KeptFormat|undefined,latestLocale='',latestOptions:Intl.NumberFormatOptions|undefined;
 const keptFormats=new Map<string,KeptFormat>(),keptLocaleDigits=new Map<string,readonly string[]>();let keptFor:unknown;
-let keptByObject=new WeakMap<object,{locale:string;kept:KeptFormat}>();
+let keptByObject=new WeakMap<object,{locale:string;kept:KeptFormat;snapshot:Intl.NumberFormatOptions}>();
 const keptSystemDigits=new Map<string,readonly string[]>(),keptSeparators=new Map<string,string>();
 function current(){if(keptFor!==Intl.NumberFormat){keptFormats.clear();keptLocaleDigits.clear();keptSystemDigits.clear();keptSeparators.clear();keptByObject=new WeakMap();latestFormat=undefined;latestLocale='';latestOptions=undefined;keptFor=Intl.NumberFormat;}}
 export function sameOptions(a:Intl.NumberFormatOptions|undefined,b:Intl.NumberFormatOptions|undefined):boolean{
@@ -61,7 +61,8 @@ function formatFor(locale:string,options:Intl.NumberFormatOptions|undefined):Kep
  current();
  if(options){
   const hit=keptByObject.get(options);
-  if(hit&&hit.locale===locale)return hit.kept;
+  // The snapshot catches an options object edited in place since it was cached.
+  if(hit&&hit.locale===locale&&sameOptions(options,hit.snapshot))return hit.kept;
  }
  if(latestFormat!==undefined&&locale===latestLocale&&sameOptions(options,latestOptions))return latestFormat;
  const key=`${locale}\u0000${formatOptionsKey(options)}`;let kept=keptFormats.get(key);
@@ -70,7 +71,7 @@ function formatFor(locale:string,options:Intl.NumberFormatOptions|undefined):Kep
   if(keptFormats.size>=64)keptFormats.delete(keptFormats.keys().next().value!);
   keptFormats.set(key,kept);
  }else if(keptFormats.size===64&&kept!==latestFormat){keptFormats.delete(key);keptFormats.set(key,kept);}
- if(options&&!hasGetter(options))keptByObject.set(options,{locale,kept});
+ if(options&&!hasGetter(options))keptByObject.set(options,{locale,kept,snapshot:{...options}});
  latestFormat=kept;latestLocale=locale;latestOptions=options?{...options}:undefined;
  return kept;
 }
