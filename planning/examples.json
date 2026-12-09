@@ -2173,8 +2173,8 @@
       "slug": "install-command",
       "entry": "blocks",
       "family": "actions-surfaces",
-      "web": "<C.InstallCommand command='npm install @bloxwap/hig@0.12.0' onCopy={()=>navigator.clipboard.writeText('npm install @bloxwap/hig@0.12.0')}/>",
-      "native": "<C.InstallCommand command='npm install @bloxwap/hig@0.12.0' onCopy={()=>{setMessage('Host clipboard adapter required');throw new Error('Host clipboard adapter required');}}/>",
+      "web": "<C.InstallCommand command='npm install @bloxwap/hig@0.12.1' onCopy={()=>navigator.clipboard.writeText('npm install @bloxwap/hig@0.12.1')}/>",
+      "native": "<C.InstallCommand command='npm install @bloxwap/hig@0.12.1' onCopy={()=>{setMessage('Host clipboard adapter required');throw new Error('Host clipboard adapter required');}}/>",
       "nativeSupport": "renderer",
       "states": [
         "default"
@@ -2359,7 +2359,7 @@
     },
     {
       "name": "LiveActivityBlock",
-      "added": "0.12.0",
+      "added": "0.12.1",
       "slug": "live-activity-block",
       "entry": "blocks",
       "family": "blocks",

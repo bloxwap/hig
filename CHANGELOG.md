@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.12.1
+
+- Add web and native PositionBlock examples for Auto-Close beneath Leverage and the read-only Trend V3 preset.
 
 - Add `scripts/tape`, copied from the monorepo: `npm run tape` records the web app's trade screen while a scripted price plays, taps UP or DOWN and CLOSE, and writes an MP4 with the app's sounds (payout chimes, win cue, toast and confetti). The app runs logged out, in Demo, so nothing trades. `npm run tape:studio` is a local page that builds the script with presets, a keyframe table, a draggable chart and Hyperliquid's live price, records it with the same recorder, and plays the result. Tapes render frame by frame on a virtual page clock, so the default 120 fps has a distinct frame every 1/120 s and sounds land on their frames; `--live` keeps the faster real-time screencast for drafts. The package is unchanged.
 - `NumberFlow`'s motion blur parses each turn's `text-shadow` keyframes once and copies the parsed effect onto every strip that makes that turn, instead of parsing sixty-one keyframes of six `color-mix()` shadows for every turning digit. A blur also stops at the frame where its smear has gone rather than repainting invisible shadows to the end of the roll. A board of 40 ticking figures spends about a sixth of the script it did per update (42.7 to 6.3 ms unthrottled, 157 to 28 ms at 4x CPU throttle in headless Chromium) and parses 0.4 blur keyframe sets per update instead of 110. Browsers without the `KeyframeEffect` copy constructor, and figures in another document, keep using `animate()`.
