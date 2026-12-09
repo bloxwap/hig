@@ -160,7 +160,7 @@ export function GestureSheet({open,onOpenChange,title,description,trigger,childr
  const engineRef=useRef<SheetEngine|null>(null);
  const engine=engineRef.current??=new SheetEngine();
  // What the sheet last asked the host for, until the host answers: `onAnimationEnd` reports only an accepted request.
- const requested=useRef<boolean|null>(null),frame=useRef<number|null>(null),pendingSnap=useRef(false),client=useRef(false),lastBodyRef=useRef<React.ReactNode>(null);
+ const requested=useRef<boolean|null>(null),frame=useRef<number|null>(null),pendingSnap=useRef(false),lastBodyRef=useRef<React.ReactNode>(null);
  const setAnatomy=useDynamicHeight(open,reducedMotion);
  // A frame after a request, a host that declined it still shows the old state: the sheet goes back to it.
  const reconcile=(snap=false)=>{
@@ -219,7 +219,6 @@ export function GestureSheet({open,onOpenChange,title,description,trigger,childr
  useCommitEffect(()=>{engine.sync();},[engine,open,active,side,points?.join('|'),backend.fadeFromIndex,backend.container,backend.shouldScaleBackground]);
  // Strict mode runs this cleanup once while the sheet is still on the page; the sheet is taken up again.
  useEffect(()=>{
-  client.current=true;
   if(seen.current?.isConnected)take(seen.current);
   return ()=>{if(frame.current!==null)cancelAnimationFrame(frame.current);frame.current=null;drop();};
  },[take,drop]);
@@ -252,7 +251,7 @@ export function GestureSheet({open,onOpenChange,title,description,trigger,childr
   // The click that ends a drag is not a press on what lies under the pointer. A keyboard click has no detail.
   const swallow=(event:React.MouseEvent<HTMLDivElement>)=>{onClickCapture?.(event);if(engine.dragged&&event.detail!==0){engine.dragged=false;event.preventDefault();event.stopPropagation();}};
   const dynamicMax=maxDynamicContentSize??style?.maxHeight;
-  portal=<Modal.Portal forceMount container={backend.container??(client.current?document.body:undefined)}>
+  portal=<Modal.Portal forceMount container={backend.container??undefined}>
    <Modal.Overlay {...overlay} ref={setBackdrop} className={['hig-backdrop','hig-gesture-backdrop',overlayClass].filter(Boolean).join(' ')} data-hig-sheet-overlay='' data-hig-motion={reducedMotion?'reduced':'full'}/>
    <Modal.Content {...content} {...(!description?{'aria-describedby':undefined}:{})} {...(labelledBy?{'aria-labelledby':labelledBy}:{})} ref={setPanel}
     className={['hig-gesture-sheet',pinned&&'hig-pin',className].filter(Boolean).join(' ')} role='dialog' dir={direction} lang={locale} style={{...themeStyle,...style,...(dynamic&&maxDynamicContentSize!==undefined&&{maxHeight:maxDynamicContentSize})}}
