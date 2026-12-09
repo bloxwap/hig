@@ -33,7 +33,7 @@ async function chooseState(page,entry,state){
    await page.getByRole('tablist',{name:'App modals'}).getByRole('tab',{name:state==='default'?'Welcome':label.replaceAll('-',' ').replace(/\bv(\d+)\b/g,'V$1'),exact:true}).click();
   }else{
    const href=state==='default'?'?':'?state='+state;
-   const link=page.locator(`.block-demo .example-links a[href="\${href}"]`);
+   const link=page.locator(`.block-demo .example-links a[href="${href}"]`);
    await link.click();
    assert.equal(await link.getAttribute('aria-current'),'true');
   }
