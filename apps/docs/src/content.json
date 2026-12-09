@@ -1,5 +1,5 @@
 {
-  "version": "0.12.1",
+  "version": "0.12.2",
   "status": "pre-1.0 release · acceptance exceptions documented",
   "pages": [
     {
@@ -4487,7 +4487,7 @@
     },
     {
       "name": "LiveActivityBlock",
-      "added": "0.12.1",
+      "added": "0.12.2",
       "slug": "live-activity-block",
       "entry": "blocks",
       "family": "blocks",

@@ -27,7 +27,7 @@ See the [installation guide](docs/installation.md) for platform setup, optional 
 
 ## Release status
 
-The current source version is `0.12.1`; the latest published npm release is `0.11.6`. HIG is pre-1.0, and breaking changes may ship in any release. See the [changelog](CHANGELOG.md) before upgrading.
+The current source version is `0.12.2`; the latest published npm release is `0.11.6`. HIG is pre-1.0, and breaking changes may ship in any release. See the [changelog](CHANGELOG.md) before upgrading.
 
 Release evidence distinguishes automated and simulator checks from owner-attested physical-device acceptance. Current exceptions and remaining adoption work are recorded in the [release gates](planning/release-blockers.json) and [release guide](docs/governance/release.md).
 

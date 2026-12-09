@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.12.2
+
+- Regenerate the documentation social preview for the patch release. This is the first npm release containing the changes listed under 0.12.1.
+
 ## 0.12.1
 
 - Add web and native PositionBlock examples for Auto-Close beneath Leverage and the read-only Trend V3 preset.
