@@ -34,6 +34,7 @@ export function motionBlurWeight(travel:number):number{
  const over=Math.abs(travel)-motionBlurThreshold;
  return Number.isFinite(over)&&over>0?Math.min(1,over/motionBlurRamp):0;
 }
+const noCopy:MotionBlurCopy={offset:0,opacity:0};
 /**
  * Where to draw the trailing copy number `index` (1 is nearest the content) of `count`, for content that moves `travel`
  * pixels in one shutter (signed along the axis it moves on). Its offset is behind the content, so it has the opposite sign to
@@ -42,7 +43,7 @@ export function motionBlurWeight(travel:number):number{
 export function motionBlurCopy(travel:number,index:number,count:number):MotionBlurCopy{
  'worklet';
  const weight=motionBlurWeight(travel);
- if(!weight||count<1||index<1||index>count)return {offset:0,opacity:0};
+ if(!weight||count<1||index<1||index>count)return noCopy;
  const length=Math.min(Math.abs(travel),motionBlurMaxLength);
  return {offset:-Math.sign(travel)*length*index/count,opacity:motionBlurOpacity*weight*(count+1-index)/count};
 }
@@ -57,11 +58,12 @@ export function motionBlurCopies(travel:number,count=2):MotionBlurCopy[]{
  * rather than drawing each frame.
  */
 export function motionBlurTravels(samples:readonly number[],distance:number,durationMs:number):number[]{
- const steps=samples.length-1;
- if(steps<1||!(durationMs>0))return samples.map(()=>0);
+ const length=samples.length,steps=length-1,out=new Array<number>(length);
+ if(steps<1||!(durationMs>0)||!Number.isFinite(distance))return out.fill(0);
  const stepMs=durationMs/steps;
- return samples.map((_,index)=>{
-  const before=samples[Math.max(0,index-1)],after=samples[Math.min(steps,index+1)],span=(Math.min(steps,index+1)-Math.max(0,index-1))*stepMs;
-  return motionBlurTravel((after-before)*distance,span);
- });
+ for(let index=0;index<length;index++){
+  const first=index>0?index-1:0,last=index<steps?index+1:steps;
+  out[index]=(samples[last]-samples[first])*distance/((last-first)*stepMs)*motionBlurShutterMs;
+ }
+ return out;
 }

@@ -8,7 +8,7 @@ import * as en from '@bloxwap/hig/contracts/messages';
 import {presentNumberFormat} from '@bloxwap/hig/contracts/environment';
 import {tokens} from '@bloxwap/hig/tokens';
 import {type NumberProps} from './data.js';
-import {createFormattedReelModel,createNumberFlowRoll,createNumberReelModel,formatNumberReadout,numberFlowReelOffset,numberReelPlace,numberReelPlaces,numberTrendDirection,safeNumberLayout,sameOptions,sampleReelEasing,type NumberTrend} from './animated-number-model.js';
+import {createFormattedReelModel,createNumberFlowRoll,createNumberReelModel,formatNumberReadout,formatOptionsKey,numberFlowReelOffset,numberReelPlace,numberReelPlaces,numberTrendDirection,safeNumberLayout,sameOptions,sampleReelEasing,type NumberTrend} from './animated-number-model.js';
 import {useColors,useReadoutFormat,useReducedMotion,useTextEnvironment} from './provider.js';
 import {detectScript,Text,type TextScript} from './surface.js';
 
@@ -54,14 +54,18 @@ const hiddenColor='#ffffff00';
 const hiddenReading={left:{color:hiddenColor,position:'absolute',top:0,left:0},right:{color:hiddenColor,position:'absolute',top:0,right:0},center:{color:hiddenColor,position:'absolute',top:0,left:0,right:0}} as const;
 // The reel row is the readout's in-flow content: it keeps its content width (no shrink) and the readout takes that width.
 const reelRowStyle={flexDirection:'row',alignItems:'center',flexShrink:0,direction:'ltr'} as const;
+const tabularStyle:TextStyle={fontVariant:['tabular-nums']};
+const probeContainerStyle={position:'absolute',opacity:0,flexDirection:'row'} as const;
+const probeColumnBase={position:'absolute',top:0,left:0,textAlign:'center'} as const;
 const clampedDuration=(duration:number)=>Number.isFinite(duration)&&duration>0?Math.min(duration,500):0;
 
 const sameGlyphs=(first:readonly string[],second:readonly string[])=>first===second||(first.length===second.length&&first.every((glyph,index)=>glyph===second[index]));
 function reelColumnText(glyphs:readonly string[],rows:number){
  return Array.from({length:rows},(_,index)=>glyphs[index%10]).join('\n');
 }
-interface DigitReelProps {column:boolean;digits:readonly string[];digit:number;trend:-1|0|1;duration:number;reducedMotion:boolean;width:number;height:number;style:StyleProp<TextStyle>;styleKey:string;script:TextScript;maxFontSizeMultiplier?:number}
+interface DigitReelProps {column:boolean;digits:readonly string[];digit:number;trend:-1|0|1;duration:number;reducedMotion:boolean;width:number;height:number;style:StyleProp<TextStyle>;script:TextScript;maxFontSizeMultiplier?:number}
 const slideCurve=tokens.easing.standard;
+const slideEasing=Easing.bezier(...slideCurve);
 function retargetSlide(position:SharedValue<number>,digit:number,trend:-1|0|1,duration:number){
  'worklet';
  cancelAnimation(position);
@@ -75,12 +79,12 @@ function retargetSlide(position:SharedValue<number>,digit:number,trend:-1|0|1,du
  if(trend>0)while(destination<=normalized)destination+=10;
  else if(trend<0)while(destination>=normalized)destination-=10;
  if(destination===normalized){position.value=digit;return;}
- position.value=withTiming(destination,{duration,easing:Easing.bezier(...slideCurve),reduceMotion:ReduceMotion.Never});
+ position.value=withTiming(destination,{duration,easing:slideEasing,reduceMotion:ReduceMotion.Never});
 }
 let animatedReelText:React.ComponentType<React.ComponentProps<typeof Text>>|undefined;
 function getAnimatedReelText(){return animatedReelText??=Reanimated.createAnimatedComponent(Text);}
 /** The rolling column starts on the last stationary digit, including on its first turn. */
-function SlideStrip({column,digits,digit,trend,duration,reducedMotion,width,height,style,styleKey,script,maxFontSizeMultiplier,from}:DigitReelProps&{from:number}){
+function SlideStrip({column,digits,digit,trend,duration,reducedMotion,width,height,style,script,maxFontSizeMultiplier,from}:DigitReelProps&{from:number}){
  const position=useSharedValue(from),previousDigit=useRef(from);
  const animatedStyle=useAnimatedStyle(()=>{'worklet';return {transform:[{translateY:-position.value*height}]};},[height]);
  useEffect(()=>{
@@ -89,7 +93,7 @@ function SlideStrip({column,digits,digit,trend,duration,reducedMotion,width,heig
   previousDigit.current=digit;
   scheduleOnUI(retargetSlide,position,digit,trend,motionDuration);
  },[digit,trend,duration,reducedMotion,position]);
- useEffect(()=>()=>cancelAnimation(position),[position]);
+ useEffect(()=>()=>{cancelAnimation(position);previousDigit.current=Number.NaN;},[position]);
  // The rows only change with the face, so they are the same elements while the reel turns: a new digit moves the column and draws no text again.
  const rows=useMemo(()=>{
   if(column){
@@ -98,7 +102,7 @@ function SlideStrip({column,digits,digit,trend,duration,reducedMotion,width,heig
     style={[style,{width,height:height*20,textAlign:'center'},animatedStyle]}>{reelColumnText(digits,20)}</AnimatedReelText>;
   }
   return Array.from({length:20},(_,index)=><Text accessible={false} key={index} script={script} maxFontSizeMultiplier={maxFontSizeMultiplier} style={[style,{width,height,textAlign:'center'}]}>{digits[index%10]}</Text>);
- },[column,digits,width,height,styleKey,script,maxFontSizeMultiplier,column?animatedStyle:null]);
+ },[column,digits,width,height,style,script,maxFontSizeMultiplier,column?animatedStyle:null]);
  return column?rows:<Reanimated.View style={animatedStyle}>{rows}</Reanimated.View>;
 }
 
@@ -114,9 +118,9 @@ const DigitReel=memo(function DigitReel(props:DigitReelProps){
  return <View collapsable={false} style={{width,height,overflow:'hidden'}}>
   {rest.turning?<SlideStrip {...props} from={rest.digit}/>:<Text accessible={false} script={script} maxFontSizeMultiplier={maxFontSizeMultiplier} style={[style,{width,height,textAlign:'center'}]}>{digits[digit]}</Text>}
  </View>;
-},(previous,next)=>previous.column===next.column&&previous.digit===next.digit&&previous.duration===next.duration&&previous.reducedMotion===next.reducedMotion&&sameGlyphs(previous.digits,next.digits)&&previous.width===next.width&&previous.height===next.height&&previous.styleKey===next.styleKey&&previous.script===next.script&&previous.maxFontSizeMultiplier===next.maxFontSizeMultiplier);
+},(previous,next)=>previous.column===next.column&&previous.digit===next.digit&&previous.duration===next.duration&&previous.reducedMotion===next.reducedMotion&&sameGlyphs(previous.digits,next.digits)&&previous.width===next.width&&previous.height===next.height&&previous.style===next.style&&previous.script===next.script&&previous.maxFontSizeMultiplier===next.maxFontSizeMultiplier);
 
-interface FlowStripProps {column:boolean;glyphs:readonly string[];length:number;from:number;digit:number;delta:number;step:number;duration:number;samples:readonly number[];fade:number;fadeSamples:readonly number[];width:number;height:number;style:StyleProp<TextStyle>;styleKey:string;script:TextScript;maxFontSizeMultiplier?:number;blur:boolean}
+interface FlowStripProps {column:boolean;glyphs:readonly string[];length:number;from:number;digit:number;delta:number;step:number;duration:number;samples:readonly number[];fade:number;fadeSamples:readonly number[];width:number;height:number;style:StyleProp<TextStyle>;script:TextScript;maxFontSizeMultiplier?:number;blur:boolean}
 function EnteringFlowStrip(props:FlowStripProps){
  const {fade,fadeSamples}=props;
  const opacity=useSharedValue(fade>0?0:1);
@@ -128,19 +132,33 @@ function EnteringFlowStrip(props:FlowStripProps){
  useEffect(()=>()=>cancelAnimation(opacity),[opacity]);
  return <FlowStrip {...props} opacity={opacity}/>;
 }
-// Moving strip of `length + 1` glyphs translated on the UI thread; mounts on the place's first turn.
-function FlowStrip({column,glyphs,length,from,digit,delta,step,opacity,duration,samples,width,height,style,styleKey,script,maxFontSizeMultiplier,blur}:FlowStripProps&{opacity?:SharedValue<number>}){
- const position=useSharedValue(from),applied=useRef<{step:number;digit:number;length:number}|null>(null);
- const animatedStyle=useAnimatedStyle(()=>{'worklet';return {opacity:opacity?.value??1,transform:[{translateY:numberFlowReelOffset(position.value,length,height)}]};},[length,height,opacity]);
- const speed=useSharedValue(Number.NaN);
+/** The motion blur's copy sits over the reel's own box, behind it. */
+const ghostLayer={position:'absolute',top:0,left:0} as const;
+/** Shared quiet-frame style object so Reanimated 4 shallowEqual skips native updateProps while settled. */
+const hiddenGhostStyle={opacity:0,transform:[{translateY:0}]};
+interface FlowGhostProps {position:SharedValue<number>;speed:SharedValue<number>;opacity?:SharedValue<number>;length:number;width:number;height:number;style:StyleProp<TextStyle>;script:TextScript;maxFontSizeMultiplier?:number;columnText?:string;rows?:React.ReactNode}
+const FlowGhost=memo(function FlowGhost({position,speed,opacity,length,width,height,style,script,maxFontSizeMultiplier,columnText,rows}:FlowGhostProps){
  const ghostStyle=useAnimatedStyle(()=>{
   'worklet';
   const copy=motionBlurCopy(-speed.value*height*motionBlurShutterMs,1,1);
+  if(copy.opacity===0)return hiddenGhostStyle;
   const trailPosition=position.value-copy.offset/(2*height);
   return {opacity:copy.opacity*.5*(opacity?.value??1),transform:[{translateY:numberFlowReelOffset(trailPosition,length,height)}]};
  },[length,height,opacity]);
- const land=(to:number)=>{speed.value=0;position.value=to;};
- useEffect(()=>{
+ useLayoutEffect(()=>()=>{speed.value=0;},[speed]);
+ if(columnText!==undefined){
+  const AnimatedReelText=getAnimatedReelText();
+  return <AnimatedReelText accessible={false} script={script} maxFontSizeMultiplier={maxFontSizeMultiplier} style={[style,{width,height:height*11,textAlign:'center'},ghostLayer,ghostStyle]}>{columnText}</AnimatedReelText>;
+ }
+ return <Reanimated.View style={[ghostLayer,ghostStyle]}>{rows}</Reanimated.View>;
+});
+// Moving strip of `length + 1` glyphs translated on the UI thread; mounts on the place's first turn.
+function FlowStrip({column,glyphs,length,from,digit,delta,step,opacity,duration,samples,width,height,style,script,maxFontSizeMultiplier,blur}:FlowStripProps&{opacity?:SharedValue<number>}){
+ const position=useSharedValue(from),applied=useRef<{step:number;digit:number;length:number}|null>(null);
+ const animatedStyle=useAnimatedStyle(()=>{'worklet';return {opacity:opacity?.value??1,transform:[{translateY:numberFlowReelOffset(position.value,length,height)}]};},[length,height,opacity]);
+ const speed=useSharedValue(Number.NaN);
+ const land=(to:number)=>{if(blur)speed.value=0;position.value=to;};
+ useLayoutEffect(()=>{
   const last=applied.current;applied.current={step,digit,length};
   if(!last||last.step!==step){
    if(duration>0&&delta){
@@ -155,23 +173,21 @@ function FlowStrip({column,glyphs,length,from,digit,delta,step,opacity,duration,
   if(last.digit!==digit||last.length!==length||duration<=0){cancelAnimation(position);land(digit);}
  },[step,digit,delta,length,duration,samples,position,blur,speed]);
  // Forgetting the applied turn lets an effect that runs again after this cleanup (React's development double mount) start it again rather than leave the reel where the cancel stopped it.
- useEffect(()=>()=>{cancelAnimation(position);speed.value=0;applied.current=null;},[position,speed]);
+ useLayoutEffect(()=>()=>{cancelAnimation(position);applied.current=null;},[position]);
+ const columnText=useMemo(()=>column&&length===10?reelColumnText(glyphs,11):undefined,[column,length,glyphs]);
  // The rows only change with the reel and the face, so they are the same elements from one turn to the next: a turn moves the strip and draws no text again.
- const rows=useMemo(()=>{
-  if(column&&length===10){
+ const mainReel=useMemo(()=>{
+  if(columnText!==undefined){
    const AnimatedReelText=getAnimatedReelText();
-   const reel=(motion:typeof animatedStyle,ghost:boolean)=><AnimatedReelText accessible={false} script={script} maxFontSizeMultiplier={maxFontSizeMultiplier}
-   style={[style,{width,height:height*11,textAlign:'center'},ghost&&ghostLayer,motion]}>{reelColumnText(glyphs,11)}</AnimatedReelText>;
-   // The ghost is the same column one copy behind the reel; it is drawn first so the reel covers it.
-   return blur?<>{reel(ghostStyle,true)}{reel(animatedStyle,false)}</>:reel(animatedStyle,false);
+   return <AnimatedReelText accessible={false} script={script} maxFontSizeMultiplier={maxFontSizeMultiplier}
+    style={[style,{width,height:height*11,textAlign:'center'},animatedStyle]}>{columnText}</AnimatedReelText>;
   }
   return Array.from({length:length+1},(_,index)=><Text accessible={false} key={index} script={script} maxFontSizeMultiplier={maxFontSizeMultiplier} style={[style,{width,height,textAlign:'center'}]}>{glyphs[index%length]}</Text>);
- },[column,glyphs,length,width,height,styleKey,script,maxFontSizeMultiplier,blur,column&&length===10?animatedStyle:null,column&&length===10&&blur?ghostStyle:null]);
- if(column&&length===10)return rows;
- return blur?<><Reanimated.View style={[ghostLayer,ghostStyle]}>{rows}</Reanimated.View><Reanimated.View style={animatedStyle}>{rows}</Reanimated.View></>:<Reanimated.View style={animatedStyle}>{rows}</Reanimated.View>;
+ },[columnText,glyphs,length,width,height,style,script,maxFontSizeMultiplier,columnText!==undefined?animatedStyle:null]);
+ const strip=columnText!==undefined?mainReel:<Reanimated.View style={animatedStyle}>{mainReel}</Reanimated.View>;
+ // The ghost is the same column one copy behind the reel; it is drawn first so the reel covers it.
+ return blur?<><FlowGhost position={position} speed={speed} opacity={opacity} length={length} width={width} height={height} style={style} script={script} maxFontSizeMultiplier={maxFontSizeMultiplier} columnText={columnText} rows={columnText===undefined?mainReel:undefined}/>{strip}</>:strip;
 }
-/** The motion blur's copy sits over the reel's own box, behind it. */
-const ghostLayer={position:'absolute',top:0,left:0} as const;
 type FlowDigitProps=Omit<FlowStripProps,'from'>;
 // One place of a flowing figure: single glyph at rest, mounting its rolling strip on first turn.
 const FlowDigit=memo(function FlowDigit(props:FlowDigitProps){
@@ -181,22 +197,25 @@ const FlowDigit=memo(function FlowDigit(props:FlowDigitProps){
  if(!strip&&step>0&&delta!==0){setStrip({from:digit-delta,enter:false});return null;}
  const Strip=strip?.enter?EnteringFlowStrip:FlowStrip;
  return <View collapsable={false} style={{width,height,overflow:'hidden'}}>{strip?<Strip {...props} from={strip.from}/>:<Text accessible={false} script={script} maxFontSizeMultiplier={maxFontSizeMultiplier} style={[style,{width,height,textAlign:'center'}]}>{glyphs[digit]}</Text>}</View>;
-},(previous,next)=>previous.column===next.column&&previous.digit===next.digit&&previous.step===next.step&&previous.delta===next.delta&&previous.length===next.length&&sameGlyphs(previous.glyphs,next.glyphs)&&previous.width===next.width&&previous.height===next.height&&previous.duration===next.duration&&previous.samples===next.samples&&previous.fade===next.fade&&previous.fadeSamples===next.fadeSamples&&previous.styleKey===next.styleKey&&previous.script===next.script&&previous.maxFontSizeMultiplier===next.maxFontSizeMultiplier&&previous.blur===next.blur);
-interface StillPartProps {text:string;style:StyleProp<TextStyle>;styleKey:string;script:TextScript;maxFontSizeMultiplier?:number}
+},(previous,next)=>previous.column===next.column&&previous.digit===next.digit&&previous.step===next.step&&previous.delta===next.delta&&previous.length===next.length&&sameGlyphs(previous.glyphs,next.glyphs)&&previous.width===next.width&&previous.height===next.height&&previous.duration===next.duration&&previous.samples===next.samples&&previous.fade===next.fade&&previous.fadeSamples===next.fadeSamples&&previous.style===next.style&&previous.script===next.script&&previous.maxFontSizeMultiplier===next.maxFontSizeMultiplier&&previous.blur===next.blur);
+interface StillPartProps {text:string;style:StyleProp<TextStyle>;script:TextScript;maxFontSizeMultiplier?:number}
 /** A part of the figure that does not turn: a sign, a separator, an affix. Drawn again only when its text or its face changes. */
-const StillPart=memo(function StillPart({text,style,script,maxFontSizeMultiplier}:StillPartProps){return <Text accessible={false} script={script} maxFontSizeMultiplier={maxFontSizeMultiplier} style={style}>{text}</Text>;},(previous,next)=>previous.text===next.text&&previous.styleKey===next.styleKey&&previous.script===next.script&&previous.maxFontSizeMultiplier===next.maxFontSizeMultiplier);
+const StillPart=memo(function StillPart({text,style,script,maxFontSizeMultiplier}:StillPartProps){return <Text accessible={false} script={script} maxFontSizeMultiplier={maxFontSizeMultiplier} style={style}>{text}</Text>;},(previous,next)=>previous.text===next.text&&previous.style===next.style&&previous.script===next.script&&previous.maxFontSizeMultiplier===next.maxFontSizeMultiplier);
 /** A place's turn: `step` counts the turns it has taken, `delta` is how far the latest one goes, and `length` is the reel it goes round (long enough for the digit it leaves and the one it reaches). */
 interface FlowTurn {step:number;delta:number;length:number}
 /** What a flowing figure last drew, how it was measured (`key`) and formatted (`signature`), and each place's turn. */
 interface FlowStep {key:string;signature:string;canonical:string;places:ReturnType<typeof numberReelPlaces>;turns:ReadonlyMap<string,FlowTurn>}
+interface CachedFlowDigit {digit:number;length:number;turn:FlowTurn|undefined;element:React.ReactElement}
+type FlowMotion={timings:ReturnType<typeof resolveNumberFlowTimings>;spinSamples:readonly number[];fadeSamples:readonly number[]};
 const noTurns:ReadonlyMap<string,FlowTurn>=new Map();
+const emptyFlowCache:ReadonlyMap<string,CachedFlowDigit>=new Map();
 
 interface GlyphMetrics {key:string;width:number;height:number;column:boolean}
 interface GlyphProbe {key:string;record:(index:number,event:LayoutChangeEvent)=>void;lines:(index:number,event:TextLayoutEvent,width?:number)=>void}
 interface GlyphReader {startMeasuring:()=>void;receive:(metrics:GlyphMetrics)=>void}
 interface GlyphGroup {
  metrics:GlyphMetrics|null;
- // Insertion order picks a single mounted readout to watch the native font's actual layout.
+ owner:GlyphReader|null;
  readers:Set<GlyphReader>;
 }
 const glyphGroups=new Map<string,GlyphGroup>();
@@ -224,11 +243,11 @@ function currentFontScale(){
  try{return PixelRatio.getFontScale();}catch{return 0;}
 }
 function useGlyphMetrics(key:string|null,columnRows:number){
- const [metrics,setMetrics]=useState<GlyphMetrics|null>(null);
+ const [metrics,setMetrics]=useState<GlyphMetrics|null>(()=>key===null?null:glyphGroups.get(key)?.metrics??null);
  const [probe,setProbe]=useState<GlyphProbe|null>(null);
  useLayoutEffect(()=>{
   if(key===null){setProbe(null);return;}
-  const group:GlyphGroup=glyphGroups.get(key)??{metrics:null,readers:new Set()};
+  const group:GlyphGroup=glyphGroups.get(key)??{metrics:null,owner:null,readers:new Set()};
   glyphGroups.set(key,group);
   const startMeasuring=()=>{
    const sizes=new Map<number,{width:number;height:number}>();
@@ -236,16 +255,18 @@ function useGlyphMetrics(key:string|null,columnRows:number){
    let columnWidth:number|undefined;
    let columnLines:TextLayoutEvent['nativeEvent']['lines']=[];
    const publish=()=>{
-    if(group.readers.values().next().value!==reader||sizes.size!==10)return;
+    if(group.owner!==reader||sizes.size!==10)return;
     let widest=0,tallest=0;
     for(const size of sizes.values()){widest=Math.max(widest,size.width);tallest=Math.max(tallest,size.height);}
+    const sameBox=group.metrics?.width===widest&&group.metrics.height===tallest;
     // A multiline paragraph can space fallback fonts differently from isolated glyphs.
     // Use one text node only when every baseline, including the closing zero, agrees.
-    const column=columnWidth===widest&&columnLines.length===columnRows&&columnLines.every((line,index)=>{
+    // While a transferred owner waits for onTextLayout on the same glyph box, keep the existing column mode to avoid thrash.
+    const column=sameBox&&columnWidth===undefined?group.metrics!.column:columnWidth===widest&&columnLines.length===columnRows&&columnLines.every((line,index)=>{
      const baseline=baselines.get(index%10);
      return baseline!==undefined&&Math.abs(line.y+line.ascender-index*tallest-baseline)<0.01;
     });
-    if(group.metrics?.width===widest&&group.metrics.height===tallest&&group.metrics.column===column)return;
+    if(sameBox&&group.metrics!.column===column)return;
     group.metrics={key,width:widest,height:tallest,column};
     for(const subscriber of group.readers)subscriber.receive(group.metrics);
    };
@@ -264,22 +285,74 @@ function useGlyphMetrics(key:string|null,columnRows:number){
   const reader:GlyphReader={startMeasuring,receive:setMetrics};
   group.readers.add(reader);
   if(group.metrics)setMetrics(group.metrics);
-  if(group.readers.size===1)startMeasuring();else setProbe(null);
+  if(!group.owner){group.owner=reader;startMeasuring();}else setProbe(null);
   return ()=>{
-   const wasMeasuring=group.readers.values().next().value===reader;
+   const wasOwner=group.owner===reader;
    group.readers.delete(reader);
-   if(!group.readers.size)glyphGroups.delete(key);
-   else if(wasMeasuring)group.readers.values().next().value?.startMeasuring();
+   if(!group.readers.size){group.owner=null;glyphGroups.delete(key);}
+   else if(wasOwner){
+    let last:GlyphReader;
+    for(const next of group.readers)last=next;
+    group.owner=last!;last!.startMeasuring();
+   }
   };
  },[key,columnRows]);
  return {metrics:metrics?.key===key?metrics:null,probe:probe?.key===key?probe:null};
 }
 
+const tableIds=new WeakMap<object,number>();
+let nextTableId=1;
+function tableId(value:object|undefined):number{
+ if(!value)return 0;
+ let id=tableIds.get(value);
+ if(id===undefined){id=nextTableId++;tableIds.set(value,id);}
+ return id;
+}
+function typographyKey(style:TextStyle):string{
+ const record=style as Record<string,unknown>;
+ let out='';
+ for(let i=0;i<numberTypographyKeys.length;i++){
+  const k=numberTypographyKeys[i];
+  if(k in record)out+=`${i}:${String(record[k])}\u0001`;
+ }
+ return out;
+}
+function isPlainObject(value:object):boolean{
+ const proto=Object.getPrototypeOf(value);
+ return proto===Object.prototype||proto===null;
+}
+function samePlain(a:unknown,b:unknown):boolean{
+ if(Object.is(a,b))return true;
+ if(!a||!b||typeof a!=='object'||typeof b!=='object')return false;
+ if(Array.isArray(a)){
+  if(!Array.isArray(b)||a.length!==b.length)return false;
+  for(let i=0;i<a.length;i++)if(!samePlain(a[i],b[i]))return false;
+  return true;
+ }
+ if(Array.isArray(b)||!isPlainObject(a)||!isPlainObject(b))return false;
+ const oa=a as Record<string,unknown>,ob=b as Record<string,unknown>;
+ let n=0;
+ for(const k in oa){if(!(k in ob)||!samePlain(oa[k],ob[k]))return false;n++;}
+ for(const _ in ob)n--;
+ return n===0;
+}
+const isFlowOnlyProp=(k:string)=>k==='spinTiming'||k==='transformTiming'||k==='opacityTiming'||k==='digits';
 type InternalNumberReadoutProps=AnimatedNumberProps&{renderFontScale:number};
 function sameReadoutProps(prev:InternalNumberReadoutProps,next:InternalNumberReadoutProps):boolean{
- const a=prev as unknown as Record<string,unknown>,b=next as unknown as Record<string,unknown>;let n=0;
- for(const k in a){if(k==='options'?!sameOptions(prev.options,next.options):!Object.is(a[k],b[k]))return false;n++;}
- for(const _ in b)n--;return n===0;
+ if(!Object.is(prev.value,next.value)||!Object.is(prev.motion,next.motion))return false;
+ const a=prev as unknown as Record<string,unknown>,b=next as unknown as Record<string,unknown>;
+ const bothSlide=prev.motion==='slide';
+ let n=0;
+ for(const k in a){
+  if(bothSlide&&isFlowOnlyProp(k))continue;
+  n++;
+  if(Object.is(a[k],b[k]))continue;
+  if(k==='options'){if(!sameOptions(prev.options,next.options))return false;}
+  else if(k==='style'||isFlowOnlyProp(k)){if(!samePlain(a[k],b[k]))return false;}
+  else return false;
+ }
+ for(const k in b){if(!bothSlide||!isFlowOnlyProp(k))n--;}
+ return n===0;
 }
 /** A localized number that rolls through changes and honors reduced motion. */
 export function NumberFlow(props:NumberFlowProps){
@@ -296,13 +369,15 @@ const MemoNumberReadout=memo(function NativeNumberReadout({renderFontScale,value
  const colors=useColors(),reducedMotion=useReducedMotion()||!animated;
  const options=presentNumberFormat(requested,numberFormat);
  const optRef=useRef<{o?:Intl.NumberFormatOptions;k:string}|null>(null);
- if(!optRef.current||!sameOptions(options,optRef.current.o))optRef.current={o:options?{...options}:undefined,k:options?JSON.stringify(options):''};
- const optionsKey=optRef.current.k;
+ if(!optRef.current||!sameOptions(options,optRef.current.o))optRef.current={o:options,k:formatOptionsKey(options)};
+ const stableOptions=optRef.current.o,optionsKey=optRef.current.k;
  // The reading and its reels depend on the value and the format alone. A readout draws more often than its value changes (its
  // parent draws, the digits are measured, a turn is worked out), and none of those renders formats anything again.
- const {reading,formatter}=useMemo(()=>({reading:formatNumberReadout(value,locale,options,formattedValue,prefix,suffix),formatter:globalThis.Intl?.NumberFormat}),[value,locale,optionsKey,formattedValue,prefix,suffix]),staleSuffix=stale?` ${staleLabel??en.stale}`:'';
+ const {reading,formatter}=useMemo(()=>({reading:formatNumberReadout(value,locale,stableOptions,formattedValue,prefix,suffix),formatter:globalThis.Intl?.NumberFormat}),[value,locale,optionsKey,formattedValue,prefix,suffix]),staleSuffix=stale?` ${staleLabel??en.stale}`:'';
  const previousValue=useRef(value);
- useEffect(()=>{previousValue.current=value;},[value]);
+ useLayoutEffect(()=>{previousValue.current=value;},[value]);
+ const trendRef=useRef(trend);
+ trendRef.current=trend;
  const prevType=useRef<Record<string,unknown>|undefined>(undefined);
  const typography=useMemo(()=>{
   const f=StyleSheet.flatten(style) as Record<string,unknown>|undefined,r:Record<string,unknown>={},p=prevType.current;
@@ -311,6 +386,7 @@ const MemoNumberReadout=memo(function NativeNumberReadout({renderFontScale,value
   return (p&&numberTypographyKeys.every(k=>(k in r)===(k in p)&&Object.is(r[k],p[k]))?p:prevType.current=r) as TextStyle;
  },[style]);
  const color=colors[tone==='positive'||tone==='negative'||tone==='warning'||tone==='muted'||tone==='faint'||tone==='up'||tone==='down'||tone==='action'?tone:'text'];
+ const probeStyle=useMemo<StyleProp<TextStyle>>(()=>[typography,tabularStyle],[typography]);
  const textStyle=useMemo<StyleProp<TextStyle>>(()=>[typography,{color,fontVariant:['tabular-nums']}],[typography,color]);
  const script=detectScript(`${reading.text}${staleSuffix}`,locale);
  const safeAffixes=useMemo(()=>safeNumberLayout(`${prefix??''}${suffix??''}${staleSuffix}`,direction),[prefix,suffix,staleSuffix,direction]);
@@ -318,27 +394,34 @@ const MemoNumberReadout=memo(function NativeNumberReadout({renderFontScale,value
  const safeModel=useMemo(()=>{
   if(!safeAffixes)return null;
   if(own)return animateFormatted&&typeof Intl!=='undefined'?createFormattedReelModel(reading.core,locale,direction):null;
-  return createNumberReelModel(value,locale,options,formattedValue,direction,animateFormatted,reading.core);
+  return createNumberReelModel(value,locale,stableOptions,formattedValue,direction,animateFormatted,reading.core);
  },[safeAffixes,own,reading.known,locale,optionsKey,formattedValue,direction,animateFormatted,reading.core,formatter]);
  const getFontScale=safeModel?currentFontScale:unmeasuredFontScale;
  const fontScale=useSyncExternalStore(safeModel?subscribeFontScale:skipFontScale,getFontScale,()=>safeModel?renderFontScale:0);
  const glyphs=safeModel?.digits;
- const measurementKey=useMemo(()=>glyphs?JSON.stringify([flow,glyphs,typography,fontScale,maxFontSizeMultiplier,providerMaxFontSizeMultiplier,script,fontFamily,fontFamilies,fontFamiliesByScript,letterSpacingByScript]):'',[flow,glyphs,typography,fontScale,maxFontSizeMultiplier,providerMaxFontSizeMultiplier,script,fontFamily,fontFamilies,fontFamiliesByScript,letterSpacingByScript]);
+ const measurementKey=useMemo(()=>glyphs?`${flow?1:0}\u0000${glyphs.join('\u0001')}\u0000${typographyKey(typography)}\u0000${fontScale}\u0000${maxFontSizeMultiplier}\u0000${providerMaxFontSizeMultiplier}\u0000${script}\u0000${fontFamily??''}\u0000${tableId(fontFamilies)}\u0000${tableId(fontFamiliesByScript)}\u0000${tableId(letterSpacingByScript)}`:'',[flow,glyphs,typography,fontScale,maxFontSizeMultiplier,providerMaxFontSizeMultiplier,script,fontFamily,fontFamilies,fontFamiliesByScript,letterSpacingByScript]);
  const columnRows=flow?11:20;
  const {metrics:activeMetrics,probe}=useGlyphMetrics(safeModel&&fontScale>0&&Number.isFinite(fontScale)?measurementKey:null,columnRows);
  const activeModel=activeMetrics?safeModel:null;
  // Raw ticks advance previousValue, but only a visible change needs a direction.
- const directionTrend=useMemo(()=>activeModel?numberTrendDirection(trend,previousValue.current,value):0,[activeModel,trend]);
+ const directionTrend=useMemo(()=>activeModel?numberTrendDirection(trendRef.current,previousValue.current,value):0,[activeModel]);
  const align=typography.textAlign==='right'?'right':typography.textAlign==='center'?'center':'left';
  const justifyContent=align==='right'?'flex-end':align==='center'?'center':'flex-start';
  const visualProps={accessible:false,script,maxFontSizeMultiplier};
  // Flowing: the turn of every place for this change, worked out in the render that first draws the new reading so the places
  // that turn get their strip in the same commit. Only a committed render advances the previous reading.
- const flowMotion=useMemo(()=>{
+ const flowMotionRef=useRef<FlowMotion|null>(null);
+ const flowMotion=useMemo<FlowMotion|null>(()=>{
   if(!flow)return null;
   const timings=resolveNumberFlowTimings({duration:requestedDuration,spinTiming,transformTiming,opacityTiming});
-  return {timings,spinSamples:numberFlowEasingSamples(timings.spin.easing),fadeSamples:numberFlowEasingSamples(timings.opacity.easing)};
+  const spinSamples=numberFlowEasingSamples(timings.spin.easing),fadeSamples=numberFlowEasingSamples(timings.opacity.easing);
+  const prev=flowMotionRef.current;
+  if(prev&&prev.timings.spin.duration===timings.spin.duration&&prev.timings.opacity.duration===timings.opacity.duration&&prev.spinSamples===spinSamples&&prev.fadeSamples===fadeSamples)return prev;
+  return flowMotionRef.current={timings,spinSamples,fadeSamples};
  },[flow,requestedDuration,spinTiming,transformTiming,opacityTiming]);
+ const digitsRef=useRef<NumberFlowDigits|undefined>(undefined);
+ if(flow&&!samePlain(digits,digitsRef.current))digitsRef.current=digits;
+ const stableDigits=flow?digitsRef.current:undefined;
  const previousStep=useRef<FlowStep|null>(null);
  const flowStep=previousStep.current;let nextStep=flowStep;
  if(flowMotion&&activeModel){
@@ -350,58 +433,63 @@ const MemoNumberReadout=memo(function NativeNumberReadout({renderFontScale,value
    const keepTurn=(place:typeof places[number],_from:number,delta:number,length:number)=>{
     const old=flowStep.turns.get(place.key);
     if(delta)next.set(place.key,{step:(old?.step??0)+1,delta,length});
-    else if(old)next.set(place.key,place.digit<old.length?old:{...old,length:numberFlowDigitLength(digits,place.place,place.digit)});
+    else if(old)next.set(place.key,place.digit<old.length?old:{...old,length:numberFlowDigitLength(stableDigits,place.place,place.digit)});
    };
    if(!reducedMotion&&flowMotion.timings.spin.duration>0){
-    forEachNumberFlowTurn(flowStep.places,places,{trend:directionTrend,digits,continuous,uniqueKeys:true},keepTurn);
+    forEachNumberFlowTurn(flowStep.places,places,{trend:directionTrend,digits:stableDigits,continuous,uniqueKeys:true},keepTurn);
    }else for(const place of places)keepTurn(place,0,0,0);
    nextStep={key:measurementKey,signature,canonical:activeModel.canonical,places,turns:next};
   }
  }else nextStep=null;
  useLayoutEffect(()=>{previousStep.current=nextStep;},[nextStep]);
  const turns=nextStep?.turns??noTurns;
- const styleKey=useMemo(()=>JSON.stringify([typography,color]),[typography,color]);
  // The same digit, turn and display settings can keep the element already reconciled by React.
- const drawFlowParts=useMemo(()=>{
-  if(!activeMetrics||!flowMotion)return null;
-  const glyphs=activeModel!.digits;
-  type Cached={digit:number;length:number;turn:FlowTurn|undefined;element:React.ReactElement;blur:boolean};
-  let previous=new Map<string,Cached>();
-  return (model:NonNullable<typeof activeModel>,updates:ReadonlyMap<string,FlowTurn>)=>{
-   const next=new Map<string,Cached>();
+ const flowPartFactory=useMemo(()=>{
+  if(!activeModel||!flowMotion)return null;
+  const metrics=activeMetrics!,glyphs=activeModel.digits,blur=motionBlur&&!reducedMotion;
+  const spinDuration=reducedMotion?0:flowMotion.timings.spin.duration,fadeDuration=reducedMotion?0:flowMotion.timings.opacity.duration;
+  return (model:NonNullable<typeof activeModel>,updates:ReadonlyMap<string,FlowTurn>,committed:ReadonlyMap<string,CachedFlowDigit>)=>{
+   const next=new Map<string,CachedFlowDigit>();
    const elements=model.tokens.map(token=>{
-    if(token.kind==='static')return <StillPart key={token.key} text={token.value} style={textStyle} styleKey={styleKey} script={script} maxFontSizeMultiplier={maxFontSizeMultiplier}/>;
+    if(token.kind==='static')return <StillPart key={token.key} text={token.value} style={textStyle} script={script} maxFontSizeMultiplier={maxFontSizeMultiplier}/>;
     const digit=token.digit!,turn=updates.get(token.key);
-    const length=turn?.length??numberFlowDigitLength(digits,numberReelPlace(token),digit);
-    let cached=previous.get(token.key);
-    const blur=motionBlur&&!reducedMotion;
-    if(!cached||cached.digit!==digit||cached.turn!==turn||cached.length!==length||cached.blur!==blur){
-     const element=<FlowDigit key={token.key} column={activeMetrics.column} glyphs={glyphs} length={length} digit={digit}
-      delta={turn?.delta??0} step={turn?.step??0} duration={reducedMotion?0:flowMotion.timings.spin.duration} samples={flowMotion.spinSamples}
-      fade={reducedMotion?0:flowMotion.timings.opacity.duration} fadeSamples={flowMotion.fadeSamples} width={activeMetrics.width} height={activeMetrics.height}
-      style={textStyle} styleKey={styleKey} script={script} maxFontSizeMultiplier={maxFontSizeMultiplier} blur={blur}/>;
-     cached={digit,length,turn,element,blur};
+    const length=turn?.length??numberFlowDigitLength(stableDigits,numberReelPlace(token),digit);
+    let cached=committed.get(token.key);
+    if(!cached||cached.digit!==digit||cached.turn!==turn||cached.length!==length){
+     const element=<FlowDigit key={token.key} column={metrics.column} glyphs={glyphs} length={length} digit={digit}
+      delta={turn?.delta??0} step={turn?.step??0} duration={spinDuration} samples={flowMotion.spinSamples}
+      fade={fadeDuration} fadeSamples={flowMotion.fadeSamples} width={metrics.width} height={metrics.height}
+      style={textStyle} script={script} maxFontSizeMultiplier={maxFontSizeMultiplier} blur={blur}/>;
+     cached={digit,length,turn,element};
     }
     next.set(token.key,cached);return cached.element;
    });
-   previous=next;return elements;
+   return {elements,next};
   };
- },[activeMetrics,flowMotion?.timings.spin.duration,flowMotion?.timings.opacity.duration,flowMotion?.spinSamples,flowMotion?.fadeSamples,activeModel?.digits,digits,reducedMotion,motionBlur,textStyle,styleKey,script,maxFontSizeMultiplier]);
+ },[activeMetrics,flowMotion,activeModel?.digits,stableDigits,reducedMotion,motionBlur,textStyle,script,maxFontSizeMultiplier]);
+ const flowCache=useRef<{factory:typeof flowPartFactory;map:ReadonlyMap<string,CachedFlowDigit>}|null>(null);
+ const flowResult=useMemo(()=>{
+  if(!flowPartFactory)return null;
+  const committed=flowCache.current?.factory===flowPartFactory?flowCache.current.map:emptyFlowCache;
+  return flowPartFactory(activeModel!,turns,committed);
+ },[flowPartFactory,activeModel,turns]);
+ useLayoutEffect(()=>{flowCache.current=flowResult?{factory:flowPartFactory,map:flowResult.next}:null;},[flowPartFactory,flowResult]);
+ const flowElements=flowResult?.elements;
  // The ten digits, measured for a face and size: drawn again when what is measured changes, not with every value.
- const probes=useMemo(()=>probe&&safeModel?<View accessible={false} accessibilityElementsHidden importantForAccessibility='no-hide-descendants' pointerEvents='none' style={{position:'absolute',opacity:0,flexDirection:'row'}}>{safeModel.digits.map((glyph,index)=><Text {...visualProps} key={`${measurementKey}:${index}`} onTextLayout={event=>probe.lines(index,event)} onLayout={event=>probe.record(index,event)} style={textStyle}>{glyph}</Text>)}{activeMetrics&&<Text {...visualProps} onTextLayout={event=>probe.lines(10,event,activeMetrics.width)} style={[textStyle,{position:'absolute',top:0,left:0,width:activeMetrics.width,textAlign:'center'}]}>{reelColumnText(safeModel.digits,columnRows)}</Text>}</View>:null,[probe,measurementKey,color,activeMetrics?.width,columnRows]);
+ const probes=useMemo(()=>probe&&safeModel?<View accessible={false} accessibilityElementsHidden importantForAccessibility='no-hide-descendants' pointerEvents='none' style={probeContainerStyle}>{safeModel.digits.map((glyph,index)=><Text {...visualProps} key={`${measurementKey}:${index}`} onTextLayout={event=>probe.lines(index,event)} onLayout={event=>probe.record(index,event)} style={probeStyle}>{glyph}</Text>)}{activeMetrics&&<Text {...visualProps} onTextLayout={event=>probe.lines(10,event,activeMetrics.width)} style={[probeStyle,probeColumnBase,{width:activeMetrics.width}]}>{reelColumnText(safeModel.digits,columnRows)}</Text>}</View>:null,[probe,measurementKey,probeStyle,activeMetrics?.width,columnRows]);
  const readingStyle=activeModel?hiddenReading[align]:undefined;
  const accessibleReading=useMemo(()=><Text accessibilityLabel={label?`${label}: ${reading.text}${staleSuffix}`:undefined} testID={testID} maxFontSizeMultiplier={maxFontSizeMultiplier} style={[textStyle,readingStyle]}>{reading.text}{staleSuffix}</Text>,[label,reading.text,staleSuffix,testID,maxFontSizeMultiplier,textStyle,readingStyle]);
  // Reels sit in flow so the readout takes their width; the accessible reading sits absolute and invisible.
  return useMemo(()=>{
-  const partProps={style:textStyle,styleKey,script,maxFontSizeMultiplier};
+  const partProps={style:textStyle,script,maxFontSizeMultiplier};
   return <View collapsable={false} style={activeModel?{position:'relative',flexDirection:'row',alignItems:'center',justifyContent}:{position:'relative'}}>
    {accessibleReading}
    {probes}
    {activeModel&&activeMetrics&&<View collapsable={false} accessible={false} accessibilityElementsHidden importantForAccessibility='no-hide-descendants' pointerEvents='none' style={reelRowStyle}>
     {prefix&&<StillPart {...partProps} text={prefix}/>}
-    {drawFlowParts?drawFlowParts(activeModel,turns):activeModel.tokens.map(token=>token.kind==='static'?<StillPart {...partProps} key={token.key} text={token.value}/>:<DigitReel column={activeMetrics.column} key={token.key} digits={activeModel.digits} digit={token.digit!} trend={directionTrend} duration={duration} reducedMotion={reducedMotion} width={activeMetrics.width} height={activeMetrics.height} style={textStyle} styleKey={styleKey} script={script} maxFontSizeMultiplier={maxFontSizeMultiplier}/>)}
+    {flowElements??activeModel.tokens.map(token=>token.kind==='static'?<StillPart {...partProps} key={token.key} text={token.value}/>:<DigitReel column={activeMetrics.column} key={token.key} digits={activeModel.digits} digit={token.digit!} trend={directionTrend} duration={duration} reducedMotion={reducedMotion} width={activeMetrics.width} height={activeMetrics.height} style={textStyle} script={script} maxFontSizeMultiplier={maxFontSizeMultiplier}/>)}
     {(suffix||staleSuffix)&&<StillPart {...partProps} text={`${suffix??''}${staleSuffix}`}/>}
    </View>}
   </View>;
- },[drawFlowParts,accessibleReading,probes,activeModel,activeMetrics,justifyContent,prefix,suffix,staleSuffix,flowMotion?.timings.spin.duration,flowMotion?.timings.opacity.duration,flowMotion?.spinSamples,flowMotion?.fadeSamples,turns,digits,duration,directionTrend,reducedMotion,textStyle,styleKey,script,maxFontSizeMultiplier]);
+ },[flowElements,accessibleReading,probes,activeModel,activeMetrics,justifyContent,prefix,suffix,staleSuffix,duration,directionTrend,reducedMotion,textStyle,script,maxFontSizeMultiplier]);
 },sameReadoutProps);

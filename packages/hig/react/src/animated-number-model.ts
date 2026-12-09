@@ -25,7 +25,8 @@ export function flatKey(v:unknown):string{
 // A formatter and its ten digit glyphs depend on the locale and the options alone, and building them is most of what a new
 // value costs (two formatters and twenty calls into Intl), so each pair is built once and kept. A different `Intl.NumberFormat`
 // (a polyfill installed later, a test double) starts over, and so does a host that goes through more formats than fit.
-interface KeptFormat {formatter:Intl.NumberFormat;decimalModels?:AnimatedNumberModel[];glyphs?:readonly string[]|null}
+interface KeptFormat {formatter:Intl.NumberFormat;decimalModels?:AnimatedNumberModel[];glyphs?:readonly string[]|null;lastValue?:number;lastReading?:string}
+const modelShape=new WeakMap<AnimatedNumberModel,{keys?:readonly string[]}>();
 let latestFormat:KeptFormat|undefined,lastLocale:string|undefined,lastOpts:[string,unknown][]|null=null;
 const keptFormats=new Map<string,KeptFormat>();let keptFormatsFor:unknown;
 function sameOpts(o:Intl.NumberFormatOptions|undefined){
@@ -57,7 +58,9 @@ function decodeDigits(text:string,glyphs:readonly string[]){
  return digits.length?digits:null;
 }
 export function animatedNumberReading(value:number|null|undefined,locale:string,options?:Intl.NumberFormatOptions){
- return value==null||!Number.isFinite(value)?'—':formatFor(locale,options).formatter.format(value);
+ if(value==null||!Number.isFinite(value))return '—';
+ const kept=formatFor(locale,options);
+ return kept.lastReading=kept.formatter.format(kept.lastValue=value);
 }
 // The formatter fixes grouping, decimal separators and affixes. A different literal or digit width needs new parts.
 function matchDecimalModel(previous:AnimatedNumberModel,reading:string):AnimatedNumberModel|null{
@@ -74,13 +77,15 @@ function matchDecimalModel(previous:AnimatedNumberModel,reading:string):Animated
    tokens.push(token);offset+=token.text.length;
   }
  }
- return {reading,tokens,animatable:true,digits:asciiDigits};
+ const matched:AnimatedNumberModel={reading,tokens,animatable:true,digits:asciiDigits};
+ modelShape.set(matched,modelShape.get(previous)!);
+ return matched;
 }
 export function createAnimatedNumberModel(value:number|null|undefined,locale:string,options?:Intl.NumberFormatOptions,canonical?:string):AnimatedNumberModel{
  if(value==null||!Number.isFinite(value))return staticModel('—');
  const kept=formatFor(locale,options),formatter=kept.formatter,reading=canonical??formatter.format(value);
  if(Number.isInteger(value)&&!Number.isSafeInteger(value))return staticModel(reading);
- if(kept.decimalModels&&(canonical===undefined||formatter.format(value)===canonical)){
+ if(kept.decimalModels&&(canonical===undefined||(Object.is(kept.lastValue,value)&&kept.lastReading===canonical)||formatter.format(value)===canonical)){
   for(const previous of kept.decimalModels){const matched=matchDecimalModel(previous,reading);if(matched)return matched;}
  }
  const parts=formatter.formatToParts(value);
@@ -116,7 +121,7 @@ export function createAnimatedNumberModel(value:number|null|undefined,locale:str
  if(!tokens.some(token=>token.digit))return staticModel(reading);
  const model={reading,tokens,animatable:true,digits:glyphs};
  const style=options?.style;
- if(glyphs===asciiDigits&&(!options?.notation||options.notation==='standard')&&(!style||style==='decimal'||style==='percent'||(style==='currency'&&options.currencyDisplay!=='name')))kept.decimalModels=(kept.decimalModels??[]).slice(-7).concat(model);
+ if(glyphs===asciiDigits&&(!options?.notation||options.notation==='standard')&&(!style||style==='decimal'||style==='percent'||(style==='currency'&&options.currencyDisplay!=='name'))){modelShape.set(model,{});kept.decimalModels=(kept.decimalModels??[]).slice(-7).concat(model);}
  return model;
 }
 /**
@@ -189,6 +194,10 @@ export function numberFlowTokenKeys(tokens:readonly AnimatedNumberToken[]):strin
   const base=`sep:${tokens[next].section??'number'}:${tokens[next].place??0}`,count=used.get(base)??0;used.set(base,count+1);keys.push(count?`${base}:${count}`:base);
  }
  return keys;
+}
+export function numberFlowModelKeys(model:AnimatedNumberModel):readonly string[]{
+ const shape=modelShape.get(model);
+ return shape?shape.keys??=numberFlowTokenKeys(model.tokens):numberFlowTokenKeys(model.tokens);
 }
 /**
  * Which way a part looks for the neighbour it travels with when the figure changes width: `1` towards the parts after it

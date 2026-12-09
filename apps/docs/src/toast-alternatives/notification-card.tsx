@@ -52,11 +52,11 @@ export function NotificationCard({
         </span>
       ) : null}
       <div className="flex min-w-0 flex-col items-start">
-        <span className="w-full truncate text-sm font-semibold leading-tight text-foreground">
+        <span className="w-full text-sm font-semibold leading-tight text-foreground">
           {title}
         </span>
         {description ? (
-          <span className="line-clamp-2 w-full text-xs leading-snug text-muted-foreground">
+          <span className="w-full text-xs leading-snug text-muted-foreground">
             {description}
           </span>
         ) : null}
@@ -131,16 +131,11 @@ export function InfoCard({
   ) : null;
   const titleBlock = (
     <div className="min-w-0 flex-1">
-      <div
-        className={cn(
-          "text-sm font-semibold leading-tight text-foreground",
-          description || typeof title !== "string" ? "text-balance" : "truncate",
-        )}
-      >
+      <div className="text-sm font-semibold leading-tight text-foreground">
         {title}
       </div>
       {description ? (
-        <p className={cn("mt-0.5 text-xs font-medium leading-snug text-muted-foreground", !stacked && "line-clamp-2")}>
+        <p className="mt-0.5 text-xs font-medium leading-snug text-muted-foreground">
           {description}
         </p>
       ) : null}
@@ -151,7 +146,7 @@ export function InfoCard({
       type="button"
       onClick={onClose}
       aria-label={closeLabel}
-      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+      className="flex h-7 min-h-(--docs-target-size) w-7 min-w-(--docs-target-size) shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
     >
       <X className="h-4 w-4" />
     </button>
@@ -165,7 +160,7 @@ export function InfoCard({
       type="button"
       onClick={a.onClick}
       className={cn(
-        "inline-flex h-9 items-center justify-center gap-1.5 rounded-full px-3 transition-colors",
+        "inline-flex h-9 min-h-(--docs-target-size) min-w-(--docs-target-size) items-center justify-center gap-1.5 rounded-full px-3 transition-colors",
         "text-sm font-extrabold",
         stacked && "w-full",
         role === "primary"
@@ -274,13 +269,13 @@ export function InfoPanel({
           </div>
         ) : null}
       </div>
-        {action && <button type="button" onClick={action.onClick} className="inline-flex h-9 shrink-0 items-center justify-center rounded-full toast-tone-button px-3 text-sm font-extrabold">{action.label}</button>}
+        {action && <button type="button" onClick={action.onClick} className="inline-flex h-9 min-h-(--docs-target-size) min-w-(--docs-target-size) shrink-0 items-center justify-center rounded-full toast-tone-button px-3 text-sm font-extrabold">{action.label}</button>}
       </div>
       {onClose ? (
         <button
           type="button"
           onClick={onClose}
-          className="inline-flex h-9 w-full items-center justify-center rounded-full toast-tone-button px-3 text-sm font-extrabold transition-colors"
+          className="inline-flex h-9 min-h-(--docs-target-size) min-w-(--docs-target-size) w-full items-center justify-center rounded-full toast-tone-button px-3 text-sm font-extrabold transition-colors"
         >
           Close
         </button>

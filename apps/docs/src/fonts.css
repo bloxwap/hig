@@ -27,4 +27,4 @@
   unicode-range:U+20-7E,U+A0,U+A3,U+A9,U+B7,U+D7,U+2013-2014,U+2018-2019,U+201C-201D,U+2022,U+2026,U+20AC,U+20BF,U+2191-2193,U+2197,U+2212,U+2318;
 }
 :root { --font-bloxwap-sans: "HIG Docs Sans","HIG Docs Sans Fallback"; --font-bloxwap-mono: "HIG Docs Mono"; }
-body { margin: 0; font-family: var(--font-bloxwap-sans),system-ui,sans-serif; }
+body { margin: 0; }

@@ -94,15 +94,29 @@ describe.each([['NumberFlow',NumberFlow],['NumberFlow, sliding',SlidingNumber]])
  });
  it('reuses the measured digit row on a raw tick below display precision',()=>{
   const props={value:1234.561,options:usd};
-  mount(figure(Component,{...props,spinTiming:{duration:180,easing:[0.2,0,0,1]}}));measure();
+  const trendSpy=jest.fn(()=>1);
+  mount(figure(Component,{...props,digits:{1:{max:5}},spinTiming:{duration:180,easing:[0.2,0,0,1]},trend:(a,b)=>trendSpy(a,b)}));measure();
   const row=()=>root.root.findAllByType(RNView).find(node=>node.props.accessibilityElementsHidden&&node.props.style?.direction==='ltr').props.children;
   const initial=row();
-  update(figure(Component,{...props,value:1234.562,spinTiming:{duration:180,easing:[0.2,0,0,1]}}));expect(row()).toBe(initial);
-  update(figure(Component,{...props,value:1234.57}));expect(row()).not.toBe(initial);expect(reading()).toBe('$1,234.57');
+  trendSpy.mockClear();
+  update(figure(Component,{...props,value:1234.562,digits:{1:{max:5}},spinTiming:{duration:180,easing:[0.2,0,0,1]},trend:(a,b)=>trendSpy(a,b)}));
+  expect(row()).toBe(initial);expect(trendSpy).not.toHaveBeenCalled();
+  update(figure(Component,{...props,value:1234.57,digits:{1:{max:5}},trend:(a,b)=>trendSpy(a,b)}));
+  expect(row()).not.toBe(initial);expect(reading()).toBe('$1,234.57');
+  expect(trendSpy).toHaveBeenCalledTimes(1);expect(trendSpy).toHaveBeenCalledWith(1234.562,1234.57);
  });
  it('reuses the reading and its format when its parent draws again with the same value',()=>{
-  mount(figure(Component,{value:1234.56}));measure();update(figure(Component,{value:1234.57}));
-  expect(cost(()=>update(figure(Component,{value:1234.57,options:{...usd}})))).toEqual({commits:1,texts:0,formatters:0});
+  mount(figure(Component,{value:1234.56,style:{fontSize:20},digits:{1:{max:5}},spinTiming:{duration:180,easing:[0.2,0,0,1]}}));measure();
+  update(figure(Component,{value:1234.57,style:{fontSize:20},digits:{1:{max:5}},spinTiming:{duration:180,easing:[0.2,0,0,1]}}));
+  expect(cost(()=>update(figure(Component,{value:1234.57,options:{...usd},style:{fontSize:20},digits:{1:{max:5}},spinTiming:{duration:180,easing:[0.2,0,0,1]}})))).toEqual({commits:1,texts:0,formatters:0});
+ });
+ it('mounts a warm sibling in one commit and skips probe re-renders on tone flips',()=>{
+  mount(h(React.Fragment,null,figure(Component,{key:'a',value:12,tone:'positive'})));measure();
+  // Warm mount: metrics already cached in glyphGroups -> 1 commit, no probe commit.
+  expect(cost(()=>update(h(React.Fragment,null,figure(Component,{key:'a',value:12,tone:'positive'}),figure(Component,{key:'b',value:34,tone:'positive'}))))).toMatchObject({commits:1});
+  // Flipping owner tone redraws only its visible texts (1 reading + 1 currency + 5 digits/dot = 7), NOT the 11 hidden probes.
+  const flip=cost(()=>update(h(React.Fragment,null,figure(Component,{key:'a',value:12,tone:'negative'}),figure(Component,{key:'b',value:34,tone:'positive'}))));
+  expect(flip.texts).toBeLessThan(11);
  });
  it('builds its formatters once for a format, not for every value or every figure',()=>{
   // The reading formatter supplies parts too. A second formatter supplies the digit glyphs.
@@ -186,4 +200,28 @@ it('reuses digit probes for currency and units and isolates a different numberin
  const arabic=createNumberReelModel(12,'en-US',{numberingSystem:'arab'},undefined,'ltr');
  expect(arabic.digits[1]).toBe('١');
  expect(arabic.digits).not.toBe(units.digits);
+});
+
+it('reuses cached decimal models for contiguous non-ASCII BMP numbering systems and promotes LRU hits',()=>{
+ const parts=jest.spyOn(Object.getPrototypeOf(new Intl.NumberFormat()),'formatToParts');
+ for(const locale of ['en-US-u-nu-arab','bn-BD','hi-IN-u-nu-deva','my-MM','en-US-u-nu-thai']){
+  const opts={useGrouping:false};
+  const first=createNumberReelModel(1234.5,locale,opts,undefined,'ltr');
+  parts.mockClear();
+  const second=createNumberReelModel(6789.2,locale,opts,undefined,'ltr');
+  expect(parts).not.toHaveBeenCalled();
+  expect(second.digits).toBe(first.digits);
+  expect(second.tokens.map(token=>token.value).join('')).toBe(new Intl.NumberFormat(locale,opts).format(6789.2));
+ }
+ // LRU promotion: fill 8 widths (1..8 digits), touch width 1 to promote it, add width 9 (evicts width 2, keeps width 1).
+ const lruOpts={useGrouping:false,minimumFractionDigits:0,maximumFractionDigits:0};
+ for(let width=1;width<=8;width++)createNumberReelModel(Math.pow(10,width-1),'en-US',lruOpts,undefined,'ltr');
+ parts.mockClear();
+ createNumberReelModel(7,'en-US',lruOpts,undefined,'ltr');
+ expect(parts).not.toHaveBeenCalled();
+ createNumberReelModel(100000000,'en-US',lruOpts,undefined,'ltr');
+ expect(parts).toHaveBeenCalledTimes(1);
+ parts.mockClear();
+ createNumberReelModel(5,'en-US',lruOpts,undefined,'ltr');
+ expect(parts).not.toHaveBeenCalled();
 });

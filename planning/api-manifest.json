@@ -1356,7 +1356,7 @@
       },
       "NumberFlowWebTiming": {
         "entry": "animated-number-flow",
-        "signature": "export interface NumberFlowWebTiming {\n    duration: number;\n    easing: string;\n    fallback: string;\n    samples?: readonly number[];\n}"
+        "signature": "export interface NumberFlowWebTiming {\n    duration: number;\n    easing: string;\n    fallback: string;\n    samples?: readonly number[];\n    monotonic?: boolean;\n}"
       },
       "NumberFlowWebMotion": {
         "entry": "animated-number-flow",
@@ -1374,13 +1374,17 @@
         "entry": "animated-number-flow",
         "signature": "export declare function numberFlowBlurFrames(delta: number, rowPx: number, timing: NumberFlowWebTiming): string[] | null;"
       },
+      "playSlideEffect": {
+        "entry": "animated-number-flow",
+        "signature": "export declare function playSlideEffect(element: HTMLElement, key: string, keyframes: Keyframe[], options: KeyframeAnimationOptions): Animation | null;"
+      },
       "numberFlowCommit": {
         "entry": "animated-number-flow",
         "signature": "export declare const numberFlowCommit: {\n    /** A figure will read and write in the commit that is starting. */\n    expect(): void;\n    /** That figure has read all it needs: the last one to say so writes for all of them. */\n    done(): void;\n};"
       },
       "NumberFlowEngine": {
         "entry": "animated-number-flow",
-        "signature": "export declare class NumberFlowEngine {\n    private root;\n    private before;\n    private extent;\n    private clip;\n    private stable;\n    private readonly reels;\n    private readonly slides;\n    private readonly running;\n    private readonly fades;\n    private ghosts;\n    private epoch;\n    /** The element holding the parts. Fading copies are drawn in the empty layers React left in it: one inside the digits, clipped with them, and one for the signs and affixes around them. */\n    attach(root: HTMLElement | null): void;\n    /** Whether anything is still moving. */\n    get busy(): boolean;\n    /** First: where every part is now, read before the commit that changes them. */\n    measure(sameParts?: boolean): void;\n    /** Last, invert, play: slide every part from where it was, fade in what arrived and fade out a copy of what left. Does nothing without a `measure` since the last call. */\n    flip(motion: NumberFlowWebMotion): void;\n    private slide;\n    private clipEdges;\n    /** Turn the places whose digits changed. `glyphs` are the ten digits of the reading's numbering system, zero first. */\n    spin(spins: ReadonlyMap<string, NumberFlowSpin>, glyphs: readonly string[], timing: NumberFlowWebTiming, pruneDetached?: boolean, blur?: boolean): void;\n    /** Stop everything where it is going: the parts are left exactly as React drew them. */\n    cancel(): void;\n    /** Writes now, or with the rest of the commit when other figures are still to read. A `cancel` in between drops it. */\n    private write;\n    /** Makes room on an element for another movement: one in flight alone becomes its additive twin, where it is and on the same clock. Returns what is still in flight. */\n    private join;\n    private stop;\n    private settle;\n    /** A turn's motion blur on its strip: a copy of the turn's parsed effect where the browser can copy one, else `animate`. */\n    private blur;\n    private play;\n}"
+        "signature": "export declare class NumberFlowEngine {\n    private root;\n    private refs;\n    private before;\n    private extent;\n    private clip;\n    private stable;\n    private readonly reels;\n    private readonly slides;\n    private readonly running;\n    private readonly fades;\n    private ghosts;\n    private epoch;\n    /** The element holding the parts. Fading copies are drawn in the empty layers React left in it: one inside the digits, clipped with them, and one for the signs and affixes around them. */\n    attach(root: HTMLElement | null): void;\n    /** Whether anything is still moving. */\n    get busy(): boolean;\n    /** First: where every part is now, read before the commit that changes them. */\n    measure(sameParts?: boolean, changedKeys?: readonly string[]): void;\n    /** Last, invert, play: slide every part from where it was, fade in what arrived and fade out a copy of what left. Does nothing without a `measure` since the last call. */\n    flip(motion: NumberFlowWebMotion): void;\n    private slide;\n    private clipEdges;\n    /** Turn the places whose digits changed. `glyphs` are the ten digits of the reading's numbering system, zero first. */\n    spin(spins: ReadonlyMap<string, NumberFlowSpin>, glyphs: readonly string[], timing: NumberFlowWebTiming, pruneDetached?: boolean, blur?: boolean): void;\n    /** Stop everything where it is going: the parts are left exactly as React drew them. */\n    cancel(): void;\n    /** Writes now, or with the rest of the commit when other figures are still to read. A `cancel` in between drops it. */\n    private write;\n    /** Makes room on an element for another movement: one in flight alone becomes its additive twin, where it is and on the same clock. Returns what is still in flight. */\n    private join;\n    private stop;\n    private stopSlides;\n    private settle;\n    private play;\n}"
       },
       "AnimatedNumberToken": {
         "entry": "animated-number-model",
@@ -1421,6 +1425,10 @@
       "numberFlowTokenKeys": {
         "entry": "animated-number-model",
         "signature": "export declare function numberFlowTokenKeys(tokens: readonly AnimatedNumberToken[]): string[];"
+      },
+      "numberFlowModelKeys": {
+        "entry": "animated-number-model",
+        "signature": "export declare function numberFlowModelKeys(model: AnimatedNumberModel): readonly string[];"
       },
       "numberFlowAnchorSide": {
         "entry": "animated-number-model",
@@ -1468,7 +1476,7 @@
       },
       "SheetEngine": {
         "entry": "gesture-sheet-engine",
-        "signature": "export declare class SheetEngine {\n    /** The latest props, replaced on every render. */\n    options: SheetEngineOptions;\n    /** The last press moved the sheet, so the click that ends it is not a tap. */\n    dragged: boolean;\n    private sheet;\n    private overlay;\n    private wrapper;\n    private phase;\n    private position;\n    private index;\n    private closed;\n    private room;\n    private flush;\n    private detents;\n    private stops;\n    private travel;\n    private settled;\n    private press;\n    private drag;\n    private scrolledAt;\n    private overshoot;\n    private lift;\n    private early;\n    private undo;\n    private get vertical();\n    private get sign();\n    private offset;\n    /** The overlay's strength: full from the fade detent up, none at the detent below it, or at closed when it is the lowest. */\n    private fade;\n    /** The page behind recedes while the sheet is at any detent and comes back as the sheet leaves its lowest one. */\n    private recede;\n    private activeIndex;\n    /** Where the sheet is drawn now: where it rests, or the point a travel has reached. */\n    private visual;\n    /** One layout read, taken when the sheet opens, closes, is picked up or the viewport changes: never while it moves. */\n    private measure;\n    private draw;\n    private hint;\n    private halt;\n    /** Travel to a position from wherever the sheet is drawn. A travel under way is retargeted, not restarted. */\n    private glide;\n    /** The sheet has arrived: drop the transition and the compositing hints, and report a finished open or close. */\n    private rest;\n    attach(sheet: HTMLElement | null): void;\n    attachOverlay(overlay: HTMLElement): void;\n    /** Forget the sheet: its elements are gone. */\n    release(): void;\n    /** Follow `open`: present a sheet that should be open, dismiss one that should not, and keep an open one on its detent. */\n    sync(): void;\n    /**\n     * Travel to the detent the host names when the sheet is anywhere else: a controlled detent change, a close the host\n     * declined, or a detent it declined.\n     */\n    settle(): void;\n    /** What an open sheet holds on the page until its close starts: Safari's body pin and the iOS focus guard. */\n    private hold;\n    /** What the sheet's element holds until it has closed: its listeners and the page it scales. */\n    private arm;\n    private resize;\n    /** `repositionInputs`: keep a bottom sheet above the software keyboard while a field in it is focused. */\n    private keyboard;\n    private touch;\n    down(event: SheetPointer): void;\n    move(event: SheetPointer): void;\n    up(event: SheetPointer): void;\n    /** The browser took the pointer away, for a scroll or a system gesture: the sheet goes back to its detent. */\n    cancel(event?: SheetPointer): void;\n    /** Whether the press has become a drag of the sheet, deciding it once the pointer has left `slop`. */\n    private begin;\n    /**\n     * Scroll handoff, as in Vaul. The handle always drags, and so does a sheet below its tallest detent or caught on the way.\n     * At the tallest detent the content comes first: a move toward open, selected text, content scrolled away from the edge\n     * the sheet closes toward, and the moments after any of those leave the sheet where it is.\n     */\n    private allows;\n    private follow;\n    /** Pixels per second toward closed over the last of the drag, or none when the pointer rested before letting go. */\n    private velocity;\n}"
+        "signature": "export declare class SheetEngine {\n    /** The latest props, replaced on every render. */\n    options: SheetEngineOptions;\n    /** The last press moved the sheet, so the click that ends it is not a tap. */\n    dragged: boolean;\n    attach: (sheet: HTMLElement | null) => void;\n    attachOverlay: (overlay: HTMLElement) => void;\n    /** Forget the sheet: its elements are gone. */\n    release: () => void;\n    /** Follow `open`: present a sheet that should be open, dismiss one that should not, and keep an open one on its detent. */\n    sync: () => void;\n    /**\n     * Travel to the detent the host names when the sheet is anywhere else: a controlled detent change, a close the host\n     * declined, or a detent it declined.\n     */\n    settle: () => void;\n    down: (event: SheetPointer) => void;\n    move: (event: SheetPointer) => void;\n    up: (event: SheetPointer) => void;\n    /** The browser took the pointer away, for a scroll or a system gesture: the sheet goes back to its detent. */\n    cancel: (event?: SheetPointer) => void;\n    constructor();\n}"
       },
       "NotifyOptions": {
         "entry": "notify",
@@ -3072,6 +3080,10 @@
         "entry": "animated-number-model",
         "signature": "export declare function sameOptions(a: Intl.NumberFormatOptions | undefined, b: Intl.NumberFormatOptions | undefined): boolean;"
       },
+      "formatOptionsKey": {
+        "entry": "animated-number-model",
+        "signature": "export declare function formatOptionsKey(options: Intl.NumberFormatOptions | undefined): string;"
+      },
       "createFormattedReelModel": {
         "entry": "animated-number-model",
         "signature": "export declare function createFormattedReelModel(text: string, locale: string, direction: string): NumberReelModel | null;"
@@ -3098,7 +3110,7 @@
       },
       "NumberFlowTurn": {
         "entry": "animated-number-model",
-        "signature": "export type NumberFlowTurn = {\n    delta: number;\n    start: number;\n    duration: number;\n};"
+        "signature": "export type NumberFlowTurn = {\n    delta: number;\n    start: number;\n    duration: number;\n    samples?: readonly number[];\n};"
       },
       "NumberFlowRoll": {
         "entry": "animated-number-model",
@@ -3138,7 +3150,7 @@
       },
       "BackdropBlur": {
         "entry": "backdrop-blur-view",
-        "signature": "export declare function BackdropBlur(): React.JSX.Element | null;"
+        "signature": "export declare const BackdropBlur: React.MemoExoticComponent<() => React.JSX.Element | null>;"
       },
       "translucent": {
         "entry": "button-tint",
@@ -3298,7 +3310,7 @@
       },
       "SheetHeaderScrim": {
         "entry": "sheet-header-glow",
-        "signature": "export declare function SheetHeaderScrim({ backdrop }: {\n    backdrop: string;\n}): React.JSX.Element;"
+        "signature": "export declare const SheetHeaderScrim: React.MemoExoticComponent<({ backdrop }: {\n    backdrop: string;\n}) => React.JSX.Element>;"
       },
       "StaticLoadingRing": {
         "entry": "static-loading-ring",

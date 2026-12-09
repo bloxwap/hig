@@ -24,11 +24,11 @@ describe('who takes a drag inside a native sheet that holds a scroller',()=>{
 });
 describe('gesture sheet arithmetic, shared by the web and native engines',()=>{
  it('reads detents as points or a share of the room, clamped, sorted and without duplicates',()=>{
-  expect(detentHeight(300,800)).toBe(300);expect(detentHeight('50%',800)).toBe(400);expect(detentHeight(2000,800)).toBe(800);expect(detentHeight(-5,800)).toBe(0);expect(detentHeight('x%' as `${number}%`,800)).toBe(0);
+  expect(detentHeight(300,800)).toBe(300);expect(detentHeight('50%',800)).toBe(400);expect(detentHeight(2000,800)).toBe(800);expect(detentHeight(-5,800)).toBe(0);expect(detentHeight('x%' as `${number}%`,800)).toBe(0);expect(detentHeight(300,Number.NaN)).toBe(0);
   expect(detentHeights(['90%',300,'50%',300,0],800)).toEqual([300,400,720]);expect(detentHeights([],800)).toEqual([]);
  });
  it('resists past a limit without ever passing it',()=>{
-  expect(rubberBand(0,100)).toBe(0);expect(rubberBand(-10,100)).toBe(0);
+  expect(rubberBand(0,100)).toBe(0);expect(rubberBand(-10,100)).toBe(0);expect(rubberBand(Number.NaN,100)).toBe(0);expect(rubberBand(10,Number.NaN)).toBe(0);expect(rubberBand(10,Number.POSITIVE_INFINITY)).toBe(0);
   const near=rubberBand(10,100),far=rubberBand(1000,100);expect(near).toBeGreaterThan(0);expect(near).toBeLessThan(10);expect(far).toBeGreaterThan(near);expect(far).toBeLessThan(100);
  });
  it('follows the finger between the top detent and closed, and resists outside',()=>{

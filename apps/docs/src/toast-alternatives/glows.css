@@ -26,3 +26,10 @@
  box-shadow: 0 0 20px rgb(255 255 255 / 12%);
 }
 .toast-tone-neutral .toast-tone-tile { background-color: var(--color-fd-muted); }
+@media (prefers-reduced-motion: reduce) {
+ .toast-tone { transition: none; }
+ .toast-tone:active { scale: 1; }
+}
+@media (prefers-reduced-transparency: reduce) {
+ .toast-tone { background-color: var(--color-fd-background); }
+}

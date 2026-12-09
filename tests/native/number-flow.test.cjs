@@ -72,6 +72,33 @@ describe('the motion blur on native',()=>{
  it('draws no copy when the host turns it off',()=>{
   mount(flow({value:1234}));measure();update(flow({value:1237}));
   expect(cells().map(rows)).toEqual(['1','2','3','01234567890']);
+  // Only the main reel registers an animated style; speed is never written while blur is off.
+  expect(mockClock.styles).toHaveLength(1);
+  const speeds=mockClock.values.filter(value=>Number.isNaN(value.initial));
+  expect(speeds).toHaveLength(1);
+  advance(250);expect(speeds[0].value).toBeNaN();
+  advance(500);expect(speeds[0].value).toBeNaN();
+  act(()=>root.unmount());root=null;expect(speeds[0].value).toBeNaN();
+ });
+ it('reuses one hidden ghost style on quiet frames, fades entering ghosts, and zeroes speed on land',()=>{
+  const props={motionBlur:true,trend:1,spinTiming:{duration:100,easing:'linear'}};
+  mount(flow({value:9,...props}));measure();update(flow({value:10,...props}));
+  // Before advancing, speed is non-zero once the first frame runs; landing brings copy.opacity back to 0.
+  advance(50);
+  const active=mockClock.styles.map(style=>style()).filter(style=>style.opacity>0&&style.opacity<1&&style.transform);
+  expect(active.length).toBeGreaterThan(0);
+  // Interrupt mid-roll with duration:0 (blur still active) to verify land() zeroes speed while FlowGhost stays mounted.
+  update(flow({value:10,motionBlur:true,trend:1,spinTiming:{duration:0,easing:'linear'}}));
+  const speeds=mockClock.values.filter(value=>Number.isNaN(value.initial));
+  expect(speeds.every(value=>value.value===0)).toBe(true);
+  // Mount a fresh blur strip, let it settle, and verify quiet frames return the exact same object reference.
+  act(()=>root.unmount());root=null;mockClock.values.length=0;mockClock.fades.length=0;mockClock.styles.length=0;
+  mount(flow({value:1,...props}));measure();update(flow({value:2,...props}));
+  advance(150);
+  const ghostUpdater=mockClock.styles[1];
+  const quietA=ghostUpdater(),quietB=ghostUpdater();
+  expect(quietA).toEqual({opacity:0,transform:[{translateY:0}]});
+  expect(quietB).toBe(quietA);
  });
 });
 
@@ -110,6 +137,28 @@ describe('the roll, as the UI thread runs it',()=>{
  it('starts from the nearest whole digit after anything else moved the reel, and lands at once with no duration',()=>{
   const roll=start(createNumberFlowRoll(1,1000,linear),8.6,0,{type:'timing',toValue:9});expect(roll.toValue).toBe(10);
   const snap=start(createNumberFlowRoll(3,0,linear),4,0,null);expect(snap.current).toBe(7);expect(snap.onFrame(snap,1)).toBe(true);expect(snap.current).toBe(7);
+ });
+ it('keeps each in-flight turn on its own easing curve, supports turns without samples, and guards non-finite inputs',()=>{
+  const easeIn=numberFlowEasingSamples('ease-in');
+  const first=start(createNumberFlowRoll(4,1000,linear),0,0,null);
+  first.onFrame(first,500);expect(first.current).toBeCloseTo(2,6);
+  const joined=start(createNumberFlowRoll(2,1000,easeIn),first.current,500,first);
+  joined.onFrame(joined,750);
+  const expectedFirst=4*(1-sampleNumberFlowEasing(linear,0.75));
+  const expectedSecond=2*(1-sampleNumberFlowEasing(easeIn,0.25));
+  expect(joined.current).toBeCloseTo(6-expectedFirst-expectedSecond,6);
+  // Backward-compatible turn without `samples` and with `now < turn.start` (progress < 0).
+  const legacy=start(createNumberFlowRoll(3,1000,linear),0,0,null);
+  legacy.turns.length=0;legacy.toValue=2;legacy.turns.push({delta:2,start:100,duration:1000});
+  expect(legacy.onFrame(legacy,50)).toBe(false);expect(legacy.current).toBe(0);
+  expect(legacy.onFrame(legacy,600)).toBe(false);expect(legacy.current).toBeCloseTo(1,6);
+  // Non-finite previous.toValue and non-finite starting value stay finite.
+  const badPrev=start(createNumberFlowRoll(2,1000,linear),3,0,{type:'hig-number-flow',toValue:Number.NaN,turns:[{delta:1,start:0,duration:1000}]});
+  expect(badPrev.toValue).toBe(5);expect(badPrev.current).toBe(3);expect(badPrev.turns).toHaveLength(1);
+  const badVal=start(createNumberFlowRoll(2,1000,linear),Number.NaN,0,null);
+  expect(badVal.toValue).toBe(2);expect(badVal.current).toBe(0);
+  const badValContinuing=start(createNumberFlowRoll(2,1000,linear),Number.POSITIVE_INFINITY,500,badPrev);
+  expect(badValContinuing.toValue).toBe(7);expect(badValContinuing.current).toBe(5);
  });
  it('follows NumberFlow’s curve exactly as the shared model samples it',()=>{
   for(const progress of [0,0.013,0.2,0.5,0.777,1])expect(sampleReelEasing(numberFlowCurve,progress)).toBeCloseTo(sampleNumberFlowEasing(numberFlowCurve,progress),10);
@@ -255,6 +304,16 @@ describe('NumberFlow on native',()=>{
   const visual=root.root.findAllByType(RNView).find(node=>node.props.accessibilityElementsHidden===true&&StyleSheet.flatten(node.props.style)?.direction==='ltr');
   expect(visual.props.importantForAccessibility).toBe('no-hide-descendants');expect(visual.findAllByType(RNText).every(node=>node.props.accessible===false)).toBe(true);
  });
+ it('commits flow updates cleanly under React StrictMode without mutating render cache',()=>{
+  mount(h(React.StrictMode,null,flow({value:1234})));measure();
+  update(h(React.StrictMode,null,flow({value:1237})));
+  expect(cells().map(rows)).toEqual(['1','2','3','01234567890']);
+  const [position]=positions();expect(position.animating).toBe(true);
+  advance(500);expect(position.value).toBe(7);
+  update(h(React.StrictMode,null,flow({value:1238})));
+  expect(position.animating).toBe(true);
+  advance(500);expect(position.value).toBe(8);
+ });
 });
 
 describe('NumberFlow motion modes',()=>{
@@ -305,6 +364,24 @@ describe('shared native digit measurements',()=>{
   act(()=>late.forEach(layout=>layout(event(100))));
   expect(widths()).toEqual([12,12]);
   measure(13,24);expect(widths()).toEqual([13,13]);
+ });
+ it('preserves aligned column mode across owner transfer before onTextLayout arrives',()=>{
+  mount(group([['a',{value:1,motionBlur:false}],['b',{value:1,motionBlur:false}]]));
+  measure(12,24);
+  const textProbes=()=>root.root.findAllByType(RNText).filter(node=>typeof node.props.onTextLayout==='function');
+  act(()=>{
+   for(const probe of textProbes()){
+    const glyphs=probe.props.children.split('\n');
+    probe.props.onTextLayout({nativeEvent:{lines:glyphs.map((text,index)=>({text,y:index*24,ascender:18}))}});
+   }
+  });
+  update(group([['a',{value:2,motionBlur:false}],['b',{value:2,motionBlur:false}]]));
+  expect(cells()[1].findAllByType(RNText)).toHaveLength(1);
+  // Remove owner 'a': 'b' receives probes and fires onLayout for the same 12x24 box before onTextLayout.
+  update(group([['b',{value:2,motionBlur:false}]]));
+  measure(12,24);
+  // Column mode is preserved without thrashing back to 11 individual glyph nodes.
+  expect(cells()[0].findAllByType(RNText)).toHaveLength(1);
  });
  it('keeps a new face independent of queued measurements from the old one',()=>{
   mount(group([['a',{}],['b',{}]]));

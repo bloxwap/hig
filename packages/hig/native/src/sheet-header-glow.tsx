@@ -15,17 +15,18 @@ export function sheetGripStyle(accent:string){
 }
 
 /** The fade behind a pinned sheet header: the surface colour, clearing at the lower edge so content scrolls out under it. */
-export function SheetHeaderScrim({backdrop}:{backdrop:string}){
+export const SheetHeaderScrim=React.memo(function SheetHeaderScrim({backdrop}:{backdrop:string}){
+ const gradientId=`sheetScrim-${React.useId().replace(/[^a-zA-Z0-9_-]/g,'')}`;
  return <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={StyleSheet.absoluteFill}>
   <Svg width="100%" height="100%" viewBox="0 0 390 96" preserveAspectRatio="none">
    <Defs>
-    <LinearGradient id="sheetScrim" x1="0%" y1="0%" x2="0%" y2="100%">
+    <LinearGradient id={gradientId} x1="0%" y1="0%" x2="0%" y2="100%">
      <Stop offset={0} stopColor={backdrop} stopOpacity={0.96}/>
      <Stop offset={0.84} stopColor={backdrop} stopOpacity={0.92}/>
      <Stop offset={1} stopColor={backdrop} stopOpacity={0}/>
     </LinearGradient>
    </Defs>
-   <Rect width={390} height={96} fill="url(#sheetScrim)"/>
+   <Rect width={390} height={96} fill={`url(#${gradientId})`}/>
   </Svg>
  </View>;
-}
+});

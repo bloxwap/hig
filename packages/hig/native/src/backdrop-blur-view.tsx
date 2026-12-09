@@ -17,9 +17,9 @@ function resolveBlurView():typeof NativeBlurView|null {
 
 const BlurView=resolveBlurView();
 
-export function BackdropBlur(){
+export const BackdropBlur=React.memo(function BackdropBlur(){
  const colors=useColors();
  if(!BlurView)return null;
  return <BlurView pointerEvents="none" accessible={false} importantForAccessibility="no" style={StyleSheet.absoluteFill}
   blurType="dark" blurAmount={20} overlayColor="transparent" reducedTransparencyFallbackColor={colors.overlay}/>;
-}
+});

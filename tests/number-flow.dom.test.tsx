@@ -90,7 +90,9 @@ describe('NumberFlow on web',()=>{
   const {rerender}=render(view(1));rerender(view(8));
   const middle=Array.from(place('digit:number:0').querySelectorAll('.hig-number-flow-glyph')).find(node=>node.textContent?.includes('\n'))!;
   rerender(view(9));expect(strip('digit:number:0')).toBe('123456789');expect(middle.isConnected).toBe(true);
-  rerender(view(5));expect(strip('digit:number:0')).toBe('123456789');expect(middle.isConnected).toBe(false);
+  rerender(view(5));expect(strip('digit:number:0')).toBe('123456789');
+  const five=Array.from(place('digit:number:0').querySelectorAll<HTMLElement>('.hig-number-flow-glyph')).find(node=>node.textContent==='5');
+  expect(five?.style.transform).toBe('translateY(400%)');
   act(()=>{of('spin')[0].onfinish?.();});
   rerender(view(6));expect(strip('digit:number:0')).toBe('456789');
  });

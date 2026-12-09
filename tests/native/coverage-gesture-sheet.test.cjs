@@ -521,4 +521,212 @@ describe('GestureSheet pan gesture worklets',()=>{
   act(()=>snapTiming2.done(true));
   expect(onChange).not.toHaveBeenCalled();
  });
+
+ it('handles mid-drag programmatic close, cancelled gestures, multi-scroller swap, closed iOS keyboard gating, and scrollEnabled=false',()=>{
+  const onOpenChange=jest.fn(),onChange=jest.fn(),onDismiss=jest.fn();
+  const renderTwo=(extra={})=>tree({
+   open:true,
+   presentation:'inline',
+   contentMode:'custom',
+   snapPoints:['50%','90%'],
+   initialIndex:1,
+   onOpenChange,
+   onChange,
+   onDismiss,
+   ...extra,
+  });
+
+  // 1) Multi-scroller swap: unmounting one scroller while another stays mounted keeps scrollY intact
+  act(()=>{
+   root=create(renderTwo({
+    children:h(React.Fragment,null,
+     h(GestureSheetScrollView,{testID:'scroll-a'},h(RNText,null,'A')),
+     h(GestureSheetScrollView,{testID:'scroll-b'},h(RNText,null,'B')),
+    ),
+   }));
+  });
+  layoutRoom(root.root,800);
+  frameQueue.clear();react();stepFrame();stepFrame();act(()=>mockSheet.timings.at(-1).done(true));
+  const scrollers=root.root.findAllByType(ScrollView);
+  act(()=>scrollers[0].props.onScroll({contentOffset:{y:50}}));
+  // Unmount scroll-b while scroll-a stays mounted -> scrollerCount goes 2 -> 1 (non-zero branch)
+  act(()=>{
+   root.update(renderTwo({
+    children:h(GestureSheetScrollView,{testID:'scroll-a'},h(RNText,null,'A')),
+   }));
+  });
+
+  // 2) Cancelled gesture (success === false) returns to current detent (1 -> offset 80) instead of dismissing
+  act(()=>{
+   mockSheet.pan.onStart();
+   mockSheet.pan.onChange({translationY:350});
+   mockSheet.pan.onEnd({velocityY:2500},false);
+   mockSheet.pan.onFinalize();
+  });
+  expect(mockSheet.timings.at(-1).to).toBe(80);
+  expect(onOpenChange).not.toHaveBeenCalled();
+
+  // 3) Programmatic close mid-drag (!shown.value in pan.onEnd): animates to space and calls finishClose without requestClose
+  act(()=>{
+   mockSheet.pan.onStart();
+   mockSheet.pan.onChange({translationY:120});
+  });
+  act(()=>{root.update(renderTwo({open:false,children:h(GestureSheetScrollView,{testID:'scroll-a'},h(RNText,null,'A'))}));});
+  // Reaction while dragging returns early
+  react();
+  act(()=>{
+   mockSheet.pan.onEnd({velocityY:0},true);
+   mockSheet.pan.onFinalize();
+  });
+  const midDragClose=mockSheet.timings.at(-1);
+  expect(midDragClose.to).toBe(800);
+  expect(onOpenChange).not.toHaveBeenCalled();
+  // Cancelled mid-drag close timing does not dismiss
+  act(()=>midDragClose.done(false));
+  flushFrames();
+  expect(onDismiss).not.toHaveBeenCalled();
+  // Completed mid-drag close timing calls finishClose -> onDismiss
+  act(()=>midDragClose.done(true));
+  flushFrames();
+  expect(onDismiss).toHaveBeenCalledTimes(1);
+
+  // 4) Closed inline sheet on iOS does not attach Keyboard listeners until open becomes true
+  act(()=>root.unmount());root=null;resetSheetMocks();
+  const removeShow=jest.fn(),removeHide=jest.fn();
+  const addKeyboard=jest.spyOn(Keyboard,'addListener').mockImplementation(name=>({remove:name==='keyboardWillShow'?removeShow:removeHide}));
+  jest.replaceProperty(Platform,'OS','ios');
+  act(()=>{root=create(tree({open:false,presentation:'inline'}));});
+  expect(addKeyboard).not.toHaveBeenCalled();
+  act(()=>{root.update(tree({open:true,presentation:'inline'}));});
+  expect(addKeyboard).toHaveBeenCalledTimes(2);
+  act(()=>{root.update(tree({open:false,presentation:'inline'}));});
+  expect(removeShow).toHaveBeenCalledTimes(1);
+  expect(removeHide).toHaveBeenCalledTimes(1);
+
+  // 5) GestureSheetScrollView scrollEnabled={false} and stale captured onScroll after prop removal
+  act(()=>root.unmount());root=null;resetSheetMocks();
+  const onScroll=jest.fn();
+  act(()=>{root=create(h(GestureSheetScrollView,{scrollEnabled:false,onScroll}));});
+  expect(mockSheet.animatedProps.at(-1)()).toEqual({scrollEnabled:false});
+  const capturedScroll=root.root.findByType(ScrollView).props.onScroll;
+  act(()=>{root.update(h(GestureSheetScrollView,{scrollEnabled:true}));});
+  // Simulate an in-flight UI-thread scroll event arriving after onScroll was removed
+  expect(()=>act(()=>capturedScroll({contentOffset:{y:20}}))).not.toThrow();
+  expect(onScroll).not.toHaveBeenCalled();
+ });
+});
+
+describe('backdrop-blur-view and sheet-header-glow coverage',()=>{
+ it('covers BackdropBlur native paths (unavailable, Android missing peer, iOS available)',()=>{
+  // 1) View manager unavailable -> returns null
+  jest.isolateModules(()=>{
+   const IsoReact=require('react');
+   const {create:isoCreate,act:isoAct}=require('react-test-renderer');
+   const rn=require('react-native');
+   const origHasConfig=rn.UIManager.hasViewManagerConfig;
+   rn.UIManager.hasViewManagerConfig=jest.fn(()=>false);
+   try{
+    const {BackdropBlur}=require('../../packages/hig/native/src/backdrop-blur-view');
+    let isoRoot;
+    isoAct(()=>{isoRoot=isoCreate(IsoReact.createElement(BackdropBlur));});
+    expect(isoRoot.toJSON()).toBeNull();
+    isoAct(()=>isoRoot.unmount());
+   }finally{
+    rn.UIManager.hasViewManagerConfig=origHasConfig;
+   }
+  });
+
+  // 2) Android view manager present, optional peer throws
+  jest.isolateModules(()=>{
+   const IsoReact=require('react');
+   const {create:isoCreate,act:isoAct}=require('react-test-renderer');
+   const rn=require('react-native');
+   const osDesc=Object.getOwnPropertyDescriptor(rn.Platform,'OS');
+   const origHasConfig=rn.UIManager.hasViewManagerConfig;
+   Object.defineProperty(rn.Platform,'OS',{value:'android',configurable:true});
+   rn.UIManager.hasViewManagerConfig=jest.fn(()=>true);
+   jest.doMock('@react-native-community/blur',()=>{throw new Error('not installed');},{virtual:true});
+   try{
+    const {BackdropBlur}=require('../../packages/hig/native/src/backdrop-blur-view');
+    let isoRoot;
+    isoAct(()=>{isoRoot=isoCreate(IsoReact.createElement(BackdropBlur));});
+    expect(isoRoot.toJSON()).toBeNull();
+    isoAct(()=>isoRoot.unmount());
+   }finally{
+    Object.defineProperty(rn.Platform,'OS',osDesc);
+    rn.UIManager.hasViewManagerConfig=origHasConfig;
+    jest.dontMock('@react-native-community/blur');
+   }
+  });
+
+  // 3) iOS view manager and peer available -> renders BlurView
+  jest.isolateModules(()=>{
+   const IsoReact=require('react');
+   const {create:isoCreate,act:isoAct}=require('react-test-renderer');
+   const rn=require('react-native');
+   const MockBlurView=props=>IsoReact.createElement(rn.View,{testID:'mock-blur',...props});
+   const osDesc=Object.getOwnPropertyDescriptor(rn.Platform,'OS');
+   const origHasConfig=rn.UIManager.hasViewManagerConfig;
+   Object.defineProperty(rn.Platform,'OS',{value:'ios',configurable:true});
+   rn.UIManager.hasViewManagerConfig=jest.fn(()=>true);
+   jest.doMock('@react-native-community/blur',()=>({BlurView:MockBlurView}),{virtual:true});
+   try{
+    const {BackdropBlur}=require('../../packages/hig/native/src/backdrop-blur-view');
+    let isoRoot;
+    isoAct(()=>{isoRoot=isoCreate(IsoReact.createElement(BackdropBlur));});
+    expect(isoRoot.root.findByProps({testID:'mock-blur'}).props).toMatchObject({blurType:'dark',blurAmount:20});
+    isoAct(()=>isoRoot.unmount());
+   }finally{
+    Object.defineProperty(rn.Platform,'OS',osDesc);
+    rn.UIManager.hasViewManagerConfig=origHasConfig;
+    jest.dontMock('@react-native-community/blur');
+   }
+  });
+ });
+
+ it('covers BackdropBlur web paths (no matchMedia, reduced false, reduced true)',()=>{
+  const {BackdropBlur:WebBackdropBlur}=require('../../packages/hig/native/src/backdrop-blur-view.web.tsx');
+  const desc=Object.getOwnPropertyDescriptor(global,'matchMedia');
+  try{
+   delete global.matchMedia;
+   act(()=>{root=create(h(WebBackdropBlur));});
+   expect(root.toJSON()).not.toBeNull();
+   act(()=>root.unmount());root=null;
+
+   global.matchMedia=jest.fn(()=>({matches:false}));
+   act(()=>{root=create(h(WebBackdropBlur));});
+   expect(root.toJSON()).not.toBeNull();
+   act(()=>root.unmount());root=null;
+
+   global.matchMedia=jest.fn(()=>({matches:true}));
+   act(()=>{root=create(h(WebBackdropBlur));});
+   expect(root.toJSON()).toBeNull();
+  }finally{
+   if(desc)Object.defineProperty(global,'matchMedia',desc);
+   else delete global.matchMedia;
+  }
+ });
+
+ it('covers SheetHeaderScrim unique gradient IDs, useBlockHorizontalInset, and sheetGripStyle',()=>{
+  const {LinearGradient,Rect}=require('react-native-svg');
+  const {GestureSheetHeaderContext,SheetHeaderScrim,sheetGripStyle,useBlockHorizontalInset}=require('../../packages/hig/native/src/sheet-header-glow');
+  expect(sheetGripStyle('#00ff3f').backgroundColor).toBe('#00ff3f');
+  const insets=[];
+  function InsetProbe(){insets.push(useBlockHorizontalInset());return null;}
+  act(()=>{
+   root=create(h(React.Fragment,null,
+    h(InsetProbe),
+    h(GestureSheetHeaderContext.Provider,{value:'default'},h(InsetProbe)),
+    h(SheetHeaderScrim,{backdrop:'#0a0a0a'}),
+    h(SheetHeaderScrim,{backdrop:'#111111'}),
+   ));
+  });
+  expect(insets).toEqual([8,0]);
+  const gradients=root.root.findAllByType(LinearGradient);
+  const rects=root.root.findAllByType(Rect);
+  expect(gradients).toHaveLength(2);
+  expect(gradients[0].props.id).not.toBe(gradients[1].props.id);
+  expect(rects[0].props.fill).toBe(`url(#${gradients[0].props.id})`);
+  expect(rects[1].props.fill).toBe(`url(#${gradients[1].props.id})`);
+ });
 });

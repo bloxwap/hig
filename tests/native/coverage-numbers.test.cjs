@@ -10,6 +10,7 @@ const {
   createFormattedReelModel,
   createNumberReelModel,
   formatNumberReadout,
+  formatOptionsKey,
   numberReelPlace,
   numberReelPlaces,
   numberTrendDirection,
@@ -84,6 +85,17 @@ describe('animated-number-model coverage', () => {
   });
 
   it('evicts oldest cached format and refreshes LRU entry at 64 entries in formatFor', () => {
+    // Order-independent canonical options key and skipping undefined values
+    expect(formatOptionsKey({ minimumFractionDigits: 2, maximumFractionDigits: 4, currency: undefined }))
+      .toBe(formatOptionsKey({ maximumFractionDigits: 4, minimumFractionDigits: 2 }));
+    expect(formatOptionsKey(undefined)).toBe('');
+    // Getter-backed options bypass WeakMap identity caching so getter reads stay observable
+    let getterReads = 0;
+    const getterOpts = { get maximumFractionDigits() { getterReads++; return 2; } };
+    expect(formatNumberReadout(1.234, 'en-US', getterOpts).core).toBe('1.23');
+    expect(formatNumberReadout(2.345, 'en-US', getterOpts).core).toBe('2.35');
+    expect(getterReads).toBeGreaterThanOrEqual(2);
+
     for (let i = 0; i < 64; i++) {
       expect(formatNumberReadout(i, `en-US-x-fmt${i}`).core).toBe(String(i));
     }
@@ -152,7 +164,7 @@ describe('animated-number-model coverage', () => {
     });
   });
 
-  it('handles reelDigits fallback to localeDigits when numberingSystem is absent and text is non-ASCII', () => {
+  it('handles reelDigits fallback to localeDigits and ASCII when numberingSystem is absent', () => {
     const bengali = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
     withNumberFormatMock(function (_locale, opts) {
       if (opts && opts.minimumFractionDigits === 1 && opts.maximumFractionDigits === 1) {
@@ -169,6 +181,20 @@ describe('animated-number-model coverage', () => {
       const model = createNumberReelModel(12, 'bn-BD', undefined, undefined, 'ltr');
       expect(model).not.toBeNull();
       expect(model.digits).toEqual(bengali);
+    });
+
+    // Absent numberingSystem with ASCII text, negative sign in textParts, trailing symbol in decimalSeparator, and keptSeparators cache hit
+    withNumberFormatMock(function (_locale, opts) {
+      if (opts && opts.minimumFractionDigits === 1 && opts.maximumFractionDigits === 1) {
+        return { format: () => '1.5%', resolvedOptions: () => ({}) };
+      }
+      return { format: v => `${v}`, resolvedOptions: () => ({}) };
+    }, () => {
+      const neg = createNumberReelModel(-12.5, 'en-US', { minimumFractionDigits: 1 }, undefined, 'ltr');
+      expect(neg.tokens.find(t => t.type === 'minusSign').value).toBe('-');
+      // Second distinct format sharing the same separator probe hits keptSeparators cache
+      const second = createNumberReelModel(-12.5, 'en-US', { minimumFractionDigits: 2 }, undefined, 'ltr');
+      expect(second.tokens.find(t => t.type === 'decimal').value).toBe('.');
     });
   });
 
@@ -346,9 +372,28 @@ describe('animated-number-model coverage', () => {
     }, () => {
       expect(createNumberReelModel(1, 'bn-BD', undefined, undefined, 'ltr')).toBeNull();
     });
+    // Non-contiguous 1-code-unit digit set and supplementary-plane digits skip contiguousBmpDigits caching
+    const gapped = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'z'];
+    withNumberFormatMock(function (_locale, o) {
+      if (o && o.maximumFractionDigits === 0) {
+        return {
+          resolvedOptions: () => ({ numberingSystem: 'gapped' }),
+          format: d => gapped[d],
+          formatToParts: d => [{ type: 'integer', value: gapped[d] }],
+        };
+      }
+      return {
+        resolvedOptions: () => ({ numberingSystem: 'gapped' }),
+        format: () => 'ab',
+        formatToParts: () => [{ type: 'integer', value: 'ab' }],
+      };
+    }, () => {
+      expect(createNumberReelModel(1, 'en-US', undefined, undefined, 'ltr')).not.toBeNull();
+    });
+    expect(createNumberReelModel(12, 'en-US', { numberingSystem: 'mathbold' }, undefined, 'ltr')).not.toBeNull();
   });
 
-  it('covers default place/digit fallbacks in numberReelPlace/numberReelPlaces and out-of-range sampleReelEasingSlope', () => {
+  it('covers default place/digit fallbacks in numberReelPlace/numberReelPlaces and sampleReelEasingSlope', () => {
     expect(numberReelPlace({ type: 'integer' })).toBe(0);
     expect(numberReelPlace({ type: 'fraction' })).toBe(-1);
     expect(numberReelPlaces({
@@ -360,6 +405,8 @@ describe('animated-number-model coverage', () => {
     expect(sampleReelEasingSlope([], 0.5)).toBe(0);
     expect(sampleReelEasingSlope([0, 1], -0.1)).toBe(0);
     expect(sampleReelEasingSlope([0, 1], 1)).toBe(0);
+    expect(sampleReelEasingSlope([0, 0.25, 1], 0.25)).toBeCloseTo(0.5, 6);
+    expect(sampleReelEasingSlope([0, 0.25, 1], 0.75)).toBeCloseTo(1.5, 6);
   });
 });
 
@@ -429,11 +476,31 @@ describe('animated-number component coverage', () => {
     measure(view, 12, 24);
   });
 
-  it('covers shared glyphGroups metrics cache hit, non-measuring reader unmount, and PixelRatio.getFontScale catch', () => {
-    const view = mount(h(HIGProvider, null, h(RNView, null, h(NumberFlow, { value: 1, key: 'a' }))));
+  it('covers shared glyphGroups metrics cache hit, non-measuring reader unmount, tableId, samePlain edge cases, typography reuse, and PixelRatio.getFontScale catch', () => {
+    const fontFamilies = { 400: 'SansRegular' };
+    const fontFamiliesByScript = { ko: { 400: 'KoRegular' } };
+    const letterSpacingByScript = { ko: 0.01 };
+    const provider = { fontFamily: 'SansRegular', fontFamilies, fontFamiliesByScript, letterSpacingByScript, maxFontSizeMultiplier: 3 };
+    const nullProtoA = Object.assign(Object.create(null), { fontSize: 20 });
+    const nullProtoB = Object.assign(Object.create(null), { fontSize: 20 });
+
+    const view = mount(h(HIGProvider, provider, h(RNView, null, h(NumberFlow, { value: 1, key: 'a', style: [{ fontSize: 20 }, { lineHeight: 28 }] }))));
     measure(view, 12, 24);
-    update(h(HIGProvider, null, h(RNView, null, h(NumberFlow, { value: 1, key: 'a' }), h(NumberFlow, { value: 2, key: 'b' }))));
-    update(h(HIGProvider, null, h(RNView, null, h(NumberFlow, { value: 1, key: 'a' }))));
+    // Warm sibling + tableId cache hits
+    update(h(HIGProvider, provider, h(RNView, null,
+      h(NumberFlow, { value: 1, key: 'a', style: [{ fontSize: 20 }, { lineHeight: 28 }] }),
+      h(NumberFlow, { value: 2, key: 'b', style: [{ fontSize: 20 }, { lineHeight: 28 }] }),
+    )));
+    // Exercise samePlain array/object/null-proto/non-plain branches and typography ref reuse on non-typography change
+    update(h(HIGProvider, provider, h(RNView, null, h(NumberFlow, { value: 1, key: 'a', style: [{ fontSize: 20 }, { lineHeight: 30 }] }))));
+    update(h(HIGProvider, provider, h(RNView, null, h(NumberFlow, { value: 1, key: 'a', style: [{ fontSize: 20 }] }))));
+    update(h(HIGProvider, provider, h(RNView, null, h(NumberFlow, { value: 1, key: 'a', style: { fontSize: 20, opacity: 1 } }))));
+    update(h(HIGProvider, provider, h(RNView, null, h(NumberFlow, { value: 1, key: 'a', style: { fontSize: 20, opacity: 0.5 } }))));
+    update(h(HIGProvider, provider, h(RNView, null, h(NumberFlow, { value: 1, key: 'a', style: [{ fontSize: 20 }] }))));
+    update(h(HIGProvider, provider, h(RNView, null, h(NumberFlow, { value: 1, key: 'a', style: nullProtoA }))));
+    update(h(HIGProvider, provider, h(RNView, null, h(NumberFlow, { value: 1, key: 'a', style: nullProtoB }))));
+    update(h(HIGProvider, provider, h(RNView, null, h(NumberFlow, { value: 1, key: 'a', style: new Date() }))));
+    update(h(HIGProvider, provider, h(RNView, null, h(NumberFlow, { value: 1, key: 'a', style: { fontSize: 20 } }))));
 
     jest.spyOn(PixelRatio, 'getFontScale').mockImplementation(() => { throw new Error('no scale'); });
     update(h(HIGProvider, null, h(NumberFlow, { value: 5 })));

@@ -201,3 +201,45 @@ it('travels on the drawer curve and follows a new height on the resize curve',()
  expect(source.match(/\.\.\.gestureSheetTravel,reduceMotion/g)).toHaveLength(1);
  expect(source).not.toContain('gestureSheetAnimationConfigs');
 });
+
+it('removes stale portal layer when switching presentation from modal to inline and accepts host style',()=>{
+ const customStyle={backgroundColor:'#111111'};
+ act(()=>{
+  root=create(h(HIGProvider,{reducedMotion:true},
+   h(GestureSheetHost,{style:customStyle},
+    h(GestureSheet,{testID:'sheet',open:true,title:'Review',presentation:'modal',snapPoints:['50%'],onOpenChange:()=>{}},h(RNText,null,'Body')),
+   ),
+  ));
+ });
+ const hostView=root.root.findAll(node=>typeof node.type==='string'&&node.props.onLayout)[0];
+ expect(StyleSheet.flatten(hostView.props.style)).toMatchObject({flex:1,backgroundColor:'#111111'});
+ expect(all(root.root,'sheet')).toHaveLength(1);
+ // Switch modal -> inline while open: portal entry is hidden so only one inline sheet exists.
+ act(()=>{
+  root.update(h(HIGProvider,{reducedMotion:true},
+   h(GestureSheetHost,{style:customStyle},
+    h(GestureSheet,{testID:'sheet',open:true,title:'Review',presentation:'inline',snapPoints:['50%'],onOpenChange:()=>{}},h(RNText,null,'Body')),
+   ),
+  ));
+ });
+ expect(all(root.root,'sheet')).toHaveLength(1);
+ expect(all(root.root,'sheet-content')).toHaveLength(0);
+ layout(root.root);
+ expect(all(root.root,'sheet-content')).toHaveLength(1);
+});
+
+it('syncs room when topInset changes after layout and keeps BackHandler stable across dismissible toggles',()=>{
+ const change=jest.fn();let back;
+ const addBack=jest.spyOn(BackHandler,'addEventListener').mockImplementation((name,callback)=>{back=callback;return {remove:()=>{}};});
+ const view=mount({open:true,contentMode:'custom',handle:false,topInset:0,dismissible:true,onOpenChange:change});
+ layout(view);
+ // 90% of 800 points of room = 720.
+ expect(view.findAll(node=>typeof node.type==='string'&&node.props.style&&StyleSheet.flatten(node.props.style).height===720)).toHaveLength(1);
+ // Changing topInset from 0 to 100 updates room to 700 (90% = 630) without waiting for another onLayout.
+ act(()=>root.update(tree({open:true,contentMode:'custom',handle:false,topInset:100,dismissible:false,onOpenChange:change})));
+ expect(root.root.findAll(node=>typeof node.type==='string'&&node.props.style&&StyleSheet.flatten(node.props.style).height===630)).toHaveLength(1);
+ // BackHandler listener did not churn when dismissible changed, yet reads latest dismissible=false.
+ expect(addBack).toHaveBeenCalledTimes(1);
+ expect(back()).toBe(true);
+ expect(change).not.toHaveBeenCalled();
+});

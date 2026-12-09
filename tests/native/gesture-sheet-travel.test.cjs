@@ -94,3 +94,34 @@ it('drops a wait that is overtaken: a sheet reopened before it began to close st
  frame();frame();
  expect(position().value).toMatchObject({timing:true,to:800});
 });
+
+it('reopening mid-close clears closing state so a subsequent close still travels and dismisses',()=>{
+ const dismissed=jest.fn();
+ mount({open:true,onDismiss:dismissed});
+ frame();frame();land();
+ expect(position().value).toBe(400);
+ // Start closing: wait two frames so closing.value becomes true and close timing starts.
+ act(()=>root.update(tree({open:false,onDismiss:dismissed})));
+ frames=[];react();
+ frame();frame();
+ const firstClose=position().value;
+ expect(firstClose).toMatchObject({timing:true,to:800});
+ // Mid-close: sheet is partway down and close animation is cancelled before finishing.
+ position().value=560;
+ act(()=>{firstClose.done?.(false);});
+ // Host reopens mid-close: must return to detent and reset closing.value=false.
+ act(()=>root.update(tree({open:true,onDismiss:dismissed})));
+ frames=[];react();
+ expect(position().value).toMatchObject({timing:true,to:400});
+ land();
+ expect(position().value).toBe(400);
+ expect(dismissed).not.toHaveBeenCalled();
+ // A later close must NOT be wedged by stale closing.value===true.
+ act(()=>root.update(tree({open:false,onDismiss:dismissed})));
+ frames=[];react();
+ frame();frame();
+ expect(position().value).toMatchObject({timing:true,to:800});
+ land();
+ act(()=>{for(const callback of frames.splice(0))callback(0);});
+ expect(dismissed).toHaveBeenCalledTimes(1);
+});

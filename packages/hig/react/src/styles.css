@@ -158,7 +158,7 @@ textarea.hig-input { border-radius:var(--hig-radius-xl,14px);resize:vertical; }
 .hig-gesture-sheet[data-hig-dynamic='true'] { overflow:hidden;gap:0;padding:0; }
 .hig-gesture-views { position:relative;min-width:0; }
 .hig-gesture-view[data-leaving] { position:absolute;inset-block-start:0;inset-inline:0;pointer-events:none; }
-.hig-gesture-dynamic { display:flex;flex-direction:column;flex:none;min-height:0;max-height:inherit; }
+.hig-gesture-dynamic { display:flex;flex-direction:column;flex:none;min-height:0;max-height:95dvh; }
 /* A leaving view is out of flow and can be taller than the view replacing it. It must not make the sheet scrollable for the length of the swap: the content-sized sheet lets it show through to its own animating edge, and no scrollbar is drawn. */
 .hig-gesture-dynamic:has(.hig-gesture-view[data-leaving]) { overflow:visible; }
 .hig-gesture-sheet,.hig-gesture-sheet * { scrollbar-width:none; }
@@ -204,8 +204,10 @@ textarea.hig-input { border-radius:var(--hig-radius-xl,14px);resize:vertical; }
 .hig-number-flow-part,.hig-number-flow-place { display:inline-block;position:relative;white-space:pre; }
 .hig-number-flow-digit { display:inline-block; }
 .hig-number-flow-place[data-spinning]>.hig-number-flow-digit { visibility:hidden; }
-.hig-number-flow-window { --hig-number-flow-edge:var(--hig-number-flow-mask-height,0.15em);position:absolute;inset-inline:0;inset-block-start:50%;height:calc(1em + 2*var(--hig-number-flow-edge));margin-block-start:calc(-0.5em - var(--hig-number-flow-edge));pointer-events:none;-webkit-mask-image:linear-gradient(to bottom,transparent,black var(--hig-number-flow-edge),black calc(100% - var(--hig-number-flow-edge)),transparent);mask-image:linear-gradient(to bottom,transparent,black var(--hig-number-flow-edge),black calc(100% - var(--hig-number-flow-edge)),transparent); }
+.hig-number-flow-window { --hig-number-flow-edge:var(--hig-number-flow-mask-height,0.15em);position:absolute;inset-inline:0;inset-block-start:50%;height:calc(1em + 2*var(--hig-number-flow-edge));margin-block-start:calc(-0.5em - var(--hig-number-flow-edge));pointer-events:none;contain:strict;-webkit-mask-image:linear-gradient(to bottom,transparent,black var(--hig-number-flow-edge),black calc(100% - var(--hig-number-flow-edge)),transparent);mask-image:linear-gradient(to bottom,transparent,black var(--hig-number-flow-edge),black calc(100% - var(--hig-number-flow-edge)),transparent); }
 .hig-number-flow-strip,.hig-number-flow-ghosts { position:absolute;inset:0;pointer-events:none; }
+.hig-number-flow-ghosts { contain:size layout style; }
+.hig-number > .hig-sr-only { contain:strict; }
 .hig-number-flow-glyph { position:absolute;inset-inline:0;inset-block-start:0;height:100%;line-height:calc(1em + 2*var(--hig-number-flow-edge));text-align:center; }
 .hig-number-flow-ghost { position:absolute;margin:0;pointer-events:none; }
 .hig-number-flow [data-will-change] :is(.hig-number-flow-part,.hig-number-flow-place,.hig-number-flow-strip) { will-change:transform; }

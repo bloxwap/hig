@@ -51,26 +51,50 @@ function calibrate(){
  return Math.max(...rates);
 }
 
+function parseLastJson(output){
+ const trimmed=output.trim();
+ if(trimmed.startsWith('{')){
+  try{return JSON.parse(trimmed);}catch{/* fall through to scan trailing JSON object */}
+ }
+ const lines=trimmed.split(/\r?\n/);
+ for(let index=lines.length-1;index>=0;index--){
+  if(!lines[index].trimStart().startsWith('{'))continue;
+  try{return JSON.parse(lines.slice(index).join('\n'));}catch{/* keep scanning upward for the opening brace */}
+ }
+ throw new Error(`No JSON object found in benchmark output:\n${trimmed.slice(-400)}`);
+}
+
 function runJson(script,scriptArgs=[],env={}){
  const stdout=execFileSync(process.execPath,[resolve(root,script),...scriptArgs],{cwd:root,encoding:'utf8',maxBuffer:64*1024*1024,env:{...process.env,...env},stdio:['ignore','pipe','inherit']});
- const start=stdout.indexOf('{');
- return JSON.parse(stdout.slice(start));
+ return parseLastJson(stdout);
 }
+
+function groupOf(name){
+ return /^gesture-sheet (?:default|snap|dynamic)@/.test(name)?'gesture-sheet'
+  :/^number-flow (?:flow|slide)@/.test(name)?'number-flow'
+  :/^(?:bundle|css) /.test(name)?'bundles'
+  :'models';
+}
+const isPlatformSkipped=name=>process.platform!=='darwin'&&name.startsWith('confetti hermes ');
 
 // Each figure: its value, and how it is held. `count` exact (with `room`), `size` within SIZE_SLACK above, `alloc` within
 // ALLOC_SLACK above, `rate` a floor
 // (higher is better), `ms` a ceiling (lower is better).
 const figures=[];
-const add=(name,kind,value,room=0)=>{if(typeof value==='number'&&Number.isFinite(value))figures.push({name,kind,value,room});};
+const add=(name,kind,value,room=0)=>{
+ if(typeof value!=='number'||!Number.isFinite(value))throw new Error(`Non-finite benchmark figure for "${name}": ${String(value)}`);
+ figures.push({name,kind,value,room});
+};
 
 let calibration=calibrate();
 
 if(selected.has('models')||selected.has('bundles')){
- const only=[...selected.has('models')?['number-flow','avatar','confetti','qr-code','toast']:[],...selected.has('bundles')?['bundles']:[]];
+ const only=[...selected.has('models')?['number-flow','gesture-sheet','avatar','confetti','qr-code','toast']:[],...selected.has('bundles')?['bundles']:[]];
  process.stderr.write(`models and bundles: ${only.join(', ')}\n`);
  const report=runJson('scripts/perf/run-all.mjs',['--json',`--only=${only.join(',')}`]);
- const {numberFlow,avatar,confetti,qrCode,toast}=report.models;
+ const {numberFlow,gestureSheet,avatar,confetti,qrCode,toast}=report.models;
  if(numberFlow)for(const [name,value] of Object.entries(numberFlow.data.cases))add(`number-flow ${name} ops/s`,'rate',value.opsPerSec);
+ if(gestureSheet)for(const [name,value] of Object.entries(gestureSheet.data.cases))add(`gesture-sheet-model ${name} ops/s`,'rate',value.opsPerSec);
  if(avatar){
   add('avatar beamHash ops/s','rate',avatar.data.hash.addresses.perSecond);
   add('avatar beamAvatar ops/s','rate',avatar.data.describe.tokens.addresses.perSecond);
@@ -108,6 +132,9 @@ if(selected.has('gesture-sheet')){
    for(const commits of ['pageCommits','sheetCommits','hostCommits'])add(`gesture-sheet ${run} ${phase} ${commits}`,'count',result[phase][commits]);
    add(`gesture-sheet ${run} ${phase} layouts/call`,'count',result[phase].layoutsPerCall);
   }
+  add(`gesture-sheet ${run} dismiss pageCommits`,'count',result.dismiss.pageCommits);
+  add(`gesture-sheet ${run} dismiss sheetCommits`,'count',result.dismiss.sheetCommits);
+  add(`gesture-sheet ${run} dismiss layouts/call`,'count',result.dismiss.layoutsPerCall);
   add(`gesture-sheet ${run} drag style recalcs/move`,'count',result.drag.styleRecalcsPerCall,0.1);
   // Opening renders the content once and lays the page out at most twice; the page behind is never re-rendered.
   add(`gesture-sheet ${run} open pageCommits`,'count',result.open.pageCommits);
@@ -158,15 +185,20 @@ if(selected.has('number-flow')){
 }
 
 calibration=Math.max(calibration,calibrate());
+if(!Number.isFinite(calibration)||calibration<=0)throw new Error(`Invalid benchmark calibration: ${String(calibration)}`);
 process.stderr.write(`calibration ${Math.round(calibration)} runs/s\n`);
 
 const round=(value,places=3)=>Math.round(value*10**places)/10**places;
 if(update){
  const previous=(()=>{try{return JSON.parse(readFileSync(budgetsPath,'utf8'));}catch{return null;}})();
- const budgets={...previous?.budgets};
+ const budgets={};
+ for(const [name,entry] of Object.entries(previous?.budgets??{})){
+  if(!selected.has(groupOf(name))||isPlatformSkipped(name))budgets[name]=entry;
+ }
  // Updating some groups keeps the others' speed budgets, so this run's speeds are written as if measured on the machine those
  // were: a run on a machine twice as fast writes rates halved and times doubled.
- const base=onlyArg&&previous?.calibration?previous.calibration:calibration,scale=base/calibration;
+ const hasPrevCal=typeof previous?.calibration==='number'&&Number.isFinite(previous.calibration)&&previous.calibration>0;
+ const base=onlyArg&&hasPrevCal?previous.calibration:calibration,scale=base/calibration;
  for(const {name,kind,value,room} of figures){
   if(kind==='count')budgets[name]={kind,max:round(value+room)};
   else if(kind==='size')budgets[name]={kind,max:Math.ceil(value*(1+SIZE_SLACK))};
@@ -184,7 +216,11 @@ if(update){
 }
 
 const file=JSON.parse(readFileSync(budgetsPath,'utf8'));
-// Above 1 this machine is faster than the one the budgets were written on: rates must be higher and times shorter.
+if(typeof file.calibration!=='number'||!Number.isFinite(file.calibration)||file.calibration<=0){
+ throw new Error(`Invalid calibration in scripts/perf/budgets.json: ${String(file.calibration)}`);
+}
+// Below 1 this machine is slower than the one the budgets were written on, so speed limits scale down via `Math.min(speed, 1)`;
+// faster machines (`speed > 1`) clamp to 1 and are held to the unscaled baseline budgets.
 const speed=calibration/file.calibration;
 const rows=[],failures=[],seen=new Set();
 for(const {name,kind,value} of figures){
@@ -199,8 +235,7 @@ for(const {name,kind,value} of figures){
  if(!ok)failures.push({name,value,limit:round(limit),kind});
 }
 // A budget nothing measured any more is a check that silently stopped running.
-const orphaned=Object.keys(file.budgets).filter(name=>!seen.has(name)&&selected.has(groupOf(name)));
-function groupOf(name){return name.startsWith('gesture-sheet')?'gesture-sheet':/^number-flow (flow|slide)@/.test(name)?'number-flow':/^(bundle|css) /.test(name)?'bundles':'models';}
+const orphaned=Object.keys(file.budgets).filter(name=>!seen.has(name)&&selected.has(groupOf(name))&&!isPlatformSkipped(name));
 const missing=rows.filter(row=>row.missing);
 for(const row of rows)console.log(`${row.ok?'ok  ':'FAIL'} ${row.name.padEnd(64)} ${String(row.value).padStart(14)}  ${row.missing?'no budget':`(${failures.some(f=>f.name===row.name)?'limit':'budget'} ${row.limit})`}`);
 console.log(`\nspeed ${round(speed,2)}x the budget machine (calibration ${round(calibration,1)} vs ${file.calibration}); ${rows.length-failures.length-missing.length} within budget, ${failures.length} over, ${missing.length} without a budget, ${orphaned.length} budgets not measured.`);
