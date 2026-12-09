@@ -3565,6 +3565,8 @@
       "nativeSupport": "renderer",
       "states": [
         "default",
+        "auto-close",
+        "trend-v3",
         "paper-trade",
         "farming"
       ],
