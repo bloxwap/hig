@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.13.0
+
+- Optimize React Native 120 FPS rendering across `AltimeterChart`, `GestureSheet`, `PickerFlatList`, and `AssetsBlock`: add `borderRadius` to `AltimeterChart` (pass `0` on full-bleed screens to avoid full-screen offscreen clipping), render iOS `LadderLabel` with pre-blended `NativeText` at opacity `1`, use vertical grid columns in portrait orientation, raise `TRAIL_TILE` to `80px`, keep `motionBlurView` stably mounted with `paused` across overlay pauses, lazily mount `BurstLayer` on first crossing, mount only active trail/ladder spaces, move the 30 Hz driver off 120 Hz `requestAnimationFrame` onto `setTimeout`, skip redundant UI-driven `labelMotionUntil` React commits, and inline trail scroll / throttle `wallLead` and `labelPlaces` in the 120 Hz UI worklet. `GestureSheet` now toggles `renderToHardwareTextureAndroid` only while traveling, hides parked closed inline sheets with opacity `0`, and throttles `GestureSheetScrollView` JS scroll notifications to ~30 Hz with an immediate top-boundary bypass; `PickerFlatList` and `AssetsBlock` hoist static styles and memoize list callbacks.
+- Upstream the remaining `0.11.6` mobile patch hunks so consumers can drop local `@bloxwap/hig` patches:
+  - `@bloxwap/hig/contracts/qr`, web `QrCode`, and native `QrCode`: add `qrTileAttributes()` and concentric `tilePadding` prop.
+  - Web and native `AddressReadout`: keep shortened addresses (`<= 16` chars) on a single row.
+  - Web and native `AssetsBlock`, `ManagePositionBlock`, `TradeHistoryDetailBlock`, and `@bloxwap/hig/react/css`: add `iconOverflow`, `signalMark`, surface empty-signal disc, and `.hig-assets-signal[data-mark]` CSS.
+  - Native sheet headers (`SheetHeaderGlow`, `StickyHeader`, `ScreenHeader`, `PositionBlock`, `TradeHistoryListBlock`): two-part `SheetHeaderScrim` (`bleed`/`overhang`), `overflow: 'visible'` sticky slots, and `TradeHistoryListBlock` `overlayHeader` + `scrollIndicatorInsets`.
+  - Native status and toast surfaces: add `NotificationVariant` presentations (`notification-pill`, `inline-action`, `dual-action`, `dismissible-panel`), `ToastAction` `fullWidth`, and `Toaster` `catalogWidth`/`pillContent`.
+  - Native `ListGroup`, `LiveStreamChatBlock`, `SignalBlock`, and `SoundHapticsBlock`: centered described-row amounts, drag-based chat pinning, Reanimated `cubicBezier` easing, and stable switch wrapper.
+
 ## 0.12.2
 
 - Regenerate the documentation social preview for the patch release. This is the first npm release containing the changes listed under 0.12.1.
