@@ -70,6 +70,8 @@ describe('ManagePositionBlock',()=>{
   expect(row().querySelector('.hig-position-side')!.getAttribute('data-side')).toBe('long');expect(row().querySelector('.hig-asset-row-amounts strong')!.getAttribute('data-tone')).toBe('down');
   view.rerender(<ManagePositionBlock {...base} side='short' position={{name:'Ether',icon:'/eth.png',pnl:12.5,pnlPercent:0.05}}/>);
   expect(spoken(row())).toBe('Ether↓Short+$12.50+5.00%');expect(row().querySelector('img')?.getAttribute('src')).toBe('/eth.png');expect(row().querySelector('.hig-asset-row-amounts strong')!.getAttribute('data-tone')).toBe('up');
+  view.rerender(<ManagePositionBlock {...base} position={{name:'Solana',icon:<span data-testid='pos-art'>S</span>,iconOverflow:'visible',pnl:1}}/>);
+  expect((screen.getByTestId('pos-art').parentElement as HTMLElement).style.overflow).toBe('visible');
   view.rerender(<ManagePositionBlock {...base}/>);expect(document.querySelector('.hig-position-row')).toBeNull();expect(document.querySelector('.hig-manage-actions')).toBeNull();
  });
  it('ships no trading words of its own: every label is the host\'s, in any language',()=>{

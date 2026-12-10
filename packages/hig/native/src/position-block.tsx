@@ -1,4 +1,4 @@
-import {useBlockHorizontalInset} from './sheet-header-glow.js';
+import {GestureSheetHeaderContext,GestureSheetSurfaceContext,SheetHeaderScrim,useBlockHorizontalInset} from './sheet-header-glow.js';
 import React from 'react';
 import {View,type ScrollViewProps,type StyleProp,type ViewStyle} from 'react-native';
 import {useColors,useFills,useLayoutDirection,useMessages,useNumberLocale,usePresentNumber} from './provider.js';
@@ -103,7 +103,12 @@ function HeaderRow({title,onClose,onBack,headerAction,headingId,backProps,closeP
 export function PositionBlockHeader({style,testID,scrolled,stickyHeaderBackground,...props}:PositionBlockHeaderProps){
  const horizontalInset=useBlockHorizontalInset();
  const colors=useColors();
- return <View testID={testID} style={[{paddingTop:16,paddingHorizontal:horizontalInset},scrolled===undefined?undefined:stickyHeaderFill(scrolled,stickyHeaderBackground??colors.background),style]}><HeaderRow {...props}/></View>;
+ const inSheet=React.useContext(GestureSheetHeaderContext),sheetSurface=React.useContext(GestureSheetSurfaceContext);
+ const fill=scrolled===undefined?undefined:stickyHeaderFill(scrolled&&!inSheet,stickyHeaderBackground??colors.background);
+ return <View testID={testID} style={[{paddingTop:16,paddingHorizontal:horizontalInset,overflow:'visible'},fill,style]}>
+  {scrolled&&inSheet?<SheetHeaderScrim backdrop={sheetSurface??stickyHeaderBackground??colors.background} bleed={16}/>:null}
+  <HeaderRow {...props}/>
+ </View>;
 }
 function Track({checked,testID}:{checked:boolean;testID?:string}){
  const colors=useColors(),fills=useFills();

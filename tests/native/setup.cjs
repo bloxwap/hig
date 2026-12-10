@@ -30,6 +30,7 @@ jest.mock('react-native-reanimated',()=>{
   useAnimatedRef:()=>{const ref=React.useRef(null);if(ref.current===null){const set=node=>{set.current=node;};set.current=null;ref.current=set;}return ref.current;},scrollTo:()=>{},
   useFrameCallback:()=>React.useRef({setActive:jest.fn()}).current,
   Easing:{cubic:value=>value,out:easing=>easing,bezier:(...points)=>({bezier:points})},
+  cubicBezier:(...points)=>({cubicBezier:points}),
   ReduceMotion:{Never:'never',System:'system',Always:'always'},
  };
 });

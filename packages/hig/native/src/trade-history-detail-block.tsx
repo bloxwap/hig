@@ -30,6 +30,8 @@ export interface TradeHistoryDetailBlockProps {
  labels:TradeHistoryDetailLabels;
  /** Asset name: Amazon. */
  name:string;icon?:AssetArtwork;
+ /** Let live host artwork draw badges outside its round disc. URL images and fallbacks keep their round crop. */
+ iconOverflow?:'visible';
  /** Short ticker for the fallback disc when there is no `icon`: BTC. Without it the disc shows the first letters of the name. */
  symbol?:string;
  side:'long'|'short';
@@ -91,13 +93,13 @@ function Sentence({template,text,value,options,tone,testID}:{template:(amount:st
  </View>;
 }
 /** The full record of one closed trade, drawn on the screen without cards because none of it is pressable: the asset with its side and leverage on one line, the net profit and loss with its return on margin, a bar from the entry price to the exit price, the host's other figures as a compact grid, and the host's actions side by side. */
-export function TradeHistoryDetailBlock({labels,name,icon,symbol,side,leverage,leverageNote,pnl,pnlOptions=pnlUsd,pnlPercent,percentOptions=pnlShare,entry,exit,priceOptions,details,note,badge,summaryRef,summaryBackground,actions=[],onBack,headerAction,stickyHeader,stickyHeaderBackground,scrollComponent,testID}:TradeHistoryDetailBlockProps){
+export function TradeHistoryDetailBlock({labels,name,icon,iconOverflow,symbol,side,leverage,leverageNote,pnl,pnlOptions=pnlUsd,pnlPercent,percentOptions=pnlShare,entry,exit,priceOptions,details,note,badge,summaryRef,summaryBackground,actions=[],onBack,headerAction,stickyHeader,stickyHeaderBackground,scrollComponent,testID}:TradeHistoryDetailBlockProps){
  const colors=useColors(),fills=useFills(),{direction}=useHIG(),locale=useNumberLocale();
  const long=side==='long',word=long?labels.long:labels.short,tint=long?colors.up:colors.down;
  const tone:Tone=known(pnl)&&pnl>0?'up':known(pnl)&&pnl<0?'down':'text';
  const turns=known(leverage)?formatNumberReadout(leverage,locale,gearing).text+times:null;
  const shape:ViewStyle={width:avatar,height:avatar,borderRadius:avatar/2,backgroundColor:fills.raised,alignItems:'center',justifyContent:'center',overflow:'hidden'};
- const art=typeof icon==='string'?<Image accessible={false} accessibilityIgnoresInvertColors source={{uri:icon}} style={shape as object}/>:<View style={shape}>{icon??<Text accessible={false} maxFontSizeMultiplier={1} style={{fontSize:9,lineHeight:12,fontWeight:'600',color:colors.muted}}>{symbol??name.slice(0,3)}</Text>}</View>;
+ const art=typeof icon==='string'?<Image accessible={false} accessibilityIgnoresInvertColors source={{uri:icon}} style={shape as object}/>:<View style={[shape,icon&&iconOverflow?{overflow:iconOverflow}:null]}>{icon??<Text accessible={false} maxFontSizeMultiplier={1} style={{fontSize:9,lineHeight:12,fontWeight:'600',color:colors.muted}}>{symbol??name.slice(0,3)}</Text>}</View>;
  const meta={fontSize:14,lineHeight:20} as const;
  // The summary gets a wrapper only when the host asks for a ref to capture it, so the default tree is unchanged.
  const fill=summaryBackground===true?colors.background:typeof summaryBackground==='string'&&summaryBackground?summaryBackground:undefined;

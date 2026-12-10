@@ -1,7 +1,7 @@
 import React,{memo,useMemo} from 'react';
 import {Image,StyleSheet,View,type StyleProp,type ViewStyle} from 'react-native';
 import Svg,{Path,Rect} from 'react-native-svg';
-import {QR_QUIET_ZONE,qrCodeGeometry,qrFrame,type QRErrorCorrection} from '@bloxwap/hig/contracts/qr';
+import {QR_QUIET_ZONE,qrCodeGeometry,qrFrame,qrTileAttributes,type QRErrorCorrection} from '@bloxwap/hig/contracts/qr';
 import {useColors,useMessages} from './provider.js';
 export type {QRErrorCorrection} from '@bloxwap/hig/contracts/qr';
 export interface QRCodeProps {
@@ -19,6 +19,8 @@ export interface QRCodeProps {
  background?:string;
  /** Clear modules kept on every side, inside `size`; default 4, the margin scanners expect. Pass 0 only where the host keeps that margin itself. */
  quietZone?:number;
+ /** Painted margin around the symbol, in modules within the quiet zone. Setting it gives the tile concentric corners with the finder rings. */
+ tilePadding?:number;
  /** Accessible name. Defaults to the built-in “QR code”. */
  label?:string;
  /** Hides the code from assistive technology, for a host that names it on an element of its own. */
@@ -36,7 +38,7 @@ const styles=StyleSheet.create({centre:{position:'absolute',top:0,right:0,bottom
  * value itself; the drawing is one `react-native-svg` path, so the only peer is `react-native-svg`. The value is encoded once
  * per `value`, `errorCorrection` and arena; `size`, the colours and the quiet zone only change props of the drawing.
  */
-const MemoQRCode=memo(function QRCodeInner({value,size=196,arena,errorCorrection,color,background,quietZone=QR_QUIET_ZONE,label,decorative=false,testID,style}:QRCodeProps){
+const MemoQRCode=memo(function QRCodeInner({value,size=196,arena,errorCorrection,color,background,quietZone=QR_QUIET_ZONE,tilePadding,label,decorative=false,testID,style}:QRCodeProps){
  const colors=useColors();const t=useMessages();const withArena=drawn(arena);
  const geometry=useMemo(()=>qrCodeGeometry(value,{errorCorrection,arena:withArena}),[value,errorCorrection,withArena]);
  const frame=useMemo(()=>geometry?qrFrame(geometry,size,quietZone):null,[geometry,size,quietZone]);
@@ -47,7 +49,7 @@ const MemoQRCode=memo(function QRCodeInner({value,size=196,arena,errorCorrection
  const boxStyle=box?{width:box.edge,height:box.edge,borderRadius:box.corner}:undefined;
  return <View {...access} testID={testID} style={[{width:size,height:size},style]}>
   <Svg width={size} height={size} viewBox={frame?.viewBox} accessible={false} testID={codeID}>
-   {tile&&frame?<Rect x={-frame.quietZone} y={-frame.quietZone} width={frame.span} height={frame.span} rx={frame.tileRadius} fill={tile}/>:null}
+   {tile&&frame?<Rect {...qrTileAttributes(frame,tilePadding)} fill={tile}/>:null}
    {geometry?<Path d={geometry.path} fill={color??colors.text}/>:null}
   </Svg>
   {box?<View {...hidden} pointerEvents='none' style={styles.centre}>{typeof arena==='string'?<Image source={{uri:arena}} testID={arenaID} style={boxStyle}/>:<View testID={arenaID} style={[styles.arena,boxStyle]}>{arena}</View>}</View>:null}

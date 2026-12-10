@@ -270,4 +270,28 @@ describe('toast.tsx coverage', () => {
     const { renderToStaticMarkup } = require('react-dom/server');
     expect(renderToStaticMarkup(h(HIGProvider, null, h(Toaster)))).toBe('');
   });
+
+  it('covers NotificationVariant gallery presentations in ToastNotice and Toaster', () => {
+    const { ToastNotice, ToastAction } = require('../../packages/hig/native/src/status');
+    const onDismiss = jest.fn();
+    const onPress = jest.fn();
+    act(() => {
+      root = create(h(HIGProvider, null, h(RN.View, null,
+        h(ToastNotice, { variant: 'notification-pill', message: 'Pill plain' }),
+        h(ToastNotice, { variant: 'notification-pill', message: 'Pill desc', description: 'Sub', onDismiss }),
+        h(ToastNotice, { variant: 'notification-pill', message: 'Pill press', onPress, onDismiss }),
+        h(ToastNotice, { variant: 'inline-action', message: 'Inline', action: h(ToastAction, { onPress }, 'Go'), onDismiss }),
+        h(ToastNotice, { variant: 'dual-action', message: 'Dual', action: h(ToastAction, { onPress }, 'Yes'), secondaryAction: h(ToastAction, { onPress }, 'No'), onPress }),
+        h(ToastNotice, { variant: 'dismissible-panel', message: 'Panel', description: 'Details', action: h(ToastAction, { onPress }, 'Open'), onDismiss }),
+        h(ToastNotice, { variant: 'dismissible-panel', message: 'Panel no dismiss' }),
+        h(Toaster, { testID: 'tv' }),
+      )));
+    });
+    act(() => {
+      toast('Pill toast', { variant: 'notification-pill', description: 'Detail' });
+      toast('Panel toast', { variant: 'dismissible-panel', description: 'Body' });
+      toast('Dual toast', { variant: 'dual-action', action: h(ToastAction, { onPress }, 'Act') });
+    });
+    expect(root.root.findAll(n => n.props.testID === 'tv-toast' && typeof n.type === 'string').length).toBeGreaterThanOrEqual(3);
+  });
 });

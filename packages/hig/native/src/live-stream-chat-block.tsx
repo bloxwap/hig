@@ -2,7 +2,7 @@ import React,{useRef} from 'react';
 import {chatFollowSlack,type LiveStreamChatBlockProps,type LiveStreamChatMessage} from '@bloxwap/hig/contracts/live-stream';
 export type {LiveStreamChatBlockProps,LiveStreamChatMessage,LiveStreamPlatform} from '@bloxwap/hig/contracts/live-stream';
 export {platformColors,platformIcons,platformMarks} from '@bloxwap/hig/contracts/live-stream';
-import {FlatList,View} from 'react-native';
+import {FlatList,View,type NativeScrollEvent,type NativeSyntheticEvent} from 'react-native';
 import {Text} from './surface.js';
 import {useColors,useMessages} from './provider.js';
 import {IconButton} from './button.js';
@@ -27,13 +27,19 @@ const Gap=()=><View style={{height:12}}/>;
 export function LiveStreamChatBlock({title,messages,emptyLabel,onClose,headingId}:LiveStreamChatBlockProps){
  const colors=useColors(),t=useMessages();
  const list=useRef<FlatList<LiveStreamChatMessage>>(null),following=useRef(true);
+ // Opening, new lines and the sheet settling to its height all land on the newest line, unless
+ // the reader scrolled back to read earlier ones. Only the reader's own drag decides that: the
+ // list's own jumps (and a long chat's rows measuring in under them) never stop the follow.
+ const toEnd=()=>{if(following.current)list.current?.scrollToEnd({animated:false});};
+ const settle=({nativeEvent:{contentSize,contentOffset,layoutMeasurement}}:NativeSyntheticEvent<NativeScrollEvent>)=>{following.current=contentSize.height-contentOffset.y-layoutMeasurement.height<=chatFollowSlack;};
  return <View style={{padding:16,gap:16,flexShrink:1}}>
   <ScreenHeader title={title} headingId={headingId} action={onClose&&<IconButton intent='ghost' label={t.close} onPress={onClose}><CloseIcon color={colors.text}/></IconButton>}/>
   <FlatList ref={list} data={messages} keyExtractor={lineKey} renderItem={renderLine} ItemSeparatorComponent={Gap}
    accessibilityLabel={title} accessibilityLiveRegion='polite' scrollEventThrottle={64}
    ListEmptyComponent={<Text style={{color:colors.muted}}>{emptyLabel}</Text>}
-   onScroll={({nativeEvent:{contentSize,contentOffset,layoutMeasurement}})=>{following.current=contentSize.height-contentOffset.y-layoutMeasurement.height<=chatFollowSlack;}}
-   // A new line keeps the newest in view unless the reader scrolled back to read earlier ones.
-   onContentSizeChange={()=>{if(following.current)list.current?.scrollToEnd({animated:false});}}/>
+   // Hosts keep a bounded history (Bloxwap: 200 lines), so every row draws on open and the end is exact.
+   initialNumToRender={Math.max(10,messages.length)}
+   onScrollBeginDrag={()=>{following.current=false;}} onScrollEndDrag={settle} onMomentumScrollEnd={settle}
+   onContentSizeChange={toEnd} onLayout={toEnd}/>
  </View>;
 }

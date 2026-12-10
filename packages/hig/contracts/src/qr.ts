@@ -393,6 +393,7 @@ function roundedSquare(x:number,y:number,edge:number,radius:number,clockwise:boo
   ?`M${x+radius} ${y}h${side}a${r} 0 0 1 ${radius} ${radius}v${side}a${r} 0 0 1 ${-radius} ${radius}h${-side}a${r} 0 0 1 ${-radius} ${-radius}v${-side}a${r} 0 0 1 ${radius} ${-radius}z`
   :`M${x+radius} ${y}a${r} 0 0 0 ${-radius} ${radius}v${side}a${r} 0 0 0 ${radius} ${radius}h${side}a${r} 0 0 0 ${radius} ${-radius}v${-side}a${r} 0 0 0 ${-radius} ${-radius}z`;
 }
+const QR_FINDER_RADIUS=1.75;
 const colStarts:string[]=[],rowTails:string[]=[],finderPaths=new Map<number,string>();
 const dotArc=`a${QR_DOT_RADIUS} ${QR_DOT_RADIUS} 0 1 0 `;
 /**
@@ -414,7 +415,7 @@ export function qrGeometry(matrix:Pick<QRMatrix,'size'|'modules'>,options:QRGeom
  const finders=[{x:0,y:0},{x:far,y:0},{x:0,y:far}];
  let fp=finderPaths.get(far);
  if(fp===undefined){
-  fp='';for(const {x,y} of finders)fp+=roundedSquare(x,y,7,1.75,true)+roundedSquare(x+1,y+1,5,0.75,false)+roundedSquare(x+2,y+2,3,0.5,true);
+  fp='';for(const {x,y} of finders)fp+=roundedSquare(x,y,QR_FINDER,QR_FINDER_RADIUS,true)+roundedSquare(x+1,y+1,5,0.75,false)+roundedSquare(x+2,y+2,3,0.5,true);
   finderPaths.set(far,fp);
  }
  return {size,path:path+fp,dots,finders,arena:cleared?{origin,size:cleared}:null};
@@ -467,4 +468,10 @@ export interface QRFrame {
 export function qrFrame(geometry:Pick<QRGeometry,'size'|'arena'>,edge:number,quietZone:number=QR_QUIET_ZONE):QRFrame{
  const quiet=Number.isFinite(quietZone)&&quietZone>0?quietZone:0,span=geometry.size+2*quiet,unit=edge/span,arena=geometry.arena;
  return {quietZone:quiet,span,viewBox:`${-quiet} ${-quiet} ${span} ${span}`,unit,tileRadius:quiet/2,arena:arena?{x:arena.origin+0.5,size:arena.size-1,radius:1,left:(quiet+arena.origin+0.5)*unit,edge:(arena.size-1)*unit,corner:unit,inset:(quiet+arena.origin+0.5)/span,extent:(arena.size-1)/span}:null};
+}
+/** SVG background dimensions in module units. An explicit tile padding rounds the tile concentrically with the finder rings. */
+export function qrTileAttributes({quietZone,span,tileRadius}:QRFrame,tilePadding?:number):{x:number;y:number;width:number;height:number;rx:number}{
+ if(!Number.isFinite(tilePadding))return {x:-quietZone,y:-quietZone,width:span,height:span,rx:tileRadius};
+ const padding=Math.max(0,Math.min(quietZone,tilePadding as number)),edge=span-2*(quietZone-padding);
+ return {x:-padding,y:-padding,width:edge,height:edge,rx:QR_FINDER_RADIUS+padding};
 }

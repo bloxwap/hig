@@ -41,6 +41,8 @@ export interface ManagePositionBlockSummary {
  icon?:ManagePositionIcon;
  /** A host element drawn in place of an `icon` that failed to draw. Without it the row shows the initials. */
  iconFallback?:React.ReactNode;
+ /** Let live host artwork draw badges outside its round disc. URL images and fallbacks keep their round crop. */
+ iconOverflow?:'visible';
  /** Short ticker for the initials when there is no artwork: BTC. Without it the first letters of the name are shown. */
  symbol?:string;
  /** Host text after the name, drawn as a small `Badge`, such as a venue. */
@@ -93,7 +95,8 @@ function PositionArt({position}:{position:ManagePositionBlockSummary}){
  const [broken,setBroken]=useState<string|null>(null),failed=broken===key,fail=()=>setBroken(key);
  const initials=symbol??name.slice(0,3);
  const art=failed||icon==null?(failed&&iconFallback!=null?iconFallback:initials):typeof icon==='string'?<img src={icon} alt='' onError={fail}/>:typeof icon==='function'?icon(fail):icon;
- return <span className='hig-asset-row-icon' aria-hidden='true'>{art}</span>;
+ const overflow=!failed&&icon!=null&&typeof icon!=='string'?position.iconOverflow:undefined;
+ return <span className='hig-asset-row-icon' aria-hidden='true' style={overflow?{overflow}:undefined}>{art}</span>;
 }
 /** Manage one open position: margin against notional (with the share left before liquidation) as a `BarMark` and the liquidation, mark and entry prices as a `BarPnl`, both drawn without a card because they are read-only, the host's actions as one `ListGroup` of rows, and the position itself underneath. */
 export function ManagePositionBlock({labels,mode,side,entry,mark,liquidation,margin,notional,priceOptions,actions,position,pnlOptions,onBack,headerAction,headingId,stickyHeader,className,...rest}:ManagePositionBlockProps){

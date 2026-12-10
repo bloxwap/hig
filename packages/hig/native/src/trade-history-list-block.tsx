@@ -1,7 +1,7 @@
 import { ArrowUp } from '@bloxwap/icons/native/arrow-up';
 import { ArrowDown } from '@bloxwap/icons/native/arrow-down';
 import React from 'react';
-import {Image,Pressable,View,type NativeScrollEvent,type NativeSyntheticEvent,type ScrollViewProps,type ViewStyle} from 'react-native';
+import {Image,Pressable,View,type LayoutChangeEvent,type NativeScrollEvent,type NativeSyntheticEvent,type ScrollViewProps,type ViewStyle} from 'react-native';
 import {formatNumber} from './number-format.js';
 import {useColors,useFills,useLayoutDirection,useNumberLocale,usePresentNumber} from './provider.js';
 import {Text} from './surface.js';
@@ -9,6 +9,7 @@ import {ChevronIcon} from './icons.js';
 import {ScreenHeader} from './screen-header.js';
 import {ListWithIntro,PickerFlatList} from './picker-flat-list.js';
 import {StickyHeaderLayout,stickyHeaderFill,useStickyHeaderScroll} from './sticky-header.js';
+import {GestureSheetHeaderContext,GestureSheetSurfaceContext,SheetHeaderScrim} from './sheet-header-glow.js';
 import {NumberFlow} from './animated-number.js';
 import type {AssetArtwork} from './asset-balance-row.js';
 /** The words of the block. They are trading terms, so the host supplies them; HIG ships none. */
@@ -62,6 +63,8 @@ export interface TradeHistoryListRender {
  ListFooterComponent?:React.ReactElement|null;
  /** With `listChrome`: the block's 16dp inset around the rows, header and footer. */
  contentContainerStyle?:ViewStyle;
+ /** With `listChrome` and `stickyHeader`: keeps the scroll indicator below the overlaid pinned header. */
+ scrollIndicatorInsets?:ScrollViewProps['scrollIndicatorInsets'];
  /** With `stickyHeader`: reports the list's offset so the pinned header fills once rows scroll under it. */
  onScroll?:(event:NativeSyntheticEvent<NativeScrollEvent>)=>void;
  scrollEventThrottle?:number;
@@ -157,6 +160,12 @@ const TradeRow=React.memo(function TradeRow({trade,long,short,onSelect,pnlOption
 /** A history of closed trades as one screen: a header, then one row per trade with the asset, its side and leverage in the market direction colour, and the net result in the market direction colour over its age. */
 export function TradeHistoryListBlock({labels,trades,onSelect,onBack,headerAction,pnlOptions=pnlFormat,loading,loadingLabel,error,notice,footer,renderList,listChrome,stickyHeader,stickyHeaderBackground,scrollComponent,testID}:TradeHistoryListBlockProps){
  const colors=useColors(),fills=useFills(),direction=useLayoutDirection();
+ const inSheet=React.useContext(GestureSheetHeaderContext),sheetSurface=React.useContext(GestureSheetSurfaceContext);
+ const [pinnedHeight,setPinnedHeight]=React.useState(60);
+ const onPinnedLayout=React.useCallback((event:LayoutChangeEvent)=>{
+  const next=Math.ceil(event.nativeEvent.layout.height);
+  if(next>0)setPinnedHeight(current=>Math.abs(current-next)>=1?next:current);
+ },[]);
  const listScroll=useStickyHeaderScroll();
  const draw=(trade:TradeHistoryItem)=><TradeRow trade={trade} long={labels.long} short={labels.short} onSelect={onSelect} pnlOptions={pnlOptions} testID={testID} key={trade.id}/>;
  // The empty and error lines keep 32 above them and none below: the block's (or the host sheet's) 16 bottom inset is the only space under the text.
@@ -183,14 +192,18 @@ export function TradeHistoryListBlock({labels,trades,onSelect,onBack,headerActio
   const scroll=stickyHeader?{onScroll:listScroll.onScroll,scrollEventThrottle:listScroll.scrollEventThrottle}:null;
   const base={trades,renderItem:({item}:{item:TradeHistoryItem})=>draw(item),keyExtractor:keyOf,ItemSeparatorComponent:Gap,...scroll};
   // listChrome: the list holds the whole screen, with header and notice above the rows, the footer under them, and the block's inset around both.
+  // With stickyHeader, the pinned header overlays the top of the list so scrolled rows fade smoothly beneath its sheet scrim instead of hard-clipping.
+  const overlayHeader=!!listChrome&&!!stickyHeader;
   const top=stickyHeader?noticeView:<>{header}{noticeView}</>;
   const list=renderList(listChrome?{...base,
    ListHeaderComponent:stickyHeader&&!noticeView?null:<View style={{direction,gap:16,paddingBottom:16}}>{top}</View>,
    ListFooterComponent:footerView?<View style={{direction,paddingTop:16}}>{footerView}</View>:null,
-   contentContainerStyle:{padding:16}}:base);
+   contentContainerStyle:overlayHeader?{padding:16,paddingTop:pinnedHeight+16}:{padding:16},
+   ...(overlayHeader?{scrollIndicatorInsets:{top:pinnedHeight}}:null)}:base);
   hosted=<View testID={testID?`${testID}-rows`:undefined} style={{flex:1}}>{list}</View>;
-  const pinned=stickyHeader?<View testID={testID?`${testID}-sticky-header`:undefined} style={[{paddingHorizontal:16,paddingTop:16},stickyHeaderFill(listScroll.scrolled,stickyHeaderBackground??colors.background)]}>{header}</View>:null;
-  if(listChrome)return <View testID={testID} style={{direction,flex:1}}>{pinned}{hosted}</View>;
+  const backdrop=sheetSurface??stickyHeaderBackground??colors.background;
+  const pinned=stickyHeader?<View testID={testID?`${testID}-sticky-header`:undefined} onLayout={overlayHeader?onPinnedLayout:undefined} style={[overlayHeader?{position:'absolute',top:0,start:0,end:0,zIndex:10,paddingHorizontal:16,paddingTop:16,overflow:'visible'}:{paddingHorizontal:16,paddingTop:16,zIndex:10,overflow:'visible'},stickyHeaderFill(listScroll.scrolled&&!inSheet,stickyHeaderBackground??colors.background)]}>{listScroll.scrolled&&inSheet?<SheetHeaderScrim backdrop={backdrop}/>:null}{header}</View>:null;
+  if(listChrome)return <View testID={testID} style={{direction,flex:1,position:'relative'}}>{pinned}{hosted}</View>;
   // Pinned without listChrome: the header fills over the block's own stack, which keeps the notice, the list and the footer as before.
   if(stickyHeader)return <View testID={testID} style={{direction,flex:1}}>{pinned}<View style={{padding:16,gap:16,flex:1}}>{noticeView}{hosted}{footerView}</View></View>;
  }

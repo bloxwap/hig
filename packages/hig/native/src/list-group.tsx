@@ -126,7 +126,7 @@ export const ListRow:React.ForwardRefExoticComponent<ListRowProps&React.RefAttri
  const announced=!onSelect&&!toggles&&(selected!==undefined||!!busy||named)&&trailing==null;
  const grouped=named&&trailing!=null;
  const quiet=onSelect||toggles||announced?hidden:{},textQuiet=grouped?hidden:quiet;
- // A label with a description is two lines: the leading mark and the trailing glyph centre on the whole label, as on web, instead of riding the first line.
+ // A label with a description is two lines: the leading mark, the value and the trailing glyph centre on the whole label, as on web, instead of riding the first line.
  const centred=described?{alignSelf:'center'} as const:null;
  const lead=leading==null?null:<View {...hidden} style={[first,centred]}>{leading}</View>;
  const labelColor=tone==='destructive'?colors.negative:tone==='muted'?colors.muted:colors.text;
@@ -143,7 +143,7 @@ export const ListRow:React.ForwardRefExoticComponent<ListRowProps&React.RefAttri
   </View>
   :grouped?<View {...nameRole} style={nameBox}><Text style={{fontSize:16,lineHeight:24,color:labelColor}}>{label}</Text></View>
   :<Text {...textQuiet} style={{...nameBox,fontSize:16,lineHeight:24,color:labelColor}}>{label}</Text>;
- const amount=value==null||value===false?null:text?<Text {...textQuiet} testID={testID?`${testID}-value`:undefined} numberOfLines={1} style={{flexShrink:1,maxWidth:'50%',paddingVertical:8,fontSize:16,lineHeight:24,color:colors[valueTone??'muted'],textAlign:'right'}}>{value}</Text>:<View {...(grouped?hidden:!onSelect&&!toggles&&!announced&&valueLabel?{accessible:true,accessibilityLabel:valueLabel}:{})} style={first}>{value}</View>;
+ const amount=value==null||value===false?null:text?<Text {...textQuiet} testID={testID?`${testID}-value`:undefined} numberOfLines={1} style={{flexShrink:1,maxWidth:'50%',paddingVertical:8,fontSize:16,lineHeight:24,color:colors[valueTone??'muted'],textAlign:'right',...centred}}>{value}</Text>:<View {...(grouped?hidden:!onSelect&&!toggles&&!announced&&valueLabel?{accessible:true,accessibilityLabel:valueLabel}:{})} style={[first,centred]}>{value}</View>;
  const extra=trailing==null?null:<View pointerEvents={onSelect||toggles?'none':'auto'} {...quiet} style={{flexDirection:'row',alignItems:'center',gap:8,minHeight:40}}>{trailing}</View>;
  const chevron=<View testID={testID?`${testID}-chevron`:undefined} style={{transform:[{rotate:direction==='rtl'?'90deg':'-90deg'}]}}><ChevronIcon color={colors.muted}/></View>;
  const glyphKind=disclosure??(selected!==undefined?'none':'chevron');

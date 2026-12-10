@@ -101,8 +101,11 @@ export function toastFrame(colors:Readonly<Record<string,string>>,{severity='inf
  const color=accent?colors[accent]:colors[severityAccent[severity]];
  return {accent:color,style:{borderWidth:2,borderColor:color,backgroundColor:colors.background,borderRadius:stacked?32:described?16:9999,boxShadow:hex(color)?`0 0 24px ${alphaOf(color,0.55)}`:undefined}};
 }
-const ToastActionContext=React.createContext<{accent:string;rank:'primary'|'secondary'}|null>(null);
+export type NotificationVariant='notification-pill'|'inline-action'|'dual-action'|'dismissible-panel';
+const ToastActionContext=React.createContext<{accent:string;rank:'primary'|'secondary';fullWidth?:boolean}|null>(null);
 export interface ToastNoticeProps {
+ /** Uses the matching HIG notification gallery presentation. */
+ variant?:NotificationVariant;
  message:string;
  /** A second line under the message, smaller and muted. */
  description?:string;
@@ -137,17 +140,32 @@ export interface ToastNoticeProps {
  * two actions stacks its actions under the message. Shared by `Toast` and the transient `Toaster`
  * of `@bloxwap/hig/native/toast`; it announces nothing itself.
  */
-export function ToastNotice({message,description,severity='info',action,secondaryAction,icon,accent,layout='inline',onPress,pressName,dismissName,onDismiss,hug=false,style}:ToastNoticeProps){
+export function ToastNotice({variant,message,description,severity='info',action,secondaryAction,icon,accent,layout='inline',onPress,pressName,dismissName,onDismiss,hug=false,style}:ToastNoticeProps){
  const messages=useMessageOverrides();const direction=useLayoutDirection();const colors=useColors();
- const stacked=layout==='stacked'||secondaryAction!=null;
- const frame=toastFrame(colors,{severity,accent,described:!!description,stacked});
- const close=onDismiss?<Button intent='ghost' contentMode='custom' suppressFeedback accessibilityLabel={dismissName??(messages.dismissNotice??en.dismissNotice)(message,messages.dismiss??en.dismiss)} hitSlop={8} onPress={onDismiss} style={{minHeight:32,minWidth:32,paddingHorizontal:0,paddingVertical:0,alignSelf:stacked?'flex-start':'center'}}><CloseIcon color={colors.muted}/></Button>:null;
+ const pill=variant==='notification-pill';
+ const panel=variant==='dismissible-panel';
+ const stacked=panel||variant==='dual-action'||layout==='stacked'||secondaryAction!=null;
+ const frame=toastFrame(colors,{severity,accent,described:!pill&&!!description,stacked});
+ const closeLabel=messages.close??en.close;
+ const closeName=dismissName??(panel?closeLabel:(messages.dismissNotice??en.dismissNotice)(message,messages.dismiss??en.dismiss));
+ // A compact pill can be tapped to dismiss even though it has no separate close button.
+ const press=onPress??(pill?onDismiss:undefined);
+ const close=onDismiss&&(!variant||variant==='inline-action')?<Button intent='ghost' contentMode='custom' suppressFeedback accessibilityLabel={closeName} hitSlop={8} onPress={onDismiss} style={{minHeight:32,minWidth:32,paddingHorizontal:0,paddingVertical:0,alignSelf:stacked?'flex-start':'center'}}><CloseIcon color={colors.muted}/></Button>:null;
  const tile=icon===null?null:<View accessibilityElementsHidden importantForAccessibility='no-hide-descendants' aria-hidden style={{width:36,height:36,borderRadius:18,overflow:'hidden',alignItems:'center',justifyContent:'center',backgroundColor:alphaOf(frame.accent,0.15)}}>{icon??<SeverityIcon kind={severity} color={frame.accent}/>}</View>;
  const text=<View style={hug&&!stacked?{flexShrink:1,minWidth:0}:{flex:1,minWidth:0}}><Text style={{fontWeight:'600',fontSize:14,lineHeight:18}}>{message}</Text>{description?<Text style={{fontSize:12,lineHeight:16,fontWeight:'500',color:colors.muted,marginTop:2}}>{description}</Text>:null}</View>;
+ if(pill){
+  const pillStyle=[{direction,flexDirection:'row' as const,alignItems:'center' as const,alignSelf:'stretch' as const,justifyContent:'flex-start' as const,gap:10,minHeight:52,paddingStart:8,paddingEnd:20,paddingVertical:description?8:2},frame.style,style];
+  return press?<Button intent='ghost' contentMode='custom' accessibilityLabel={pressName??(onPress?message:closeName)} onPress={press} style={pillStyle}>{tile}{text}</Button>:<View accessibilityLiveRegion='none' style={pillStyle}>{tile}{text}</View>;
+ }
  const row={flexDirection:'row' as const,alignItems:stacked?'flex-start' as const:'center' as const,gap:12};
- const lead=onPress?<Button intent='ghost' contentMode='custom' accessibilityLabel={pressName??message} onPress={onPress} style={[row,{flexShrink:1,flexGrow:hug&&!stacked?0:1,minWidth:0,paddingHorizontal:0,paddingVertical:0,minHeight:36,backgroundColor:'transparent'}]}>{tile}{text}</Button>:<>{tile}{text}</>;
- const actions=(rank:'primary'|'secondary',node:React.ReactNode)=>node?<ToastActionContext.Provider value={{accent:frame.accent,rank}}>{node}</ToastActionContext.Provider>:null;
- const primary=actions('primary',action),secondary=actions('secondary',secondaryAction);
+ const lead=press?<Button intent='ghost' contentMode='custom' accessibilityLabel={pressName??message} onPress={press} style={[row,{flexShrink:1,flexGrow:hug&&!stacked?0:1,minWidth:0,paddingHorizontal:0,paddingVertical:0,minHeight:36,backgroundColor:'transparent'}]}>{tile}{text}</Button>:<>{tile}{text}</>;
+ const actions=(rank:'primary'|'secondary',node:React.ReactNode,fullWidth:boolean)=>node?<ToastActionContext.Provider value={{accent:frame.accent,rank,fullWidth}}>{node}</ToastActionContext.Provider>:null;
+ const primary=actions('primary',action,variant==='dual-action'),secondary=actions('secondary',secondaryAction,variant==='dual-action');
+ const panelDismiss=panel&&onDismiss?actions('primary',<ToastAction accessibilityLabel={closeName} onPress={onDismiss}>{closeLabel}</ToastAction>,true):null;
+ if(panel)return <View accessibilityLiveRegion='none' style={[{direction,gap:12,padding:12},frame.style,style]}>
+  <View style={row}>{lead}{primary}</View>
+  {panelDismiss}
+ </View>;
  if(stacked)return <View accessibilityLiveRegion='none' style={[{direction,gap:12,padding:12},frame.style,style]}>
   <View style={row}>{lead}{close}</View>
   {action||secondaryAction?<View style={{flexDirection:'row',gap:8}}>{primary?<View style={{flex:1}}>{primary}</View>:null}{secondary?<View style={{flex:1}}>{secondary}</View>:null}</View>:null}
@@ -163,7 +181,7 @@ export interface ToastActionProps {children?:React.ReactNode;/** Drawn before th
 export function ToastAction({children,icon,onPress,accessibilityLabel,testID}:ToastActionProps){
  const colors=useColors();const context=React.useContext(ToastActionContext);
  const color=context?.rank==='secondary'?colors.muted:context?.accent??colors.info;
- return <Button intent='ghost' contentMode='custom' testID={testID} accessibilityLabel={accessibilityLabel} onPress={onPress} style={{flexDirection:'row',alignItems:'center',justifyContent:'center',gap:6,minHeight:36,paddingHorizontal:12,paddingVertical:0,borderRadius:9999,backgroundColor:alphaOf(color,0.15)}}>
+ return <Button intent='ghost' contentMode='custom' fullWidth={context?.fullWidth} testID={testID} accessibilityLabel={accessibilityLabel} onPress={onPress} style={{flexDirection:'row',alignItems:'center',justifyContent:'center',gap:6,minHeight:36,paddingHorizontal:12,paddingVertical:0,borderRadius:9999,backgroundColor:alphaOf(color,0.15)}}>
   {icon}
   {typeof children==='string'?<Text style={{fontWeight:'800',fontSize:14,color}}>{children}</Text>:children}
  </Button>;

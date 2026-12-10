@@ -41,6 +41,8 @@ export interface ManagePositionBlockSummary {
  icon?:ManagePositionIcon;
  /** A host element drawn in place of an `icon` that failed to draw. Without it the row shows the initials. */
  iconFallback?:React.ReactNode;
+ /** Let live host artwork draw badges outside its round disc. URL images and fallbacks keep their round crop. */
+ iconOverflow?:'visible';
  /** Short ticker for the initials when there is no artwork: BTC. Without it the first letters of the name are shown. */
  symbol?:string;
  /** Host text after the name, drawn as a small Badge, such as a venue. */
@@ -125,7 +127,7 @@ export function PositionSummaryRow({position,side,labels,pnlOptions,disclosure=f
  const key=typeof icon==='string'?icon:`${symbol??''}|${name}`,failed=broken===key,fail=()=>setBroken(key);
  const art=failed?<View testID='manage-position-initials' style={shape}>{iconFallback??initials}</View>
   :typeof icon==='string'?<Image accessible={false} accessibilityIgnoresInvertColors source={{uri:icon}} onError={fail} style={shape as object}/>
-  :<View style={shape}>{typeof icon==='function'?icon(fail):icon??initials}</View>;
+  :<View style={[shape,icon&&position.iconOverflow?{overflow:position.iconOverflow}:null]}>{typeof icon==='function'?icon(fail):icon??initials}</View>;
  const gearing=known(leverage)?formatNumberReadout(leverage,locale,units).text+times:null,held=size!==undefined?read(size,units):null;
  const label=[name,long?labels.long:labels.short,gearing,held,pnl!==undefined?read(pnl,pnlUsd):null,pnlPercent!==undefined?read(pnlPercent,pnlShare):null].filter(Boolean).join(', ');
  const meta={fontSize:14,lineHeight:20} as const;
