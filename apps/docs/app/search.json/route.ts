@@ -10,7 +10,7 @@ const familyTitles = new Map(groups.map(group => [group.family, group.title]));
 const aliases: Record<string, string> = {
   catalog: 'components widgets ui library',
   'guides/components/blocks': 'block patterns',
-  'guides/components/financial-data': 'metrics numbers tables',
+  'guides/components/financial-data': 'metrics numbers tables precision',
   'guides/components/chart': 'charts graphs',
   'guides/components/status': 'notifications alerts',
   'components/toast': 'notification snackbar',
