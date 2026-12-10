@@ -155,6 +155,24 @@ describe('GestureSheetScrollView worklet edge cases',()=>{
   act(()=>scroller.props.onScroll({contentOffset:{y:NaN}}));
   // Valid positive offset with no onScroll prop (hasListener === false)
   act(()=>scroller.props.onScroll({contentOffset:{y:25}}));
+  // Rapid scroll events with onScroll listener: throttle intermediate events within 32ms, deliver boundary crossings immediately
+  let fakeNow=1000;
+  const nowSpy=jest.spyOn(Date,'now').mockImplementation(()=>fakeNow);
+  const onScroll=jest.fn();
+  act(()=>{root.update(h(GestureSheetScrollView,{testID:'s',onScroll}));});
+  const liveScroller=root.root.findByType(ScrollView);
+  act(()=>liveScroller.props.onScroll({contentOffset:{y:40}})); // crosses y>0.5 -> delivered
+  fakeNow+=10;
+  act(()=>liveScroller.props.onScroll({contentOffset:{y:60}})); // <32ms & still >0.5 -> throttled
+  expect(onScroll).toHaveBeenCalledTimes(1);
+  fakeNow+=35;
+  act(()=>liveScroller.props.onScroll({contentOffset:{y:80}})); // >=32ms -> delivered
+  expect(onScroll).toHaveBeenCalledTimes(2);
+  fakeNow+=5;
+  act(()=>liveScroller.props.onScroll({contentOffset:{y:0}})); // crosses back to <=0.5 -> delivered immediately
+  expect(onScroll).toHaveBeenCalledTimes(3);
+  nowSpy.mockRestore();
+  act(()=>{root.update(h(GestureSheetScrollView,{testID:'s'}));});
   expect(errSpy).not.toHaveBeenCalled();
 
   // Error with .message property
@@ -728,5 +746,33 @@ describe('backdrop-blur-view and sheet-header-glow coverage',()=>{
   expect(gradients[0].props.id).not.toBe(gradients[1].props.id);
   expect(rects[0].props.fill).toBe(`url(#${gradients[0].props.id})`);
   expect(rects[1].props.fill).toBe(`url(#${gradients[1].props.id})`);
+ });
+
+ it('toggles Android hardware texture only while traveling and hides parked closed inline sheets with opacity 0',()=>{
+  jest.replaceProperty(Platform,'OS','android');
+  act(()=>{
+   root=create(tree({open:false,presentation:'inline',snapPoints:['50%']}));
+  });
+  layoutRoom(root.root,800);
+  // Parked closed inline sheet starts off-screen with opacity 0 and hardware layer off.
+  expect(all(root.root,'sheet-surface')[0].props.renderToHardwareTextureAndroid).toBe(false);
+  expect(mockSheet.styles[0]().opacity).toBe(0);
+
+  // Open on Android -> travels with renderToHardwareTextureAndroid=true, then releases it once settled.
+  act(()=>{root.update(tree({open:true,presentation:'inline',snapPoints:['50%']}));});
+  frameQueue.clear();
+  act(()=>{
+   react();
+   stepFrame();
+   stepFrame();
+  });
+  expect(all(root.root,'sheet-surface')[0].props.renderToHardwareTextureAndroid).toBe(true);
+  expect(mockSheet.styles[0]().opacity).toBe(1);
+  // Duplicate in-flight trigger (pan start while already in flight) hits inFlightRef.current===next fast path.
+  act(()=>mockSheet.pan.onStart());
+  expect(all(root.root,'sheet-surface')[0].props.renderToHardwareTextureAndroid).toBe(true);
+  const openTiming=mockSheet.timings.at(-1);
+  act(()=>openTiming.done(true));
+  expect(all(root.root,'sheet-surface')[0].props.renderToHardwareTextureAndroid).toBe(false);
  });
 });

@@ -191,6 +191,7 @@ function marketCell(headings:readonly MarketHeading[],index:number):AssetsListCe
 function SectionedMarketList(props:FlatListProps<AssetsListCell>){
  return <VirtualizedList {...props} getItem={marketCell} getItemCount={sectionCellCount}/>;
 }
+const marketCellKey=(cell:AssetsListCell)=>cell.key;
 function MarketList({listComponent,sticky,sections,header,controls,empty,renderHeading,renderRow,inset,background,scrollComponent,testID,direction}:{
  listComponent?:AssetsBlockProps['listComponent'];sticky?:boolean;sections:ReturnType<typeof filterAssets>;header:React.ReactElement;controls:React.ReactElement;empty:React.ReactNode;
  renderHeading:(category:AssetCategory)=>React.ReactNode;renderRow:(asset:AssetItem)=>React.ReactElement;
@@ -222,12 +223,14 @@ function MarketList({listComponent,sticky,sections,header,controls,empty,renderH
    return {kind:'heading',key:`heading:${category.id}`,category,start,end,row};
   });
  },[sections,listComponent]);
+ const emptyList=sections.length===0;
+ const renderItem=React.useCallback(({item,index}:{item:AssetsListCell;index:number})=><View style={{direction,paddingHorizontal:inset,paddingTop:item.kind==='row'?4:sticky&&index<=1?0:16,gap:16}}>
+  {item.kind==='controls'?<>{sticky?null:controls}{emptyList?empty:null}</>:item.kind==='heading'?renderHeading(item.category):renderRow(item.asset)}
+ </View>,[direction,inset,sticky,controls,emptyList,empty,renderHeading,renderRow]);
  // Pinned, the controls ride in the header (16dp under it and over the first section) and their cell holds only the empty state.
  return <PickerFlatList listComponent={listComponent??SectionedMarketList} scrollComponent={scrollComponent} header={header} pinned={sticky?controls:undefined} headerTestID={testID===undefined?'assets-sticky-header':`${testID}-sticky-header`}
-  testID={testID} data={cells} keyExtractor={cell=>cell.key} rowHeight={68} sticky={sticky} inset={inset} direction={direction} background={background}
-  renderItem={({item,index})=><View style={{direction,paddingHorizontal:inset,paddingTop:item.kind==='row'?4:sticky&&index<=1?0:16,gap:16}}>
-   {item.kind==='controls'?<>{sticky?null:controls}{sections.length===0?empty:null}</>:item.kind==='heading'?renderHeading(item.category):renderRow(item.asset)}
-  </View>}/>;
+  testID={testID} data={cells} keyExtractor={marketCellKey} rowHeight={68} sticky={sticky} inset={inset} direction={direction} background={background}
+  renderItem={renderItem}/>;
 }
 /**
  * Choose a market as one screen: a header, a search field, category capsules, the All / Positions / Trend views, then the

@@ -50,8 +50,8 @@ it('a modal sheet draws in the host layer only while open, with default anatomy 
  const texts=view.findAllByType(RNText).map(text);expect(texts).toEqual(expect.arrayContaining(['Review','Verify amount','Close']));
  expect(all(view,'sheet-content')[0].props.accessibilityViewIsModal).toBe(true);
  expect(StyleSheet.flatten(view.findByType(GestureSheetScrollView).props.contentContainerStyle).paddingHorizontal).toBe(16);
- // The surface is rasterised on Android so moving it costs no redraw of its content.
- expect(all(view,'sheet-surface')[0].props.renderToHardwareTextureAndroid).toBe(true);
+ // The surface avoids a permanent Android hardware texture at rest so idle sheets hold no extra VRAM.
+ expect(all(view,'sheet-surface')[0].props.renderToHardwareTextureAndroid).toBe(false);
 });
 
 it('Close, the backdrop, Android Back and the accessibility escape ask the host to close; none of them do when not dismissible',()=>{

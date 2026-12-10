@@ -45,12 +45,13 @@ it('plays a burst only on a crossing, on the UI thread, and drops the effect whe
  act(()=>appChange('active'));
  act(()=>chartView().props.onLayout({nativeEvent:{layout:{width:390}}}));
  frame(1000);
- // The ring and its 24 sparks are native views, mounted with DEGEN and still until a crossing: no canvas is drawn for a burst.
- expect(burstLayer()).toHaveLength(1);
- expect(burstLayer()[0].children).toHaveLength(25);
+ // The burst layer is mounted lazily on the first crossing so idle charts hold zero extra animated views.
+ expect(burstLayer()).toHaveLength(0);
  expect(burstsStarted()).toHaveLength(0);
  act(()=>root.update(view({price:100.02})));frame(1200);frame(1500);
- // The price crossed the target: one burst starts, from 0, in the target's colour.
+ // The price crossed the target: the ring and its 24 sparks mount and one burst starts, from 0, in the target's colour.
+ expect(burstLayer()).toHaveLength(1);
+ expect(burstLayer()[0].children).toHaveLength(25);
  expect(burstsStarted()).toHaveLength(1);
  expect(burstsStarted()[0].value.value).toBe(0);
  const ring=burstLayer()[0].children[0];
@@ -111,7 +112,8 @@ it('samples a steady price on its heartbeat while accepting feed changes immedia
 const strokes=()=>root.root.findAllByType(Path).filter(path=>path.props.strokeWidth===2.5);
 // Test instances are compared by identity: a deep comparison of two different instances walks the whole fiber tree.
 const same=(first,second)=>first.length===second.length&&first.every((node,index)=>node===second[index]);
-const ladderRows=()=>root.root.findAllByType(SvgText).filter(text=>text.props.fontSize===13&&text.props.fillOpacity===.75);
+const {Text:RNText}=require('react-native');
+const ladderRows=()=>root.root.findAllByType(RNText).filter(text=>typeof text.props.children==='string'&&/^\$\d/.test(text.props.children)&&[text.props.style].flat(Infinity).some(style=>style?.textAlign==='right'));
 const moved=node=>Object.assign({},...[node.props.style].flat(Infinity).filter(Boolean).flatMap(style=>style.transform??[]));
 const trailSpaces=()=>root.root.findAll(node=>node.props.testID==='altimeter-trail'&&typeof node.type==='string')[0].children.filter(child=>typeof child!=='string'&&[child.props.style].flat(Infinity).some(style=>style?.transform?.some(part=>'translateX' in part)));
 
@@ -182,23 +184,31 @@ it('keeps every tile in its place among the views when one leaves and another ta
  expect(draws).toBeGreaterThan(4);expect(draws).toBeLessThan(12);
 });
 
-it('draws the ladder as native text on Android, where vector text loads its font for every label',()=>{
- jest.replaceProperty(Platform,'OS','android');
+it.each(['ios','android'])('draws the ladder as pre-blended native text on %s so labels use the glyph cache with opacity 1',os=>{
+ jest.replaceProperty(Platform,'OS',os);
  mount({price:100,targets:[{id:'entry',price:100.02,label:'Entry'}]});
  frame(1000);
- const {Text:RNText}=require('react-native');
- const native=()=>root.root.findAllByType(RNText).filter(text=>typeof text.props.children==='string'&&/^\$\d/.test(text.props.children)&&[text.props.style].flat(Infinity).some(style=>style?.textAlign==='right'));
- const rows=native();
+ const rows=ladderRows();
  expect(rows.length).toBeGreaterThan(8);
- expect(ladderRows()).toHaveLength(0);
+ expect(root.root.findAllByType(SvgText).filter(text=>text.props.fontSize===13&&text.props.fillOpacity===.75)).toHaveLength(0);
  const style=Object.assign({},...[rows[0].props.style].flat(Infinity).filter(Boolean));
- // Right-aligned where the vector text ends, in a box centred on the row, at the ladder's size whatever the system font scale.
- expect(style).toMatchObject({left:390-32-160,width:160,height:18,lineHeight:18,fontSize:13,textAlign:'right',includeFontPadding:false,color:nativeSrgb.muted});
+ // Right-aligned in a box centred on the row with 75% alpha baked into the hex color so visible rows sit at opacity 1.
+ expect(style).toMatchObject({left:390-32-160,width:160,height:18,lineHeight:18,fontSize:13,textAlign:'right',includeFontPadding:false,color:`${nativeSrgb.muted}bf`});
  expect(rows[0].props.allowFontScaling).toBe(false);
  expect(rows.some(text=>text.props.children==='$100.00')).toBe(true);
- // A row under a target's label is hidden, the rest are drawn at the ladder's strength.
+ // A row under a target's label is hidden (opacity 0); the rest render at opacity 1.
  const strength=text=>Object.assign({},...[text.props.style].flat(Infinity).filter(Boolean)).opacity;
- expect(new Set(rows.map(strength))).toEqual(new Set([0,.75]));
+ expect(new Set(rows.map(strength))).toEqual(new Set([0,1]));
+});
+
+it('supports borderRadius={0} for full-bleed screens and uses vertical grid columns in portrait orientation',()=>{
+ const Svg=require('react-native-svg').default;
+ mount({price:100,height:800,borderRadius:0});
+ frame(1000);
+ expect(chartView().props.style.borderRadius).toBe(0);
+ // Portrait (height > width + 50): vertical 8px-wide column canvases instead of horizontal row strips.
+ const verticalGrid=root.root.findAllByType(Svg).filter(svg=>svg.props.width===8&&svg.props.height===804);
+ expect(verticalGrid.length).toBeGreaterThan(6);
 });
 
 it('keeps each ladder row it has drawn and draws only the rows that arrive',()=>{
@@ -206,8 +216,8 @@ it('keeps each ladder row it has drawn and draws only the rows that arrive',()=>
  frame(1000);
  const first=ladderRows(),labels=first.map(text=>text.props.children);
  expect(labels.length).toBeGreaterThan(8);
- // One canvas a row, so a row that stays is never drawn again.
- expect(new Set(first.map(text=>text.parent)).size).toBe(first.length);
+ // Each row keeps its own text instance so staying rows are never remounted.
+ expect(new Set(first).size).toBe(first.length);
  act(()=>root.update(tree({price:100.03})));
  // The price glides three rows up. Until it has gone that far the ladder has every row it needs.
  frame(1033);frame(1066);frame(1100);

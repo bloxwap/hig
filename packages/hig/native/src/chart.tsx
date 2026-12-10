@@ -1,5 +1,5 @@
 import React,{memo,useCallback,useEffect,useId,useLayoutEffect,useMemo,useRef,useState} from 'react';
-import {AppState,PixelRatio,Platform,StyleSheet,Text as NativeText,View,type ViewProps} from 'react-native';
+import {AppState,PixelRatio,StyleSheet,Text as NativeText,View,type ViewProps} from 'react-native';
 import Reanimated,{Easing,ReduceMotion,runOnUI,useAnimatedStyle,useFrameCallback,useSharedValue,withTiming,type FrameInfo,type SharedValue} from 'react-native-reanimated';
 import {motionBlurCopy,motionBlurTravel} from '@bloxwap/hig/contracts/motion-blur';
 import Svg,{Defs,Line,LinearGradient,Path,Rect,Stop,Text as SvgText} from 'react-native-svg';
@@ -36,7 +36,9 @@ export interface AltimeterChartProps extends Omit<ViewProps,'children'> {
   * ladder layer is drawn inside one and the view smears it, measuring its own motion each frame; without it, the chart draws
   * one faded copy of the ladder instead. HIG ships no native GPU code; the host passes its own.
   */
- motionBlurView?:React.ComponentType<ViewProps>;
+ motionBlurView?:React.ComponentType<ViewProps&{paused?:boolean}>;
+ /** Corner radius of the chart plot viewport. Pass `0` for full-bleed screens to avoid per-frame rounded-rect offscreen clipping. */
+ borderRadius?:number;
 }
 
 const noTargets:readonly AltimeterTarget[]=[];
@@ -64,7 +66,7 @@ type LabelPlan={labels:readonly AltimeterTargetLabel[];keys:readonly string[]};
  * space's origin, and the height and insets the chart is drawn at. Labels are placed from this alone, so they are placed
  * against the lines that are mounted, whatever the driver has started since.
  */
-type LabelStage=LabelPlan&{space:0|1;origin:TrailSpace;height:number;insets?:TargetLabelInsets};
+type LabelStage=LabelPlan&{space:0|1;origin:TrailSpace;height:number;insets?:TargetLabelInsets;animEnd:number};
 type LabelPlaces=Readonly<Record<string,number>>;
 const labelKey=(id:string)=>'#'+id;
 const noLabels:LabelPlan={labels:[],keys:[]},noPlaces:LabelPlaces={};
@@ -79,8 +81,8 @@ const LINE_MARGIN=LADDER_MARGIN_ROWS*ALTIMETER_TICK_PX;
 const lineDrawn=(y:number,height:number)=>y>-LINE_MARGIN&&y<height+LINE_MARGIN;
 /** Inset of the trail's left end and of the ladder's tick marks from the chart's edge. */
 const TRAIL_START=18;
-/** Nominal width of a trail tile: 400ms of history. */
-const TRAIL_TILE=20;
+/** Nominal width of a trail tile: 1600ms of history (4x fewer live SVG layers than 20px tiles). */
+const TRAIL_TILE=80;
 /** The trail's spaces are re-based before a translation grows too large for a 32-bit float to hold to the pixel. */
 const MAX_TRAVEL=2**18;
 /** A burst plays for two base motions; the pill shakes for the first of them. */
@@ -108,8 +110,8 @@ const idleControl:Control={tween:ALTIMETER_TWEEN_IDLE,spaces:[idleSpace,idleSpac
 function labelPlaces(stage:LabelStage,y:number,now:number,pixel:number,prior:LabelPlaces):LabelPlaces{
  'worklet';
  const {labels,keys,height,origin}=stage;
+ if(!labels.length||!(origin.spacing>0))return noPlaces;
  const held=Object.keys(prior).length;
- if(!labels.length||!(origin.spacing>0))return held?{}:prior;
  // A line is drawn at its row in the ladder's space, rounded to a device pixel; the ladder's own place is rounded too.
  const lines=labels.map(label=>height/2+Math.round(trailY(origin,label.price)*pixel)/pixel+y);
  const tops=targetLabelTops(labels,lines,now,height,stage.insets);
@@ -132,6 +134,11 @@ function gridOffset(now:number,pixel:number):number{
 }
 
 const channels=(color:string)=>/^#[0-9a-f]{6}$/i.test(color)?[1,3,5].map(at=>parseInt(color.slice(at,at+2),16)):null;
+/** Bake a fractional alpha into a 6-digit hex color so text layers stay at opacity 1 (avoiding offscreen alpha groups). */
+function colorWithAlpha(color:string,alpha:number):string{
+ if(!/^#[0-9a-f]{6}$/i.test(color))return color;
+ return `${color}${Math.round(alpha*255).toString(16).padStart(2,'0')}`;
+}
 /**
  * A translucent colour that looks like `mark` over `ground`. The grid is drawn above the trail, which fades under a veil
  * in the ground colour; a see-through mark tints the line where they cross instead of cutting it, as an opaque one would.
@@ -186,8 +193,18 @@ const TrailVeil=memo(function TrailVeil({width,top,height,color,id}:{width:numbe
   <Rect x={0} y={0} width={width} height={4} fill={`url(#${id})`}/>
  </Svg>;
 });
-/** The plus grid as one thin canvas per row of marks, a tile wider than the chart so it can wrap. A canvas the size of the chart would be blended over every pixel of it each frame to show a few marks. */
+/**
+ * The plus grid as one thin canvas per line of marks, a tile wider than the chart so it can wrap. Portrait viewports use
+ * vertical columns instead of horizontal rows to halve layer count and draw commands while drawing identical marks.
+ */
 const Grid=memo(function Grid({width,height,color,opacity}:{width:number;height:number;color:string;opacity:number}){
+ if(height>width+ALTIMETER_FLOW_PX){
+  const marks:string[]=[],cols:number[]=[];
+  for(let y=25;y<height+3;y+=50)marks.push(`M1 ${y}h6M4 ${y-3}v6`);
+  for(let x=25;x<width+54;x+=50)cols.push(x);
+  const d=marks.join('');
+  return <>{cols.map(x=><Svg key={x} width={8} height={height+4} style={[styles.layer,{left:x-4}]} accessible={false}><Path d={d} stroke={color} strokeOpacity={opacity} fill="none"/></Svg>)}</>;
+ }
  const marks:string[]=[],rows:number[]=[];
  for(let x=25;x<width+54;x+=50)marks.push(`M${x-3} 4h6M${x} 1v6`);
  for(let y=25;y<height+3;y+=50)rows.push(y);
@@ -195,18 +212,12 @@ const Grid=memo(function Grid({width,height,color,opacity}:{width:number;height:
  return <>{rows.map(y=><Svg key={y} width={width+ALTIMETER_FLOW_PX} height={8} style={[styles.layer,{top:y-4}]} accessible={false}><Path d={d} stroke={color} strokeOpacity={opacity} fill="none"/></Svg>)}</>;
 });
 /**
- * One ladder price. A row keeps what it drew for as long as it is on the chart; only rows that arrive are drawn. iOS draws
- * the label as vector text. Android draws vector text glyph by glyph on the CPU and builds the typeface from its file again
- * for every text that names a family, milliseconds a row on a mid-range phone, so there the label is native text, which the
- * system draws from its glyph cache: a box centred on the row puts the baseline where the vector text has it.
+ * One ladder price rendered as native text on both iOS and Android so glyphs draw from the platform glyph cache without
+ * per-row SVG canvases or offscreen alpha-blending groups (75% alpha is pre-baked into the hex text color).
  */
 const LadderLabel=memo(function LadderLabel({y,label,hidden,right,color,font}:{y:number;label:string;hidden:boolean;right:number;color:string;font?:string}){
- if(Platform.OS==='android')return <NativeText accessible={false} allowFontScaling={false} numberOfLines={1}
-  style={[styles.layer,styles.ladderText,{left:right-LADDER_TEXT_WIDTH,top:y-9,color,fontFamily:font,opacity:hidden?0:.75}]}>{label}</NativeText>;
- const width=Math.ceil(label.length*9.5)+8;
- return <Svg width={width} height={18} style={[styles.layer,{left:right-width,top:y-9,opacity:hidden?0:1}]} accessible={false}>
-  <SvgText x={width} y={13} textAnchor="end" fontFamily={font} fontSize={13} fill={color} fillOpacity={.75}>{label}</SvgText>
- </Svg>;
+ return <NativeText accessible={false} allowFontScaling={false} numberOfLines={1}
+  style={[styles.layer,styles.ladderText,{left:right-LADDER_TEXT_WIDTH,top:y-9,color,fontFamily:font,opacity:hidden?0:1}]}>{label}</NativeText>;
 });
 /** The ladder's tick marks down one edge. Every row has the same mark, so the strip is drawn once and re-placed as rows come and go. */
 const LadderTicks=memo(function LadderTicks({rows,left,top,color}:{rows:number;left:number;top:number;color:string}){
@@ -266,7 +277,7 @@ const BurstLayer=memo(function BurstLayer({direction,color,progress,x,y,width}:{
 });
 
 /** Native SVG price ladder, scrolling trail and position readout. Stops drawing and unsubscribes in the background. */
-export function AltimeterChart({summary,paused=false,price,feed=bitcoinPrice,height=320,priceOptions,position,targets=noTargets,targetLabelInsets,degen=false,onTargetCross,motionBlur=true,motionBlurView,...view}:AltimeterChartProps){
+export function AltimeterChart({summary,paused=false,price,feed=bitcoinPrice,height=320,priceOptions,position,targets=noTargets,targetLabelInsets,degen=false,onTargetCross,motionBlur=true,motionBlurView,borderRadius=tokens.radius.xl,...view}:AltimeterChartProps){
  const colors=useColors(),reducedMotion=useReducedMotion(),monoFontFamily=useMonoFontFamily(),messages=useMessages(),locale=useNumberLocale();
  const [width,setWidth]=useState(0),[frame,setFrame]=useState(emptyFrame),[stale,setStale]=useState(false);
  const [active,setActive]=useState(AppState.currentState==null||AppState.currentState==='active');
@@ -284,12 +295,13 @@ export function AltimeterChart({summary,paused=false,price,feed=bitcoinPrice,hei
  const scale=useRef<{spacing:number;anchor:number;space:0|1}>({spacing:0,anchor:NaN,space:0});
  const pixel=PixelRatio.get();
  // The UI thread's side of the chart: what it needs to know, and where it holds the two spaces and the grid.
- const control=useSharedValue<Control>(idleControl),wallLead=useSharedValue(NaN);
+ const control=useSharedValue<Control>(idleControl),wallLead=useSharedValue(NaN),wallLeadFrame=useSharedValue(0);
  const x0=useSharedValue(0),y0=useSharedValue(0),x1=useSharedValue(0),y1=useSharedValue(0),gridX=useSharedValue(0);
  // Motion blur: the space the ladder is drawn in (set by React), and how far that ladder moves in one shutter (set each frame).
  const ladderSpace=useSharedValue(0),ladderTravel=useSharedValue(0),ladderLastSpace=useSharedValue(-1),ladderLastY=useSharedValue(0),ladderBlurActive=useSharedValue(false);
  // The target labels: what they are placed from (set by React, with the frame that draws their lines), and where each one is.
- const labelStage=useSharedValue<LabelStage>({...noLabels,space:0,origin:idleSpace,height:0}),labelTops=useSharedValue<LabelPlaces>(noPlaces);
+ const labelStage=useSharedValue<LabelStage>({...noLabels,space:0,origin:idleSpace,height:0,animEnd:0}),labelTops=useSharedValue<LabelPlaces>(noPlaces);
+ const lastLabelStage=useSharedValue<LabelStage|null>(null),lastLabelY=useSharedValue(NaN);
  useEffect(()=>{settings.current={width,height,reducedMotion,degen,levels,targetLabelInsets,basis};if(controlled)latest.current=validPrice(price)?price:null;wake.current?.();},[width,height,reducedMotion,degen,levels,targetLabelInsets,basis,controlled,price]);
  useEffect(()=>{
   if(controlled||!active){setStale(false);return;}
@@ -338,8 +350,7 @@ export function AltimeterChart({summary,paused=false,price,feed=bitcoinPrice,hei
    // The price, crossings and colliding labels are worked out at most 30 Hz; React draws far less often (see Frame).
    const interval=reducedMotion?ALTIMETER_SAMPLE_MS:1000/30;
    if(now-last<interval-1){
-    if(reducedMotion)sampleTimer=setTimeout(requestFrame,interval-(now-last));
-    else requestFrame();
+    sampleTimer=setTimeout(requestFrame,Math.max(1,Math.ceil(interval-(now-last))));
     return;
    }
    const gap=now-last>2000;last=now;
@@ -402,8 +413,9 @@ export function AltimeterChart({summary,paused=false,price,feed=bitcoinPrice,hei
    let edges=false;
    for(const [id,next] of placed){const last=shown.levels.get(id);if(!last||lineDrawn(last.y,height)!==lineDrawn(next.y,height)){edges=true;break;}}
    // A burst is published when it starts and when it is over; the UI thread plays it.
+   const labelWait=!uiMoves.current&&now<labelMotionUntil;
    const publish=drawn!==shown.view||rescaled||shown.mark!==mark||Math.abs(shown.centerTick-centerTick)>=LADDER_MARGIN_ROWS-1||shown.levels.size!==placed.size||edges||
-    burst!==shown.burst||now<labelMotionUntil||lastSettings!==settings.current||shown.targets!==levels||shown.plan!==plan;
+    burst!==shown.burst||labelWait||lastSettings!==settings.current||shown.targets!==levels||shown.plan!==plan;
    // A space moves while anything is drawn in it, and from the step before it is first drawn in.
    const live:[boolean,boolean]=[false,false];
    live[trail.current]=true;
@@ -426,7 +438,7 @@ export function AltimeterChart({summary,paused=false,price,feed=bitcoinPrice,hei
     published.current=next;setFrame(next);
    }
    previous=display;lastSettings=settings.current;
-   if(!reducedMotion&&(display!==mark||burst||pending||now<labelMotionUntil))requestFrame();
+   if(!reducedMotion&&(display!==mark||burst||pending||labelWait))sampleTimer=setTimeout(requestFrame,Math.ceil(1000/30));
    else sampleTimer=setTimeout(requestFrame,Math.max(0,sampled+ALTIMETER_SAMPLE_MS-now));
   };
   wake.current=requestFrame;
@@ -447,19 +459,33 @@ export function AltimeterChart({summary,paused=false,price,feed=bitcoinPrice,hei
   'worklet';
   const state=control.value;
   // Frame times are evenly spaced where the wall clock read inside a frame is not, so the trail advances by the same
-  // amount each frame. The smallest lead of the wall clock over them is the frame's true start.
-  const lead=Date.now()-info.timestamp;
+  // amount each frame. Sample the wall-clock lead once on startup and every 15 frames thereafter to cut bridge calls.
   let held=wallLead.value;
-  if(!(Math.abs(lead-held)<=50)||lead<held){held=lead;wallLead.value=lead;}
+  const count=wallLeadFrame.value;
+  wallLeadFrame.value=count+1;
+  if(!(held===held)||count%15===0){
+   const lead=Date.now()-info.timestamp;
+   if(!(Math.abs(lead-held)<=50)||lead<held){held=lead;wallLead.value=lead;}
+  }
   const at=info.timestamp+held-state.shift,shown=tweenValue(state.tween,at);
-  if(state.live[0]){const to=trailScroll(state.spaces[0],at,shown,pixel);if(x0.value!==to.x)x0.value=to.x;if(y0.value!==to.y)y0.value=to.y;}
-  if(state.live[1]){const to=trailScroll(state.spaces[1],at,shown,pixel);if(x1.value!==to.x)x1.value=to.x;if(y1.value!==to.y)y1.value=to.y;}
+  const stepSpace=(s:TrailSpace,xv:SharedValue<number>,yv:SharedValue<number>)=>{
+   const tx=0-Math.round(trailX(s,at)*pixel)/pixel;
+   const ty=0-Math.round(trailY(s,shown)*pixel)/pixel;
+   if(xv.value!==tx)xv.value=tx;
+   if(yv.value!==ty)yv.value=ty;
+  };
+  if(state.live[0])stepSpace(state.spaces[0],x0,y0);
+  if(state.live[1])stepSpace(state.spaces[1],x1,y1);
   if(state.live[0]||state.live[1]){const to=gridOffset(at,pixel);if(gridX.value!==to)gridX.value=to;}
   // The labels go where the ladder is on this frame. A space that holds nothing is not moved, and its labels stay too.
   const stage=labelStage.value;
-  if(state.live[stage.space]){
-   const to=labelPlaces(stage,stage.space===0?y0.value:y1.value,at,pixel,labelTops.value);
-   if(to!==labelTops.value)labelTops.value=to;
+  if(state.live[stage.space]&&stage.labels.length>0){
+   const ly=stage.space===0?y0.value:y1.value;
+   if(stage!==lastLabelStage.value||ly!==lastLabelY.value||at<=stage.animEnd){
+    lastLabelStage.value=stage;lastLabelY.value=ly;
+    const to=labelPlaces(stage,ly,at,pixel,labelTops.value);
+    if(to!==labelTops.value)labelTops.value=to;
+   }
   }
   // A frame whose ladder changed space, or jumped by more than a row (a new origin), moved nothing the eye can follow.
   if(ladderBlurActive.value){
@@ -473,7 +499,7 @@ export function AltimeterChart({summary,paused=false,price,feed=bitcoinPrice,hei
     ladderTravel.value=0;
    }
   }
- },[control,wallLead,x0,y0,x1,y1,gridX,pixel,ladderSpace,ladderTravel,ladderLastSpace,ladderLastY,ladderBlurActive,labelStage,labelTops]);
+ },[control,wallLead,wallLeadFrame,x0,y0,x1,y1,gridX,pixel,ladderSpace,ladderTravel,ladderLastSpace,ladderLastY,ladderBlurActive,labelStage,labelTops,lastLabelStage,lastLabelY]);
  const clock=useFrameCallback(advance,false);
  useEffect(()=>{uiMoves.current=scrolling;clock.setActive(scrolling);return ()=>{uiMoves.current=false;clock.setActive(false);};},[clock,scrolling]);
  const trail0=useAnimatedStyle(()=>({transform:[{translateX:x0.value},{translateY:y0.value}]}));
@@ -484,8 +510,9 @@ export function AltimeterChart({summary,paused=false,price,feed=bitcoinPrice,hei
  // One faded copy of the ladder trails it while it moves fast (see @bloxwap/hig/contracts/motion-blur).
  const blurLadder=motionBlur&&scrolling;
  const GpuLayer=motionBlurView;
- const gpuLadder=!!GpuLayer&&blurLadder;
- const softBlurLadder=blurLadder&&!gpuLadder;
+ // Keep the GPU motion-blur wrapper stably mounted across pause/resume toggles so drawers never unmount the ladder.
+ const mountGpuLadder=!!GpuLayer&&motionBlur&&!reducedMotion;
+ const softBlurLadder=blurLadder&&!mountGpuLadder;
  // The space the ladder and the target lines are drawn in, its origin, the plan for those targets' labels and the height and
  // insets they are drawn at go to the UI thread from the commit that draws them, before it is mounted. The labels are placed
  // there in the same step, against where the ladder is at that moment, so they move with the commit that moves their lines,
@@ -494,7 +521,9 @@ export function AltimeterChart({summary,paused=false,price,feed=bitcoinPrice,hei
  useLayoutEffect(()=>{
   ladderSpace.value=frame.space;
   const space=frame.space===1?1:0;
-  const stage:LabelStage={...frame.plan,space,origin:frame.spaces[space],height,insets:insetTop===undefined&&insetBottom===undefined?undefined:{top:insetTop,bottom:insetBottom}};
+  let animEnd=0;
+  for(const item of frame.plan.labels)if(item.from!==item.to)animEnd=Math.max(animEnd,item.start+tokens.motion.base);
+  const stage:LabelStage={...frame.plan,space,origin:frame.spaces[space],height,insets:insetTop===undefined&&insetBottom===undefined?undefined:{top:insetTop,bottom:insetBottom},animEnd};
   runOnUI((next:LabelStage,now:number)=>{
    'worklet';
    labelStage.value=next;
@@ -531,6 +560,7 @@ export function AltimeterChart({summary,paused=false,price,feed=bitcoinPrice,hei
  trailSpan.current=span;
  const snap=(offset:number)=>Math.round(offset*pixel)/pixel;
  const gridInk=useMemo(()=>overlay(colors.nested,colors.background),[colors.nested,colors.background]);
+ const ladderColor=useMemo(()=>colorWithAlpha(colors.muted,.75),[colors.muted]);
  // The ladder is the rows around the frame's centre tick, each at its own place in the space the UI thread moves with the
  // price. A new centre tick adds the rows that arrived and drops the ones that left; the rest keep what they drew.
  const halfRows=Math.ceil(center/ALTIMETER_TICK_PX)+1+LADDER_MARGIN_ROWS;
@@ -604,20 +634,29 @@ export function AltimeterChart({summary,paused=false,price,feed=bitcoinPrice,hei
   top=Math.max(0,Math.floor(top)-VEIL_MARGIN);bottom=Math.min(height,Math.ceil(bottom)+VEIL_MARGIN);
   return bottom>top?{top,height:bottom-top}:null;
  },[drawn,frame.spaces,display,mark,center,height]);
+ const hasSpace0=drawn.live?.space===0||drawn.tiles.some(tile=>tile.space===0);
+ const hasSpace1=drawn.live?.space===1||drawn.tiles.some(tile=>tile.space===1);
+ const activeRowsMotion=frame.space===0?rows0:rows1;
+ const ladderContent=ladder.length>0?<>
+  <LadderTicks rows={ladder.length} left={10} top={ladder[0].y} color={colors.muted}/>
+  <LadderTicks rows={ladder.length} left={width-18} top={ladder[0].y} color={colors.muted}/>
+  {ladder.map((row,index)=><LadderLabel key={row.tick} y={row.y} label={row.label} hidden={hidden?.[index]??false} right={width-32} color={ladderColor} font={monoFontFamily}/>)}
+  {following.map(({level,y})=><TargetLine key={level.id} y={y} width={width} color={level.color??colors.action}/>)}
+ </>:null;
  return <View {...view}><Text>{summary}</Text>
   <View accessible accessibilityLabel={label} accessibilityRole="image" onLayout={e=>setWidth(e.nativeEvent.layout.width)}
-   style={{height,direction:'ltr',overflow:'hidden',borderRadius:tokens.radius.xl,backgroundColor:colors.background}}>
+   style={{height,direction:'ltr',overflow:'hidden',borderRadius,backgroundColor:colors.background}}>
    {width>0&&<>
     {/* The trail, under its veil. Each space is moved as one layer; the pieces in it never change once drawn. */}
     {mark!==null&&span>0&&<View pointerEvents="none" testID="altimeter-trail" style={{position:'absolute',left:TRAIL_START,top:0,width:span,height,overflow:'hidden'}}>
-     <Reanimated.View style={[styles.layer,{left:span,top:center},trail0]}>
+     {hasSpace0&&<Reanimated.View style={[styles.layer,{left:span,top:center},trail0]}>
       <TrailTiles tiles={drawn.tiles} space={0} color={lineColor}/>
       {drawn.live?.space===0&&<TrailInk patch={drawn.live} color={lineColor}/>}
-     </Reanimated.View>
-     <Reanimated.View style={[styles.layer,{left:span,top:center},trail1]}>
+     </Reanimated.View>}
+     {hasSpace1&&<Reanimated.View style={[styles.layer,{left:span,top:center},trail1]}>
       <TrailTiles tiles={drawn.tiles} space={1} color={lineColor}/>
       {drawn.live?.space===1&&<TrailInk patch={drawn.live} color={lineColor}/>}
-     </Reanimated.View>
+     </Reanimated.View>}
      {veil&&<TrailVeil width={span} top={veil.top} height={veil.height} color={colors.background} id={fade}/>}
      {/* The shade is the line's colour, so it reads the same above the veiled line as beneath it, and it does not fade with the line. */}
      {drawn.area&&<Reanimated.View style={[styles.layer,{left:span,top:center},drawn.area.space===0?trail0:trail1]}>
@@ -625,35 +664,24 @@ export function AltimeterChart({summary,paused=false,price,feed=bitcoinPrice,hei
      </Reanimated.View>}
     </View>}
     {/* The ladder's motion blur: its ticks and prices once more, behind it, faded by how fast it moves. */}
-    {softBlurLadder&&ladder.length>0&&<LadderGhostLayer center={center} width={width} ladder={ladder} hidden={hidden} color={colors.muted} font={monoFontFamily} ladderTravel={ladderTravel} ladderSpace={ladderSpace} y0={y0} y1={y1}/>}
+    {softBlurLadder&&ladder.length>0&&<LadderGhostLayer center={center} width={width} ladder={ladder} hidden={hidden} color={colors.muted} labelColor={ladderColor} font={monoFontFamily} ladderTravel={ladderTravel} ladderSpace={ladderSpace} y0={y0} y1={y1}/>}
     {/* The ladder and the target lines that follow the price, in the space this frame was drawn in. */}
-    {[rows0,rows1].map((motion,space)=>{
-     const content=frame.space===space&&ladder.length>0?<>
-      <LadderTicks rows={ladder.length} left={10} top={ladder[0].y} color={colors.muted}/>
-      <LadderTicks rows={ladder.length} left={width-18} top={ladder[0].y} color={colors.muted}/>
-      {ladder.map((row,index)=><LadderLabel key={row.tick} y={row.y} label={row.label} hidden={hidden?.[index]??false} right={width-32} color={colors.muted} font={monoFontFamily}/>)}
-      {following.map(({level,y})=><TargetLine key={level.id} y={y} width={width} color={level.color??colors.action}/>)}
-     </>:null;
-     // On the GPU the layer needs a box of its own (a RenderEffect draws only inside its view): the band the drawn rows span,
-     // with a row to spare each side, and the rows inside it exactly where they were.
-     if(GpuLayer&&gpuLadder&&content){
-      const top=ladder[0].y-ALTIMETER_TICK_PX,bottom=ladder[ladder.length-1].y+ALTIMETER_TICK_PX;
-      // Drive a standard Fabric view on the UI thread. A transform applied directly
-      // to the host Expo view can update only on React commits between price ticks.
-      return <Reanimated.View key={space} collapsable={false} pointerEvents="none" style={[styles.layer,{width,height},motion]}>
-       <GpuLayer pointerEvents="none" style={[styles.layer,{top:center+top,width,height:bottom-top}]}>
-        <View pointerEvents="none" collapsable={false} style={[styles.layer,{top:-top}]}>{content}</View>
-       </GpuLayer>
-      </Reanimated.View>;
-     }
-     return <Reanimated.View key={space} pointerEvents="none" style={[styles.layer,{top:center},motion]}>{content}</Reanimated.View>;
-    })}
+    {ladderContent&&(mountGpuLadder&&GpuLayer?(()=>{
+     const top=ladder[0].y-ALTIMETER_TICK_PX,bottom=ladder[ladder.length-1].y+ALTIMETER_TICK_PX;
+     // Drive a standard Fabric view on the UI thread. A transform applied directly
+     // to the host Expo view can update only on React commits between price ticks.
+     return <Reanimated.View key={frame.space} collapsable={false} pointerEvents="none" style={[styles.layer,{width,height},activeRowsMotion]}>
+      <GpuLayer paused={!scrolling} pointerEvents="none" style={[styles.layer,{top:center+top,width,height:bottom-top}]}>
+       <View pointerEvents="none" collapsable={false} style={[styles.layer,{top:-top}]}>{ladderContent}</View>
+      </GpuLayer>
+     </Reanimated.View>;
+    })():<Reanimated.View key={frame.space} pointerEvents="none" style={[styles.layer,{top:center},activeRowsMotion]}>{ladderContent}</Reanimated.View>)}
     {/* The grid lies over the trail so the veil cannot fade it; its marks are see-through, so the line shows under them. */}
     <Reanimated.View pointerEvents="none" style={[styles.layer,gridMotion]}>
      <Grid width={width} height={height} color={gridInk.color} opacity={gridInk.opacity}/>
     </Reanimated.View>
     {captions.map(level=><TargetLabelLayer key={level.id} at={labelKey(level.id)} places={labelTops} right={width-8} text={captionTexts.get(level.id)!} color={level.color??colors.action} ground={colors.background}/>)}
-    {degen&&!reducedMotion&&mark!==null&&<BurstLayer direction={lastBurst.current?.direction??'up'} color={lastBurst.current?.color??colors.action} progress={burstProgress} x={end+pillWidth/2} y={center} width={pillWidth}/>}
+    {degen&&!reducedMotion&&mark!==null&&lastBurst.current&&<BurstLayer direction={lastBurst.current.direction} color={lastBurst.current.color??colors.action} progress={burstProgress} x={end+pillWidth/2} y={center} width={pillWidth}/>}
     {mark==null?<View pointerEvents="none" style={[styles.layer,{width,height,alignItems:'center',justifyContent:'center'}]}><Text style={{color:colors.muted}}>{status}</Text></View>:
     /* The pill is a native rounded box, not a canvas, and its figure is native text so its digits can roll. */
     <Reanimated.View pointerEvents="none" testID="altimeter-pill" style={[{position:'absolute',left:end,top:center-18,width:pillWidth,height:36,borderRadius:18,borderWidth:1,borderColor:pillColor,backgroundColor:colors.background,alignItems:'center',justifyContent:'center'},shake]}>
@@ -663,7 +691,7 @@ export function AltimeterChart({summary,paused=false,price,feed=bitcoinPrice,hei
  </View>;
 }
 
-const LadderGhostLayer=React.memo(function LadderGhostLayer({center,width,ladder,hidden,color,font,ladderTravel,ladderSpace,y0,y1}:{center:number;width:number;ladder:readonly {tick:number;y:number;label:string}[];hidden?:readonly boolean[]|null;color:string;font?:string;ladderTravel:SharedValue<number>;ladderSpace:SharedValue<number>;y0:SharedValue<number>;y1:SharedValue<number>}){
+const LadderGhostLayer=React.memo(function LadderGhostLayer({center,width,ladder,hidden,color,labelColor,font,ladderTravel,ladderSpace,y0,y1}:{center:number;width:number;ladder:readonly {tick:number;y:number;label:string}[];hidden?:readonly boolean[]|null;color:string;labelColor:string;font?:string;ladderTravel:SharedValue<number>;ladderSpace:SharedValue<number>;y0:SharedValue<number>;y1:SharedValue<number>}){
  const ghost=useAnimatedStyle(()=>{
   const copy=motionBlurCopy(ladderTravel.value,1,1),y=ladderSpace.value===0?y0.value:y1.value;
   return {opacity:copy.opacity,transform:[{translateY:y+copy.offset}]};
@@ -671,7 +699,7 @@ const LadderGhostLayer=React.memo(function LadderGhostLayer({center,width,ladder
  return <Reanimated.View pointerEvents="none" style={[styles.layer,{top:center},ghost]}>
   <LadderTicks rows={ladder.length} left={10} top={ladder[0].y} color={color}/>
   <LadderTicks rows={ladder.length} left={width-18} top={ladder[0].y} color={color}/>
-  {ladder.map((row,index)=><LadderLabel key={row.tick} y={row.y} label={row.label} hidden={hidden?.[index]??false} right={width-32} color={color} font={font}/>)}
+  {ladder.map((row,index)=><LadderLabel key={row.tick} y={row.y} label={row.label} hidden={hidden?.[index]??false} right={width-32} color={labelColor} font={font}/>)}
  </Reanimated.View>;
 });
 
