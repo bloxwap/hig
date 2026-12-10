@@ -1,7 +1,7 @@
 import React from 'react';
 import {signalExit} from '@bloxwap/hig/contracts/messages';
 import {StyleSheet, View, type ViewProps} from 'react-native';
-import Reanimated from 'react-native-reanimated';
+import Reanimated, {cubicBezier} from 'react-native-reanimated';
 import Svg, {Circle, Path} from 'react-native-svg';
 import {ArrowDown} from '@bloxwap/icons/native/arrow-down';
 import {ArrowUp} from '@bloxwap/icons/native/arrow-up';
@@ -34,7 +34,8 @@ const arcs = [0, 1, 2].map(index => {
 const arcMotion = {
   transitionProperty: 'opacity',
   transitionDuration: `${nativeMetrics.motion.fast}ms`,
-  transitionTimingFunction: 'cubic-bezier(.22,1,.36,1)',
+  // Reanimated's CSS transitions take a curve as cubicBezier(), not as a CSS string (it throws).
+  transitionTimingFunction: cubicBezier(.22, 1, .36, 1),
 } as object;
 
 /** Three converging signals around a circular long, short or exit mark, or an empty no-position disc. */
@@ -48,7 +49,7 @@ export function SignalBlock({state, signals, label, size = 48, style, testID, ..
   const Symbol = symbols[displayState];
   return <View {...rest} testID={testID} accessible accessibilityRole='image' accessibilityLabel={displayLabel} style={[{width: size, height: size}, style]}>
     <Svg width={size} height={size} viewBox='0 0 96 96' accessibilityElementsHidden importantForAccessibility='no-hide-descendants'>
-      <Circle cx='48' cy='48' r='48' fill={displayState === 0 ? fills.raised : withAlpha(tone, .15)}/>
+      <Circle cx='48' cy='48' r='48' fill={displayState === 0 ? colors.surface : withAlpha(tone, .15)}/>
       {arcs.map(path => <Path key={path} d={path} fill='none' stroke={fills.raised} strokeWidth='4' strokeLinecap='round'/>)}
     </Svg>
     {arcs.map((path, index) => <Reanimated.View key={path} testID={testID && `${testID}-arc-${index + 1}`} pointerEvents='none' style={[StyleSheet.absoluteFill, {opacity: signals[index] ? 1 : 0}, !reducedMotion && arcMotion]}>

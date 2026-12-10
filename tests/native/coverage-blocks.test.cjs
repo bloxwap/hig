@@ -163,12 +163,16 @@ describe('LiveStreamBlock coverage',()=>{
 });
 
 describe('LiveStreamChatBlock coverage',()=>{
- it('tracks scroll position and scrolls to end on content size change only when following',()=>{
+ it('tracks drag-based follow state and scrolls to end on layout/content changes only when following',()=>{
   const messages=[{id:'1',platform:'twitch',username:'alice',text:'hi'}];
   const view=mount(h(LiveStreamChatBlock,{title:'Chat',messages,emptyLabel:'Empty'}));
   const list=view.findByType(FlatList);
+  act(()=>list.props.onLayout());
   act(()=>list.props.onContentSizeChange());
-  act(()=>list.props.onScroll({nativeEvent:{contentSize:{height:1000},contentOffset:{y:0},layoutMeasurement:{height:200}}}));
+  act(()=>list.props.onScrollBeginDrag());
+  act(()=>list.props.onContentSizeChange());
+  act(()=>list.props.onScrollEndDrag({nativeEvent:{contentSize:{height:1000},contentOffset:{y:0},layoutMeasurement:{height:200}}}));
+  act(()=>list.props.onMomentumScrollEnd({nativeEvent:{contentSize:{height:1000},contentOffset:{y:790},layoutMeasurement:{height:200}}}));
   act(()=>list.props.onContentSizeChange());
   expect(list.props.data).toBe(messages);
  });
@@ -511,6 +515,10 @@ describe('TradeEntry coverage',()=>{
 
 describe('TradeHistoryDetailBlock coverage',()=>{
  it('covers bar labels fallback when entry and exit labels are omitted',()=>{
+  mount(h(TradeHistoryDetailBlock,{
+   labels:{title:'Trade',netPnl:'Net PnL',onMargin:p=>`${p} on margin`,long:'Long',short:'Short'},
+   name:'BTC',icon:h(View,{testID:'detail-art'}),iconOverflow:'visible',side:'long',pnl:10,entry:100,exit:110,details:[],
+  }));
   const view=mount(h(TradeHistoryDetailBlock,{
    labels:{title:'Trade',netPnl:'Net PnL',onMargin:p=>`${p} on margin`,long:'Long',short:'Short'},
    name:'BTC',side:'long',pnl:10,entry:100,exit:110,details:[],
@@ -539,5 +547,64 @@ describe('TradeHistoryListBlock coverage',()=>{
   mount(h(TradeHistoryListBlock,{labels,trades:[sample],stickyHeader:true}));
   mount(h(TradeHistoryListBlock,{labels,trades:[sample],stickyHeader:true,renderList:list=>h(View,null,list.trades.map(item=>list.renderItem({item})))}));
   mount(h(TradeHistoryListBlock,{labels,trades:[sample],renderList:list=>h(View,null,list.trades.map(item=>list.renderItem({item})))}));
+ });
+
+ it('covers overlay sticky header layout, sheet scrim, and upstreamed iconOverflow/signalMark/short-address paths',()=>{
+  const {GestureSheetHeaderContext,GestureSheetSurfaceContext}=require('../../packages/hig/native/src/sheet-header-glow');
+  const {PositionBlockHeader}=require('../../packages/hig/native/src/position-block');
+  const {confirmAddressRows}=require('../../packages/hig/native/src/address-readout');
+  const {AssetsBlock}=require('../../packages/hig/native/src/assets-block');
+  const {ManagePositionBlock}=require('../../packages/hig/native/src/manage-position-block');
+  const {StickyHeaderSlot}=require('../../packages/hig/native/src/sticky-header');
+
+  // Shortened address renders as a single row.
+  expect(confirmAddressRows('0x9e0f…7768')).toHaveLength(1);
+
+  // AssetsBlock iconOverflow + signalMark (with and without testID).
+  mount(h(AssetsBlock,{
+   assets:[{id:'btc',name:'Bitcoin',symbol:'BTC',category:'c',icon:h(View,{testID:'a-icon'}),iconOverflow:'visible',signalMark:h(View,{testID:'a-mark'})}],
+   categories:[{id:'c',label:'Crypto'}],
+   onSelect:jest.fn(),
+   testID:'assets',
+  }));
+  mount(h(AssetsBlock,{
+   assets:[{id:'eth',name:'Ethereum',symbol:'ETH',category:'c',signalMark:h(View,{testID:'a-mark-2'})}],
+   categories:[{id:'c',label:'Crypto'}],
+   onSelect:jest.fn(),
+  }));
+
+  // ManagePositionBlock iconOverflow.
+  mount(h(ManagePositionBlock,{
+   labels:{title:'Manage',margin:'Margin',notional:'Notional',liquidation:'Liq',toLiquidation:p=>p,mark:'Mark',entry:'Entry',long:'Long',short:'Short'},
+   side:'long',entry:100,mark:101,liquidation:90,margin:10,notional:100,actions:[],
+   position:{name:'Bitcoin',icon:h(View,{testID:'m-icon'}),iconOverflow:'visible'},
+  }));
+
+  // PositionBlockHeader + StickyHeaderSlot + TradeHistoryListBlock overlayHeader inside sheet context.
+  let capturedList;
+  const inSheetView=mount(
+   h(GestureSheetHeaderContext.Provider,{value:'custom'},
+    h(GestureSheetSurfaceContext.Provider,{value:'#111111'},
+     h(View,null,
+      h(PositionBlockHeader,{title:'Position',scrolled:true,testID:'pb-hdr'}),
+      h(StickyHeaderSlot,{header:h(RNText,null,'H'),pinned:h(RNText,null,'P'),horizontalInset:0,scrolled:true,headerTestID:'sh-slot'}),
+      h(TradeHistoryListBlock,{
+       labels,trades:[sample],stickyHeader:true,listChrome:true,testID:'th',
+       renderList:list=>{capturedList=list;return h(View,null,list.trades.map(item=>list.renderItem({item})));},
+      }),
+     ),
+    ),
+   ),
+  );
+  const pinnedHdr=inSheetView.findByProps({testID:'th-sticky-header'});
+  act(()=>pinnedHdr.props.onLayout({nativeEvent:{layout:{height:0}}}));
+  act(()=>pinnedHdr.props.onLayout({nativeEvent:{layout:{height:72}}}));
+  act(()=>pinnedHdr.props.onLayout({nativeEvent:{layout:{height:72}}}));
+  act(()=>capturedList.onScroll({nativeEvent:{contentOffset:{y:24}}}));
+  // Outside sheet surface context with stickyHeaderBackground and default colors.background fallbacks.
+  mount(h(GestureSheetHeaderContext.Provider,{value:'custom'},h(PositionBlockHeader,{title:'Position',scrolled:true,stickyHeaderBackground:'#222222'})));
+  mount(h(GestureSheetHeaderContext.Provider,{value:'custom'},h(PositionBlockHeader,{title:'Position',scrolled:true})));
+  mount(h(GestureSheetHeaderContext.Provider,{value:'custom'},h(PositionBlockHeader,{title:'Position',scrolled:false})));
+  mount(h(GestureSheetHeaderContext.Provider,{value:'custom'},h(TradeHistoryListBlock,{labels,trades:[sample],stickyHeader:true,listChrome:true,testID:'th2',renderList:list=>h(View,null,list.trades.map(item=>list.renderItem({item})))})));
  });
 });

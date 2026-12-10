@@ -1,7 +1,6 @@
 import {GestureSheetHeaderContext,GestureSheetSurfaceContext,SheetHeaderScrim} from './sheet-header-glow.js';
 import React,{useCallback,useRef,useState} from 'react';
-import Svg,{Defs,LinearGradient,Rect,Stop} from 'react-native-svg';
-import {ScrollView,StyleSheet,View,type NativeScrollEvent,type NativeSyntheticEvent,type ScrollViewProps,type StyleProp,type ViewStyle} from 'react-native';
+import {ScrollView,View,type NativeScrollEvent,type NativeSyntheticEvent,type ScrollViewProps,type StyleProp,type ViewStyle} from 'react-native';
 import {useColors} from './provider.js';
 /** What a scroller needs so a pinned header knows when content is under it. Spread `onScroll` and `scrollEventThrottle` on the scroll view and pass `scrolled` to the header. */
 export interface StickyHeaderScroll {
@@ -26,7 +25,7 @@ export function useStickyHeaderScroll(onScroll?:(event:NativeSyntheticEvent<Nati
 }
 /** The fill of a pinned header: transparent at rest so what the host draws behind it shows through, `background` once content has scrolled under it. */
 export function stickyHeaderFill(scrolled:boolean,background:string):ViewStyle{return {backgroundColor:scrolled?background:'transparent'};}
-const stickySlotStyle:ViewStyle={flexDirection:'row'};
+const stickySlotStyle:ViewStyle={flexDirection:'row',overflow:'visible'};
 const stickyScrollStyle:ViewStyle={flexGrow:1,flexShrink:1,minHeight:0};
 export interface StickyHeaderLayoutProps {
  /** The header, pinned as the scroll view's first child. */
@@ -44,26 +43,14 @@ export interface StickyHeaderLayoutProps {
  horizontalInset?:number;
  bodyStyle?:StyleProp<ViewStyle>;
 }
-/** The header's sheet scrim stretched over a header with pinned controls: the same translucency (96% at the top to 92%) behind the
- * title and every control, fading out over the last 16dp, so the fade stays under the controls whatever their height. */
-function PinnedScrim({backdrop}:{backdrop:string}){
- return <View pointerEvents='none' accessibilityElementsHidden importantForAccessibility='no-hide-descendants' style={StyleSheet.absoluteFill}>
-  <Svg style={{flex:1}} width='100%' viewBox='0 0 1 1' preserveAspectRatio='none'>
-   <Defs><LinearGradient id='pinnedScrim' x1='0' y1='0' x2='0' y2='1'><Stop offset={0} stopColor={backdrop} stopOpacity={0.96}/><Stop offset={1} stopColor={backdrop} stopOpacity={0.92}/></LinearGradient></Defs>
-   <Rect width={1} height={1} fill='url(#pinnedScrim)'/>
-  </Svg>
-  <Svg width='100%' height={16} viewBox='0 0 1 1' preserveAspectRatio='none'>
-   <Defs><LinearGradient id='pinnedScrimEdge' x1='0' y1='0' x2='0' y2='1'><Stop offset={0} stopColor={backdrop} stopOpacity={0.92}/><Stop offset={1} stopColor={backdrop} stopOpacity={0}/></LinearGradient></Defs>
-   <Rect width={1} height={1} fill='url(#pinnedScrimEdge)'/>
-  </Svg>
- </View>;
-}
 export function StickyHeaderSlot({header,pinned,headerTestID,horizontalInset=16,background,scrolled}:Pick<StickyHeaderLayoutProps,'header'|'pinned'|'headerTestID'|'horizontalInset'|'background'>&{scrolled:boolean}){
  const inSheet=React.useContext(GestureSheetHeaderContext),sheetSurface=React.useContext(GestureSheetSurfaceContext),colors=useColors();
- // In a sheet, pinned controls share the header's scrim: one translucent layer behind the title and the controls, fading out over the
- // 16dp under the last control.
- return <View testID={headerTestID} style={[{flexGrow:1,paddingHorizontal:horizontalInset,paddingTop:16},stickyHeaderFill(scrolled&&!inSheet,background??colors.background)]}>
-  {scrolled&&inSheet?pinned!=null?<PinnedScrim backdrop={sheetSurface??background??colors.background}/>:<SheetHeaderScrim backdrop={sheetSurface??background??colors.background}/>:null}
+ const backdrop=sheetSurface??background??colors.background;
+ const bleed=inSheet&&horizontalInset===0?16:0;
+ // In a sheet, single-row and pinned-control headers share one translucent scrim tinted to the sheet surface,
+ // blending cleanly into the detent band above and fading out over 16dp beneath the header.
+ return <View testID={headerTestID} style={[{flexGrow:1,paddingHorizontal:horizontalInset,paddingTop:16,overflow:'visible'},stickyHeaderFill(scrolled&&!inSheet,background??colors.background)]}>
+  {scrolled&&inSheet?<SheetHeaderScrim backdrop={backdrop} bleed={bleed} overhang={pinned!=null?0:12}/>:null}
   {header}
   {pinned!=null?<>
    <View style={{paddingTop:16,gap:16}}>{pinned}</View>

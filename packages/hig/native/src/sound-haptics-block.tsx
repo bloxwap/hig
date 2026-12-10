@@ -87,11 +87,12 @@ const SoundCard=React.memo(function SoundCard({onChooseDevice,...section}:SoundS
     {action?<View style={{marginTop:on&&(source||choices||level!==undefined)||showVolume?8:0}}><Button testID={`${id}-action`} intent='secondary' fullWidth disabled={action.disabled} suppressFeedback={action.feedback===false} onPress={action.onSelect}>{action.label}</Button></View>:null}
    </View>:null}
   </SettingCard>;
-  if(!showInput)return controlRow;
   const inputStyle={gap:8,paddingHorizontal:20,paddingVertical:12,backgroundColor:colors.surface};
+  // One wrapper whether or not the input row shows, so the switch keeps its place in the tree when the channel turns on: a
+  // remount would drop the switch's pending cue and the screen reader's focus.
   return <View style={{gap:2,borderRadius:20,overflow:'hidden'}}>
    {controlRow}
-   {choices?<Pressable testID={`${id}-disclosure`} disabled={section.disabled} accessibilityRole='button' accessibilityState={{disabled:!!section.disabled}} onPress={()=>onChooseDevice(section.id)} style={inputStyle}>
+   {!showInput?null:choices?<Pressable testID={`${id}-disclosure`} disabled={section.disabled} accessibilityRole='button' accessibilityState={{disabled:!!section.disabled}} onPress={()=>onChooseDevice(section.id)} style={inputStyle}>
     <View style={{direction,flexDirection:'row',alignItems:'center',gap:8,minHeight:24}}>
       <Text testID={`${id}-source`} style={[caption,{flex:1}]}>{source??choices.label}</Text>
       <Text style={caption}>{selected}</Text><View style={{transform:[{rotate:direction==='rtl'?'90deg':'-90deg'}]}}><ChevronIcon color={colors.muted}/></View>

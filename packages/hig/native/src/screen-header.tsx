@@ -76,7 +76,7 @@ export function ScreenHeader({title,onBack,backDisabled,backProps,action,testID,
    <Text testID={id('title')} accessible={false} numberOfLines={1} style={{...heading,flexShrink:1}}>{title}</Text>
    {hideTitle?null:<View testID={id('badge')} style={{flexShrink:0}}><Badge><Text style={{fontSize:12,lineHeight:16,fontWeight:'600',color:colors.text}}>{badge}</Text></Badge></View>}
   </View>:<Text ref={titleRef as unknown as React.Ref<React.ComponentRef<typeof Text>>} testID={id('title')} nativeID={headingId} accessibilityRole='header' accessibilityHint={description} numberOfLines={1} style={{...grow,...heading}}>{title}</Text>;
- const row=<View testID={id('header')} style={[{flexDirection:'row',alignItems:'center',minHeight:height},pad?{paddingTop:pad,paddingHorizontal:pad}:undefined,fill,stickyHeader?undefined:style]}>
+ const row=<View testID={id('header')} style={[{flexDirection:'row',alignItems:'center',minHeight:height},pad?{paddingTop:pad,paddingHorizontal:pad}:undefined,stickyHeader?{overflow:'visible'}:undefined,fill,stickyHeader?undefined:style]}>
   {inSheet&&stickyHeader&&scrolled?<SheetHeaderScrim backdrop={sheetSurface??stickyHeaderBackground??colors.background}/>:null}
   <View style={{minWidth:sideWidth,alignItems:'flex-start'}}>{onBack?<IconButton {...backProps} intent='ghost' label={t.back} disabled={backDisabled} suppressFeedback testID={id('back')} onPress={onBack}><View style={{transform:[{rotate:direction==='rtl'?'-90deg':'90deg'}]}}><ChevronIcon color={backDisabled?colors.faint:colors.text}/></View></IconButton>:null}</View>
   {eyebrow?<View style={{flex:1,minWidth:0,gap:2}}><Text testID={id('eyebrow')} numberOfLines={1} style={{textAlign:'center',fontSize:12,lineHeight:16,letterSpacing:1.5,textTransform:'uppercase',color:colors.muted}}>{eyebrow}</Text>{titleNode}</View>:titleNode}
@@ -85,5 +85,5 @@ export function ScreenHeader({title,onBack,backDisabled,backProps,action,testID,
  // A pinned header is the host scroller's sticky child: React Native moves its `style` prop onto the slot's own wrapper and passes flex:1 in its
  // place, which in that column measures the child at its minimum height alone (0 plus padding). So the outer view carries only what may move
  // (the host's style) and a minimum height of the whole row, and the row, the inset and the fill sit on the inner view, pinned or not.
- return stickyHeader?<View style={[{minHeight:height},style]}>{row}</View>:row;
+ return stickyHeader?<View style={[{minHeight:height,overflow:'visible'},style]}>{row}</View>:row;
 }

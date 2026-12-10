@@ -82,6 +82,12 @@ describe('AssetsBlock',()=>{
   expect(screen.getByRole('radio',{name:'Tendance'})).toHaveProperty('checked',true);
   expect(screen.getAllByRole('button',{name:/,/}).map(b=>b.getAttribute('aria-label'))).toEqual(['Ethereum, ETH · 25×, En hausse']);
  });
+ it('supports iconOverflow and custom signalMark in row rendering',()=>{
+  const custom=[{...assets[0],icon:<span data-testid='asset-badge'>B</span>,iconOverflow:'visible' as const,signalMark:<span data-testid='signal-mark'>V3</span>}];
+  render(<HIGProvider><AssetsBlock assets={custom} categories={categories} onSelect={()=>{}}/></HIGProvider>);
+  expect((screen.getByTestId('asset-badge').parentElement as HTMLElement).style.overflow).toBe('visible');
+  expect(screen.getByTestId('signal-mark').parentElement?.getAttribute('data-mark')).toBe('');
+ });
 });
 describe('AssetsBlock opening countdown',()=>{
  it('counts down to a legacy market reopening in place of status, reads it in words, then falls back to status',async()=>{

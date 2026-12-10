@@ -26,7 +26,7 @@ describe('StickyHeaderLayout in a sticky slot',()=>{
   const view=mount(h(StickyHeaderLayout,{testID:'layout',headerTestID:'pinned',header:h(Text,null,'Title')},h(View,null)));
   const scroll=view.findByType(ScrollView);expect(scroll.props.stickyHeaderIndices).toEqual([0]);
   const pinned=view.findAll(node=>node.props.testID==='pinned'&&typeof node.type==='string')[0];
-  let slot=pinned.parent;while(typeof slot.type!=='string')slot=slot.parent;expect(flat(slot.props.style)).toEqual({flexDirection:'row'});expect(slot.props.testID).toBeUndefined();
+  let slot=pinned.parent;while(typeof slot.type!=='string')slot=slot.parent;expect(flat(slot.props.style)).toEqual({flexDirection:'row',overflow:'visible'});expect(slot.props.testID).toBeUndefined();
   const inner=flat(pinned.props.style);expect(inner).toMatchObject({flexGrow:1,paddingHorizontal:16,paddingTop:16,backgroundColor:'transparent'});expect(inner.flex).toBeUndefined();
  });
  it('keeps the inset and the scrolled fill on the header once React Native moves the pinned child style',()=>{
@@ -51,8 +51,8 @@ describe('ScreenHeader with stickyHeader in a host sticky slot',()=>{
  it('puts the row, the inset and the fill on the inner view, and only the host style and the row height on the pinned slot',()=>{
   const view=mount(h(Pane,{style:{marginBottom:4}}));
   const row=header(view),slot=slotOf(row);
-  expect(flat(slot.props.style)).toEqual({minHeight:60,marginBottom:4});expect(slot.props.testID).toBeUndefined();
-  expect(flat(row.props.style)).toEqual({flexDirection:'row',alignItems:'center',minHeight:60,paddingTop:16,paddingHorizontal:16,backgroundColor:'transparent'});
+  expect(flat(slot.props.style)).toEqual({minHeight:60,overflow:'visible',marginBottom:4});expect(slot.props.testID).toBeUndefined();
+  expect(flat(row.props.style)).toEqual({flexDirection:'row',alignItems:'center',minHeight:60,paddingTop:16,paddingHorizontal:16,overflow:'visible',backgroundColor:'transparent'});
   for(const id of ['pane-back','pane-title','pane-action'])expect([id,!!host(id)(view)]).toEqual([id,true]);
   for(const id of ['pane-back','pane-title','pane-action']){let node=host(id)(view);while(node&&node!==row)node=node.parent;expect([id,node===row]).toEqual([id,true]);}
  });
@@ -62,15 +62,15 @@ describe('ScreenHeader with stickyHeader in a host sticky slot',()=>{
   // The host style travels to the wrapper; nothing HIG draws does.
   expect(flat(wrapper.props.style)).toEqual({marginBottom:4,zIndex:10});
   // The slot keeps the row's whole height whatever flex:1 does in the wrapper's column.
-  expect(flat(slotOf(header(view)).props.style)).toEqual({minHeight:60,flex:1});
+  expect(flat(slotOf(header(view)).props.style)).toEqual({minHeight:60,overflow:'visible',flex:1});
   const row=()=>flat(header(view).props.style);
-  expect(row()).toEqual({flexDirection:'row',alignItems:'center',minHeight:60,paddingTop:16,paddingHorizontal:16,backgroundColor:'transparent'});
+  expect(row()).toEqual({flexDirection:'row',alignItems:'center',minHeight:60,paddingTop:16,paddingHorizontal:16,overflow:'visible',backgroundColor:'transparent'});
   act(()=>{view.findByType(ScrollView).props.onScroll({nativeEvent:{contentOffset:{y:24}}});});
   expect(row()).toMatchObject({flexDirection:'row',paddingTop:16,paddingHorizontal:16,backgroundColor:'#111111'});expect(flat(wrapper.props.style).backgroundColor).toBeUndefined();
  });
  it('keeps a 44dp slot without an inset, and leaves a header without stickyHeader as one view with the host style on it',()=>{
   let view=mount(h(Pane,{scroll:PinningScroll,inset:0}));
-  expect(flat(slotOf(header(view)).props.style)).toEqual({minHeight:44,flex:1});expect(flat(header(view).props.style)).toEqual({flexDirection:'row',alignItems:'center',minHeight:44,backgroundColor:'transparent'});
+  expect(flat(slotOf(header(view)).props.style)).toEqual({minHeight:44,overflow:'visible',flex:1});expect(flat(header(view).props.style)).toEqual({flexDirection:'row',alignItems:'center',minHeight:44,overflow:'visible',backgroundColor:'transparent'});
   view=mount(h(ScreenHeader,{testID:'pane',title:'Pane',inset:16,style:{marginBottom:4}}));
   expect(flat(header(view).props.style)).toEqual({flexDirection:'row',alignItems:'center',minHeight:44,marginBottom:4});
   expect(view.findAll(node=>typeof node.type==='string'&&flat(node.props.style).minHeight===44&&node.props.testID===undefined&&node.children.some(child=>child.props?.testID==='pane-header'))).toHaveLength(0);

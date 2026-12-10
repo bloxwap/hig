@@ -30,8 +30,12 @@ export interface AssetItem {
  detail?:string;
  /** Round artwork: an image URL or a host element. Without it the row shows the first letters of the symbol. */
  icon?:string|React.ReactElement;
+ /** Let a host icon draw badges outside its round disc. URL images and initials keep their round crop. */
+ iconOverflow?:'visible';
  /** The trailing signal disc. `null` draws an empty disc, for a market with no signal yet; leave it out to draw no disc. */
  signal?:AssetSignal|null;
+ /** Host artwork drawn in the signal disc's place, such as a model's own mark. `signal` still files the market under Trend and names its state; this only changes what the disc draws. Test ID `<testID>-<id>-signal`. */
+ signalMark?:React.ReactElement|null;
  /** The viewer holds an open position in this market, so it shows under Positions. */
  position?:boolean;
  /** Host content on the trailing edge, before the signal disc, such as the live result of the viewer's open position. It is drawn only (inside the row button, hidden from assistive technology); the row reads `trailingLabel` for it. Test ID `<testID>-<id>-trailing`. */
@@ -166,14 +170,14 @@ const MarketRow=React.memo(function MarketRow({asset,selected,signalLabel,onSele
  const second=asset.detail?`${asset.symbol} · ${asset.detail}`:asset.symbol;
  const style=({pressed}:{pressed:boolean}):ViewStyle=>({flexDirection:'row',alignItems:'center',gap:12,minHeight:64,padding:8,borderRadius:32,backgroundColor:pressed||selected?fills.well:'transparent',opacity:asset.disabled?0.5:1});
  return <Pressable testID={rowTestID} accessibilityRole='button' accessibilityLabel={[asset.name,second,asset.trailingLabel,signalLabel].filter(Boolean).join(', ')} accessibilityState={{selected,disabled:!!asset.disabled}} disabled={asset.disabled} onPress={()=>onSelect(asset)} style={style}>{({pressed})=><>
-  <View {...hidden}>{typeof asset.icon==='string'?<Image accessible={false} accessibilityIgnoresInvertColors source={{uri:asset.icon}} style={round as object}/>:<View style={[round,{backgroundColor:fills.raised}]}>{asset.icon??<Text accessible={false} maxFontSizeMultiplier={1} style={{fontSize:12,lineHeight:16,fontWeight:'600',color:colors.muted}}>{asset.symbol.slice(0,4)}</Text>}</View>}</View>
+  <View {...hidden}>{typeof asset.icon==='string'?<Image accessible={false} accessibilityIgnoresInvertColors source={{uri:asset.icon}} style={round as object}/>:<View style={[round,{backgroundColor:fills.raised},asset.icon&&asset.iconOverflow?{overflow:asset.iconOverflow}:null]}>{asset.icon??<Text accessible={false} maxFontSizeMultiplier={1} style={{fontSize:12,lineHeight:16,fontWeight:'600',color:colors.muted}}>{asset.symbol.slice(0,4)}</Text>}</View>}</View>
   <View {...hidden} style={{flex:1,flexShrink:1,minWidth:0}}>
    <Text numberOfLines={1} style={{fontSize:16,lineHeight:24,fontWeight:'600',color:colors.text}}>{asset.name}</Text>
    <Text numberOfLines={1} style={{fontSize:14,lineHeight:20,color:colors.muted}}>{second}</Text>
   </View>
   {asset.trailing!=null&&asset.trailing!==false?<View {...hidden} testID={rowTestID===undefined?undefined:`${rowTestID}-trailing`} style={{flexShrink:0,alignItems:'flex-end'}}>{asset.trailing}</View>:null}
   {/* The empty disc sits on the row's well once the row fills, so it steps up to the raised fill. */}
-  {asset.signal===undefined?null:<View {...hidden} testID={rowTestID===undefined?undefined:`${rowTestID}-signal`} style={[round,{backgroundColor:asset.signal?`${signalColor}26`:pressed||selected?fills.raised:fills.well}]}>
+  {asset.signalMark!=null?<View {...hidden} testID={rowTestID===undefined?undefined:`${rowTestID}-signal`} style={round}>{asset.signalMark}</View>:asset.signal===undefined?null:<View {...hidden} testID={rowTestID===undefined?undefined:`${rowTestID}-signal`} style={[round,{backgroundColor:asset.signal?`${signalColor}26`:pressed||selected?fills.raised:colors.surface}]}>
    {asset.signal==='watch'?<EyeIcon color={colors.warning}/>:asset.signal?<TrendIcon color={signalColor} direction={asset.signal}/>:null}
   </View>}
  </>}</Pressable>;

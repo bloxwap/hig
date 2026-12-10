@@ -7,12 +7,12 @@ import * as en from '@bloxwap/hig/contracts/messages';
 import {notificationDelta} from '@bloxwap/hig/contracts/announcements';
 import {TOAST_DURATION,TOAST_EXIT,TOAST_GAP,TOAST_HOLD,TOAST_MOTION,TOAST_NARROW,TOAST_NARROW_OFFSET,TOAST_OFFSET,TOAST_REDUCED_FADE,TOAST_SPRING,TOAST_VISIBLE,TOAST_WIDTH,toastClockPause,toastClockRun,toastDrag,toastDuration,toastEdge,toastEnterFrom,toastExitTo,toastGrab,toastLeave,toastOrder,toastRemove,toastSlot,toastSwipeAxis,toastSwipeDirections,toastSwipeDismisses,toastSwipeOut,toastUpsert,type ToastBaseOptions,type ToastCall,type ToastClock,type ToastEntry,type ToastId,type ToastPosition,type ToastSeverity,type ToastSwipeDirection} from '@bloxwap/hig/contracts/toast';
 import {useColors,useHIG} from './provider.js';
-import {ToastNotice,toastFrame} from './status.js';
+import {ToastNotice,toastFrame,type NotificationVariant} from './status.js';
 export {ToastAction} from './status.js';
 import {speak} from './announce.js';
 export type {ToastAccent,ToastBaseOptions,ToastCall,ToastId,ToastLayout,ToastPosition,ToastSeverity,ToastSwipeDirection} from '@bloxwap/hig/contracts/toast';
 
-export interface ToastOptions extends ToastBaseOptions {/** The primary action, usually a `ToastAction` pill: before the close button, or in the action row of a stacked notice. */action?:React.ReactNode;/** A second, quieter action; the notice is then stacked. */secondaryAction?:React.ReactNode;/** Replaces the severity symbol in the tile (a spinner, a clock, a coin logo); `null` draws no tile. */icon?:React.ReactNode}
+export interface ToastOptions extends ToastBaseOptions {/** Uses the matching HIG notification gallery presentation. */variant?:NotificationVariant;/** The primary action, usually a `ToastAction` pill: before the close button, or in the action row of a stacked notice. */action?:React.ReactNode;/** A second, quieter action; the notice is then stacked. */secondaryAction?:React.ReactNode;/** Replaces the severity symbol in the tile (a spinner, a clock, a coin logo); `null` draws no tile. */icon?:React.ReactNode}
 export interface ToasterProps {
  /** The corner or edge the stack hangs from. Default `bottom-center`, as on web. `left` and `right` are the physical sides in either direction, as in Sonner; only the capsule's content mirrors under right-to-left. */
  position?:ToastPosition;
@@ -32,7 +32,7 @@ export interface ToasterProps {
  testID?:string;
 }
 
-interface ToastValue {message:string;description?:string;severity:ToastSeverity;action?:React.ReactNode;secondaryAction?:React.ReactNode;icon?:React.ReactNode;accent?:ToastOptions['accent'];layout?:ToastOptions['layout'];onPress?:()=>void;pressName?:string;dismissName?:string;onDismiss?:()=>void;onClose?:()=>void;onAutoClose?:()=>void}
+interface ToastValue {variant?:NotificationVariant;message:string;description?:string;severity:ToastSeverity;action?:React.ReactNode;secondaryAction?:React.ReactNode;icon?:React.ReactNode;accent?:ToastOptions['accent'];layout?:ToastOptions['layout'];onPress?:()=>void;pressName?:string;dismissName?:string;onDismiss?:()=>void;onClose?:()=>void;onAutoClose?:()=>void}
 type Entry=ToastEntry<ToastValue>;
 // One store for the app, so `toast()` works from anywhere, not only from components. Mounted hosts subscribe; the last one mounted draws.
 let entries:readonly Entry[]=[],sequence=0;
@@ -55,10 +55,10 @@ function leave(key:number,expired:boolean):void{
 }
 function forget(key:number):void{entries=toastRemove(entries,key);emit();}
 function raise(message:string,options:ToastOptions={}):ToastId{
- const {severity='info',description,action,secondaryAction,icon,accent,layout,onPress,pressName,dismissName,duration,id,onDismiss,onClose,onAutoClose}=options;
+ const {variant,severity='info',description,action,secondaryAction,icon,accent,layout,onPress,pressName,dismissName,duration,id,onDismiss,onClose,onAutoClose}=options;
  // As in Sonner, an empty string is not an id: the notice gets the next one.
  const key=++sequence,resolved=typeof id==='number'||(typeof id==='string'&&id.length>0)?id:key;
- entries=toastUpsert(entries,{key,id:resolved,duration:toastDuration(duration),value:{message,description,severity,action,secondaryAction,icon,accent,layout,onPress,pressName,dismissName,onDismiss,onClose,onAutoClose}});emit();
+ entries=toastUpsert(entries,{key,id:resolved,duration:toastDuration(duration),value:{variant,message,description,severity,action,secondaryAction,icon,accent,layout,onPress,pressName,dismissName,onDismiss,onClose,onAutoClose}});emit();
  return resolved;
 }
 /** Dismisses one notice by id, or every notice when the id is omitted. */
@@ -87,7 +87,7 @@ interface Stack {keys:number[];heights:number[]}
 const Capsule=memo(ToastNotice);
 interface CardProps {
  entry:Entry;front:boolean;hidden:boolean;interactive:boolean;lift:1|-1;gap:number;visible:number;reduce:boolean;
- left:boolean;right:boolean;up:boolean;down:boolean;narrow:boolean;testID?:string;
+ left:boolean;right:boolean;up:boolean;down:boolean;narrow:boolean;catalogWidth:number;testID?:string;
  stack:SharedValue<Stack>;expanded:SharedValue<boolean>;held:SharedValue<boolean>;
  report:(key:number,height:number)=>void;hold:(key:number,down:boolean)=>void;
 }
@@ -96,7 +96,7 @@ interface CardProps {
  * slot comes from the shared stack, so a notice arriving, leaving or changing height restacks every card in one frame
  * without a render, and only transforms and opacity change while it moves.
  */
-const Card=memo(function Card({entry,front,hidden,interactive,lift,gap,visible,reduce,left,right,up,down,narrow,testID,stack,expanded,held,report,hold}:CardProps){
+const Card=memo(function Card({entry,front,hidden,interactive,lift,gap,visible,reduce,left,right,up,down,narrow,catalogWidth,testID,stack,expanded,held,report,hold}:CardProps){
  const id=entry.key,{leaving,value}=entry,colors=useColors();
  const y=useSharedValue(0),scaleX=useSharedValue(1),scaleY=useSharedValue(1),opacity=useSharedValue(0),content=useSharedValue(1),dragX=useSharedValue(0),dragY=useSharedValue(0);
  // 0: laid out but not placed yet. 1: in the stack. 2: leaving, so nothing may pull it back.
@@ -184,12 +184,15 @@ const Card=memo(function Card({entry,front,hidden,interactive,lift,gap,visible,r
  const contentStyle=useAnimatedStyle(()=>{'worklet';return {opacity:content.value};});
  const onLayout=useCallback((event:LayoutChangeEvent)=>{const {width,height}=event.nativeEvent.layout;size.value={width,height};report(id,height);},[id,report,size]);
  // The frame (border, glow, fill, radius) moves with the card; the capsule inside draws only its content, which fades on its own.
- const frame=useMemo(()=>toastFrame(colors,{severity:value.severity,accent:value.accent,described:!!value.description,stacked:value.layout==='stacked'||value.secondaryAction!=null}).style,[colors,value.severity,value.accent,value.description,value.layout,value.secondaryAction]);
+ const pill=value.variant==='notification-pill';
+ const stacked=value.variant==='dismissible-panel'||value.variant==='dual-action'||value.layout==='stacked'||value.secondaryAction!=null;
+ const frame=useMemo(()=>toastFrame(colors,{severity:value.severity,accent:value.accent,described:!pill&&!!value.description,stacked}).style,[colors,value.severity,value.accent,value.description,pill,stacked]);
+ const sizing=value.variant?(pill?{maxWidth:catalogWidth}:{width:catalogWidth}):(narrow?styles.narrow:styles.wide);
  const name=testID===undefined?undefined:`${testID}-toast`;
  // A notice behind a collapsed stack, or past the visible ones, shows no content: it takes no touches and assistive technology skips it.
  return <GestureDetector gesture={pan}>
-  <Reanimated.View testID={name} onLayout={onLayout} pointerEvents={interactive?'auto':'none'} accessibilityElementsHidden={hidden||(!front&&!interactive)} importantForAccessibility={hidden||(!front&&!interactive)?'no-hide-descendants':'auto'} style={[styles.card,lift===1?styles.top:styles.bottom,narrow?styles.narrow:styles.wide,frame,cardStyle]}>
-   <Reanimated.View style={contentStyle}><Capsule message={value.message} description={value.description} severity={value.severity} action={value.action} secondaryAction={value.secondaryAction} icon={value.icon} accent={value.accent} layout={value.layout} onPress={value.onPress} pressName={value.pressName} dismissName={value.dismissName} onDismiss={close} hug style={styles.bare}/></Reanimated.View>
+  <Reanimated.View testID={name} onLayout={onLayout} pointerEvents={interactive?'auto':'none'} accessibilityElementsHidden={hidden||(!front&&!interactive)} importantForAccessibility={hidden||(!front&&!interactive)?'no-hide-descendants':'auto'} style={[styles.card,lift===1?styles.top:styles.bottom,sizing,frame,cardStyle]}>
+   <Reanimated.View style={contentStyle}><Capsule variant={value.variant} message={value.message} description={value.description} severity={value.severity} action={value.action} secondaryAction={value.secondaryAction} icon={value.icon} accent={value.accent} layout={value.layout} onPress={value.onPress} pressName={value.pressName} dismissName={value.dismissName} onDismiss={close} hug={pill||!value.variant} style={pill?[styles.bare,styles.pillContent]:styles.bare}/></Reanimated.View>
   </Reanimated.View>
  </GestureDetector>;
 });
@@ -284,12 +287,14 @@ export function Toaster({position='bottom-center',expand=false,visibleToasts=TOA
  if(mounted.length===0)return null;
  const narrow=width<TOAST_NARROW,fallback=narrow?TOAST_NARROW_OFFSET:TOAST_OFFSET;
  const distance=(side:'top'|'right'|'bottom'|'left')=>(typeof offset==='object'?offset[side]:offset)??fallback;
+ const railWidth=width-insets.left-insets.right-distance('left')-distance('right');
+ const catalogWidth=Math.max(0,Math.min(448,width*0.92,railWidth));
  const label=env.messages.notifications??en.notifications;
  // `left` and `right` are physical, as in Sonner. The layer always lays out left to right, so start and end on the rail are the physical left and right whatever the provider or the OS says (React Native swaps `left` and `right` themselves under an RTL OS). The capsule sets the provider's direction on its own row.
  return <View testID={testID} pointerEvents='box-none' style={[StyleSheet.absoluteFill,styles.layer]}>
   <View pointerEvents='box-none' accessibilityLabel={label} style={[styles.rail,{top:insets.top+distance('top'),bottom:insets.bottom+distance('bottom'),start:insets.left+distance('left'),end:insets.right+distance('right'),alignItems:edge.x==='center'?'center':edge.x==='left'?'flex-start':'flex-end'}]}>
    {mounted.map(entry=>{const index=rank.get(entry.key)??-1,hidden=index<0||index>=visible;
-    return <Card key={entry.key} entry={entry} front={index===0} hidden={hidden} interactive={!hidden&&!entry.leaving&&(index===0||open)} lift={edge.lift} gap={gap} visible={visible} reduce={env.reducedMotion} left={directions.includes('left')} right={directions.includes('right')} up={directions.includes('top')} down={directions.includes('bottom')} narrow={narrow} testID={testID} stack={stack} expanded={expanded} held={held} report={report} hold={hold}/>;})}
+    return <Card key={entry.key} entry={entry} front={index===0} hidden={hidden} interactive={!hidden&&!entry.leaving&&(index===0||open)} lift={edge.lift} gap={gap} visible={visible} reduce={env.reducedMotion} left={directions.includes('left')} right={directions.includes('right')} up={directions.includes('top')} down={directions.includes('bottom')} narrow={narrow} catalogWidth={catalogWidth} testID={testID} stack={stack} expanded={expanded} held={held} report={report} hold={hold}/>;})}
   </View>
  </View>;
 }
@@ -304,4 +309,6 @@ const styles=StyleSheet.create({
  narrow:{maxWidth:'100%'},
  wide:{maxWidth:TOAST_WIDTH},
  bare:{backgroundColor:'transparent',boxShadow:undefined,borderWidth:0},
+ // The moving card contributes two points of border on each edge to the 52pt pill.
+ pillContent:{minHeight:48},
 });

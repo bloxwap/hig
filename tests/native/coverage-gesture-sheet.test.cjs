@@ -742,10 +742,10 @@ describe('backdrop-blur-view and sheet-header-glow coverage',()=>{
   expect(insets).toEqual([8,0]);
   const gradients=root.root.findAllByType(LinearGradient);
   const rects=root.root.findAllByType(Rect);
-  expect(gradients).toHaveLength(2);
-  expect(gradients[0].props.id).not.toBe(gradients[1].props.id);
-  expect(rects[0].props.fill).toBe(`url(#${gradients[0].props.id})`);
-  expect(rects[1].props.fill).toBe(`url(#${gradients[1].props.id})`);
+  expect(gradients).toHaveLength(4);
+  expect(new Set(gradients.map(g=>g.props.id)).size).toBe(4);
+  expect(rects).toHaveLength(4);
+  for(let i=0;i<4;i++)expect(rects[i].props.fill).toBe(`url(#${gradients[i].props.id})`);
  });
 
  it('toggles Android hardware texture only while traveling and hides parked closed inline sheets with opacity 0',()=>{

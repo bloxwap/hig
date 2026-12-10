@@ -1,7 +1,7 @@
 "use client";
 import React,{useMemo} from 'react';
 import * as en from '@bloxwap/hig/contracts/messages';
-import {QR_QUIET_ZONE,qrCodeGeometry,qrFrame,type QRErrorCorrection} from '@bloxwap/hig/contracts/qr';
+import {QR_QUIET_ZONE,qrCodeGeometry,qrFrame,qrTileAttributes,type QRErrorCorrection} from '@bloxwap/hig/contracts/qr';
 import {useMessageOverrides} from './provider.js';
 export type {QRErrorCorrection} from '@bloxwap/hig/contracts/qr';
 export interface QRCodeProps extends Omit<React.HTMLAttributes<HTMLSpanElement>,'children'|'color'> {
@@ -19,6 +19,8 @@ export interface QRCodeProps extends Omit<React.HTMLAttributes<HTMLSpanElement>,
  background?:string;
  /** Clear modules kept on every side, inside `size`; default 4, the margin scanners expect. Pass 0 only where the host keeps that margin itself. */
  quietZone?:number;
+ /** Painted margin around the symbol, in modules within the quiet zone. Setting it gives the tile concentric corners with the finder rings. */
+ tilePadding?:number;
  /** Accessible name. Defaults to the built-in “QR code”. */
  label?:string;
  /** Hides the code from assistive technology, for a host that names it on an element of its own. */
@@ -34,7 +36,7 @@ const percent=(fraction:number)=>`${Math.round(fraction*1e6)/1e4}%`;
  * The arena is an HTML box over the SVG, not a `foreignObject` inside it: WebKit paints positioned, transformed or
  * translucent content of a `foreignObject` at the SVG's corner, where it would cover a finder pattern.
  */
-export function QRCode({value,size=196,arena,errorCorrection,color,background,quietZone=QR_QUIET_ZONE,label,decorative=false,className,style,...rest}:QRCodeProps){
+export function QRCode({value,size=196,arena,errorCorrection,color,background,quietZone=QR_QUIET_ZONE,tilePadding,label,decorative=false,className,style,...rest}:QRCodeProps){
  const messages=useMessageOverrides();const withArena=drawn(arena);
  const geometry=useMemo(()=>qrCodeGeometry(value,{errorCorrection,arena:withArena}),[value,errorCorrection,withArena]);
  const frame=useMemo(()=>geometry?qrFrame(geometry,size,quietZone):null,[geometry,size,quietZone]);
@@ -44,7 +46,7 @@ export function QRCode({value,size=196,arena,errorCorrection,color,background,qu
  const boxStyle=box?{left:percent(box.inset),top:percent(box.inset),width:percent(box.extent),height:percent(box.extent),borderRadius:percent(box.radius/box.size)}:undefined;
  return <span {...rest} className={`hig-qr-code${className?` ${className}`:''}`} style={{'--hig-qr-code-size':`${size}px`,...style} as React.CSSProperties} role={named?'img':undefined} aria-label={named?label??messages.qrCode??en.qrCode:undefined} aria-hidden={named?undefined:true} data-empty={geometry?undefined:''}>
   <svg aria-hidden='true' focusable='false' width={size} height={size} viewBox={frame?.viewBox}>
-   {tile&&frame&&<rect x={-frame.quietZone} y={-frame.quietZone} width={frame.span} height={frame.span} rx={frame.tileRadius} style={{fill:tile}}/>}
+   {tile&&frame&&<rect {...qrTileAttributes(frame,tilePadding)} style={{fill:tile}}/>}
    {geometry&&<path d={geometry.path} style={{fill:color??'var(--hig-text,currentColor)'}}/>}
   </svg>
   {box&&<span className='hig-qr-code-arena' style={boxStyle}>{typeof arena==='string'?<img className='hig-qr-code-image' src={arena} alt='' draggable={false}/>:arena}</span>}

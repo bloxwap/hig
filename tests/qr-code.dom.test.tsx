@@ -54,6 +54,14 @@ describe('QRCode',()=>{
   view.rerender(<QRCode value={eth} background='none' quietZone={0}/>);
   expect(svg.querySelector('rect')).toBeNull();expect(svg.getAttribute('viewBox')).toBe('0 0 29 29');
   view.rerender(<QRCode value={eth} background='transparent' quietZone={-1}/>);expect(svg.querySelector('rect')).toBeNull();expect(svg.getAttribute('viewBox')).toBe('0 0 29 29');
+  // Explicit tilePadding paints concentric corners clamped to [0, quietZone]; NaN falls back to the full quiet zone.
+  view.rerender(<QRCode value={eth} quietZone={4} tilePadding={2}/>);
+  expect(svg.querySelector('rect')!.getAttribute('x')).toBe('-2');
+  expect(svg.querySelector('rect')!.getAttribute('width')).toBe('33');
+  expect(svg.querySelector('rect')!.getAttribute('rx')).toBe('3.75');
+  view.rerender(<QRCode value={eth} quietZone={4} tilePadding={NaN}/>);
+  expect(svg.querySelector('rect')!.getAttribute('x')).toBe('-4');
+  expect(svg.querySelector('rect')!.getAttribute('rx')).toBe('2');
  });
  it('uses high error correction and clears the centre when an arena image is shown',()=>{
   const view=render(<QRCode value={eth} arena='/eth.png' quietZone={0} background='none'/>);

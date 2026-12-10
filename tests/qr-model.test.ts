@@ -5,7 +5,7 @@ import {createRequire} from 'node:module';
 import {pathToFileURL} from 'node:url';
 import {describe,expect,it} from 'vitest';
 import sharp from 'sharp';
-import {QRCapacityError,QR_QUIET_ZONE,encodeQR,qrAlignmentCentres,qrArenaSize,qrCodeGeometry,qrErrorCorrection,qrErrorCorrectionCodewords,qrFormatBits,qrFrame,qrGeometry,qrMaskAt,qrMode,qrPenalty,qrRows,qrUtf8,qrVersionBits,type QRErrorCorrection,type QRMatrix} from '../packages/hig/contracts/src/qr';
+import {QRCapacityError,QR_QUIET_ZONE,encodeQR,qrAlignmentCentres,qrArenaSize,qrCodeGeometry,qrErrorCorrection,qrErrorCorrectionCodewords,qrFormatBits,qrFrame,qrGeometry,qrMaskAt,qrMode,qrPenalty,qrRows,qrTileAttributes,qrUtf8,qrVersionBits,type QRErrorCorrection,type QRMatrix} from '../packages/hig/contracts/src/qr';
 const require=createRequire(import.meta.url);
 // `qr` is the reference encoder and decoder, a development dependency of this workspace only.
 const {encodeQR:reference}=await import(pathToFileURL(require.resolve('qr')).href) as {encodeQR:(text:string,output:'raw',options:{ecc?:QRErrorCorrection;version?:number;mask?:number;encoding?:'numeric'|'alphanumeric'|'byte';border:number;scale:number})=>boolean[][]};
@@ -337,5 +337,11 @@ describe('QR drawing geometry',()=>{
   for(const edge of [0,1,64,4096]){const box=qrFrame(cleared,edge,4).arena!;expect([box.inset,box.extent]).toEqual([15.5/37,6/37]);expect(box.left).toBeCloseTo(box.inset*edge,9);expect(box.edge).toBeCloseTo(box.extent*edge,9);}
   // Every version's box is centred, and never reaches a finder pattern or the timing patterns' crossing.
   for(let version=1;version<=40;version++){const size=17+4*version,arena=qrArenaSize(size),origin=(size-arena)/2;expect(Number.isInteger(origin),`version ${version}`).toBe(true);expect(origin,`version ${version}`).toBeGreaterThanOrEqual(8);expect(arena%2).toBe(1);expect(arena/size).toBeLessThanOrEqual(0.3);}
+  const frame=qrFrame(geometry,196);
+  expect(qrTileAttributes(frame)).toEqual({x:-4,y:-4,width:37,height:37,rx:2});
+  expect(qrTileAttributes(frame,Number.NaN)).toEqual({x:-4,y:-4,width:37,height:37,rx:2});
+  expect(qrTileAttributes(frame,2)).toEqual({x:-2,y:-2,width:33,height:33,rx:3.75});
+  expect(qrTileAttributes(frame,-1)).toEqual({x:-0,y:-0,width:29,height:29,rx:1.75});
+  expect(qrTileAttributes(frame,10)).toEqual({x:-4,y:-4,width:37,height:37,rx:5.75});
  });
 });

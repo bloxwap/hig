@@ -3257,7 +3257,7 @@
       "api": {
         "react": {
           "entry": "qr-code",
-          "signature": "export declare function QRCode({ value, size, arena, errorCorrection, color, background, quietZone, label, decorative, className, style, ...rest }: QRCodeProps): React.JSX.Element;"
+          "signature": "export declare function QRCode({ value, size, arena, errorCorrection, color, background, quietZone, tilePadding, label, decorative, className, style, ...rest }: QRCodeProps): React.JSX.Element;"
         },
         "native": {
           "entry": "qr-code",
@@ -4056,7 +4056,7 @@
         },
         "native": {
           "entry": "trade-history-detail-block",
-          "signature": "export declare function TradeHistoryDetailBlock({ labels, name, icon, symbol, side, leverage, leverageNote, pnl, pnlOptions, pnlPercent, percentOptions, entry, exit, priceOptions, details, note, badge, summaryRef, summaryBackground, actions, onBack, headerAction, stickyHeader, stickyHeaderBackground, scrollComponent, testID }: TradeHistoryDetailBlockProps): React.JSX.Element;"
+          "signature": "export declare function TradeHistoryDetailBlock({ labels, name, icon, iconOverflow, symbol, side, leverage, leverageNote, pnl, pnlOptions, pnlPercent, percentOptions, entry, exit, priceOptions, details, note, badge, summaryRef, summaryBackground, actions, onBack, headerAction, stickyHeader, stickyHeaderBackground, scrollComponent, testID }: TradeHistoryDetailBlockProps): React.JSX.Element;"
         }
       }
     },

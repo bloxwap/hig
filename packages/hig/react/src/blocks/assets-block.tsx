@@ -30,8 +30,12 @@ export interface AssetItem {
  detail?:string;
  /** Round artwork: an image URL or a host element. Without it the row shows the first letters of the symbol. */
  icon?:string|React.ReactElement;
+ /** Let a host icon draw badges outside its round disc. URL images and initials keep their round crop. */
+ iconOverflow?:'visible';
  /** The trailing signal disc. `null` draws an empty disc, for a market with no signal yet; leave it out to draw no disc. */
  signal?:AssetSignal|null;
+ /** Host artwork drawn in the signal disc's place, such as a model's own mark. `signal` still files the market under Trend and names its state; this only changes what the disc draws. */
+ signalMark?:React.ReactElement|null;
  /** The viewer holds an open position in this market, so it shows under Positions. */
  position?:boolean;
  /** Host content on the trailing edge, before the signal disc, such as the live result of the viewer's open position. It is drawn only (it sits inside the row button, hidden from assistive technology); the row reads `trailingLabel` for it. */
@@ -143,10 +147,10 @@ const MarketRow=React.memo(function MarketRow({asset,selected,active,signalLabel
  asset:AssetItem;selected:boolean;active:boolean;signalLabel?:string;onSelect:AssetsBlockProps['onSelect'];
 }){
  const second=secondLine(asset);
- const signal=asset.signal===undefined?null:<span className='hig-assets-signal' data-signal={asset.signal??undefined}>{asset.signal?signalIcons[asset.signal]:null}</span>;
+ const signal=asset.signalMark!=null?<span className='hig-assets-signal' data-mark=''>{asset.signalMark}</span>:asset.signal===undefined?null:<span className='hig-assets-signal' data-signal={asset.signal??undefined}>{asset.signal?signalIcons[asset.signal]:null}</span>;
  const name=rowName(asset,second,signalLabel);
  return <button type='button' className='hig-assets-row' data-asset-id={asset.id} data-active={active||undefined} aria-label={name} aria-current={selected||undefined} disabled={asset.disabled} onClick={()=>onSelect(asset)}>
-  <span className='hig-assets-icon' aria-hidden='true'>{typeof asset.icon==='string'?<img src={asset.icon} alt=''/>:asset.icon??asset.symbol.slice(0,4)}</span>
+  <span className='hig-assets-icon' aria-hidden='true' style={React.isValidElement(asset.icon)&&asset.iconOverflow?{overflow:asset.iconOverflow}:undefined}>{typeof asset.icon==='string'?<img src={asset.icon} alt=''/>:asset.icon??asset.symbol.slice(0,4)}</span>
   <span className='hig-assets-text' aria-hidden='true'><strong>{asset.name}</strong><span>{second}</span></span>
   {asset.trailing!=null&&asset.trailing!==false?<span className='hig-assets-trailing' aria-hidden='true'>{asset.trailing}</span>:null}
   {signal}
