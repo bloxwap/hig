@@ -9,7 +9,6 @@ import {
   SearchDialogIcon, SearchDialogInput, SearchDialogList, SearchDialogOverlay,
   type SharedProps,
 } from 'fumadocs-ui/components/dialog/search';
-import {loadSearchMarkup} from './search-result-markup';
 import { asset } from '@/lib/site';
 
 export default function StaticSearch(props: SharedProps) {
@@ -42,7 +41,7 @@ export default function StaticSearch(props: SharedProps) {
       requests.current.set(id,{resolve,reject});
       worker.current!.postMessage({id,query,from:asset('/search.json')} satisfies SearchRequest);
     });
-    return Promise.all([results,loadSearchMarkup()]).then(([items])=>items);
+    return results;
   },[stop]);
   const { search, onSearchChange, isLoading, data, error } = useSearch(run,{delayMs:150});
   return <SearchDialog search={search} onSearchChange={onSearchChange} isLoading={isLoading} {...props}>

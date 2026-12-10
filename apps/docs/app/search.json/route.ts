@@ -1,37 +1,38 @@
-import { createFromSource } from 'fumadocs-core/search/server';
+import { createSearchAPI } from 'fumadocs-core/search/server';
 import { source } from '@/lib/source';
+import catalog from '@/src/content.json';
+import groups from '@/src/component-groups.json';
 
 export const dynamic = 'force-static';
-export const { staticGET: GET } = createFromSource(source, {
+
+const families = new Map(catalog.catalog.map(entry => [entry.route, entry.family]));
+const familyTitles = new Map(groups.map(group => [group.family, group.title]));
+const aliases: Record<string, string> = {
+  catalog: 'components widgets ui library',
+  'guides/components/blocks': 'block patterns',
+  'guides/components/financial-data': 'metrics numbers tables precision',
+  'guides/components/chart': 'charts graphs',
+  'guides/components/status': 'notifications alerts',
+  'components/toast': 'notification snackbar',
+  'components/dialog': 'modal',
+  'components/assets-block': 'holdings portfolio balances',
+};
+
+export const { staticGET: GET } = createSearchAPI('simple', {
   language: 'english',
-  // The dialog ranks by relevance and never orders by a document field.
   sort: { enabled: false },
-  buildIndex(page) {
-    const raw = page.data.structuredData;
-    const isComponentPage = page.url.startsWith('/docs/components/');
-    // Merge consecutive text chunks under the same heading so each section is one index document
-    // instead of one document per paragraph or table cell, and skip generated TS signatures on component pages.
-    const merged: { heading: string | undefined; content: string }[] = [];
-    for (const item of raw.contents) {
-      if (isComponentPage && (item.heading === 'api-reference' || item.heading === 'react-native-api')) continue;
-      const text = item.content.trim();
-      if (!text) continue;
-      const previous = merged[merged.length - 1];
-      if (previous && previous.heading === item.heading) {
-        previous.content += ' ' + text;
-      } else {
-        merged.push({ heading: item.heading, content: text });
-      }
-    }
+  indexes: () => source.getPages().map(page => {
+    const route = page.slugs.join('/');
+    const family = families.get(route);
+    const title = page.data.title;
+    const slugWords = (page.slugs.at(-1) ?? '').replaceAll('-', ' ');
+    const overview = groups.find(group => route === `guides/components/${group.family}`);
     return {
-      title: page.data.title ?? page.slugs.at(-1) ?? 'HIG',
-      description: page.data.description,
+      title,
       url: page.url,
-      id: page.url,
-      structuredData: {
-        headings: raw.headings,
-        contents: merged,
-      },
+      breadcrumbs: family ? [familyTitles.get(family) ?? family] : undefined,
+      keywords: [slugWords, aliases[route], overview?.description].filter(Boolean).join(' '),
+      content: '',
     };
-  },
+  }),
 });

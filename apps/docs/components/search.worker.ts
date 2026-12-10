@@ -7,7 +7,19 @@ export type SearchReply = {id:number; results:SortedResult[]} | {id:number; erro
 async function answer({id,query,from}:SearchRequest){
   let reply:SearchReply;
   try {
-    const results=await staticClient({from}).search(query);
+    const terms = query.trim().split(/\s+/);
+    const specific = terms.filter(term => !/^(components?|widgets?)$/i.test(term));
+    const phrase = (specific.length ? specific : terms).join(' ');
+    const results = await staticClient({
+      from,
+      search: {
+        properties: ['title', 'keywords'],
+        boost: {title: 6},
+        threshold: 0,
+        tolerance: 0,
+        limit: 8,
+      },
+    }).search(phrase);
     reply={id,results:waiting?[]:results};
   } catch(error) {
     reply={id,error:error instanceof Error?error.message:String(error)};
