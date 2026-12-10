@@ -1,6 +1,11 @@
-import React,{useState} from 'react';
-import {Dimensions,FlatList,ScrollView,View,VirtualizedList,type FlatListProps,type ScrollViewProps} from 'react-native';
+import React,{useCallback,useMemo,useState} from 'react';
+import {Dimensions,FlatList,ScrollView,View,VirtualizedList,type FlatListProps,type LayoutChangeEvent,type ScrollViewProps} from 'react-native';
 import {StickyHeaderSlot,useStickyHeaderScroll} from './sticky-header.js';
+
+const listStyle={flexGrow:1,flexShrink:1,minHeight:0} as const;
+const listContentStyle={paddingBottom:16} as const;
+const listHeaderComponentStyle={flexDirection:'row'} as const;
+const stickyIndices=[0];
 
 // Native ScrollView exposes the orientation of the nearest scroller. Keep inline scrolling for adapters that omit this context.
 type ScrollParent={horizontal:boolean}|null;
@@ -38,11 +43,15 @@ export function PickerFlatList<T>({listComponent:List=FlatList,scrollComponent:S
  const {scrolled,onScroll,scrollEventThrottle}=useStickyHeaderScroll();
  const [viewport,setViewport]=useState(0);
  const size=Math.max(rowHeight,viewport||Dimensions.get('window').height);
- return <List {...listProps} testID={testID} style={{flexGrow:1,flexShrink:1,minHeight:0}}
-  showsVerticalScrollIndicator={false} showsHorizontalScrollIndicator={false} contentContainerStyle={{paddingBottom:16}}
-  stickyHeaderIndices={sticky?[0]:undefined} onScroll={sticky?onScroll:undefined} scrollEventThrottle={scrollEventThrottle}
-  onLayout={event=>setViewport(event.nativeEvent.layout.height)} initialNumToRender={Math.ceil(size/rowHeight)+4}
+ const onLayout=useCallback((event:LayoutChangeEvent)=>{
+  setViewport(event.nativeEvent.layout.height);
+ },[]);
+ const renderScrollComponent=useMemo(()=>Scroll?(props:ScrollViewProps)=><Scroll {...props}/>:undefined,[Scroll]);
+ return <List {...listProps} testID={testID} style={listStyle}
+  showsVerticalScrollIndicator={false} showsHorizontalScrollIndicator={false} contentContainerStyle={listContentStyle}
+  stickyHeaderIndices={sticky?stickyIndices:undefined} onScroll={sticky?onScroll:undefined} scrollEventThrottle={scrollEventThrottle}
+  onLayout={onLayout} initialNumToRender={Math.ceil(size/rowHeight)+4}
   windowSize={1+8*rowHeight/size} maxToRenderPerBatch={4}
-  renderScrollComponent={Scroll?props=><Scroll {...props}/>:undefined}
-  ListHeaderComponentStyle={{flexDirection:'row'}} ListHeaderComponent={!header?null:sticky?<StickyHeaderSlot header={header} pinned={pinned} headerTestID={headerTestID} horizontalInset={inset} background={background} scrolled={scrolled}/>:<View style={{flexGrow:1,direction,paddingHorizontal:inset,paddingTop:16}}>{header}</View>} />;
+  renderScrollComponent={renderScrollComponent}
+  ListHeaderComponentStyle={listHeaderComponentStyle} ListHeaderComponent={!header?null:sticky?<StickyHeaderSlot header={header} pinned={pinned} headerTestID={headerTestID} horizontalInset={inset} background={background} scrolled={scrolled}/>:<View style={{flexGrow:1,direction,paddingHorizontal:inset,paddingTop:16}}>{header}</View>} />;
 }

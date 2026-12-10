@@ -375,7 +375,8 @@ it('backdropOpacity=0 registers 0 backdrop useAnimatedStyle worklets',()=>{
  });
  expect(all(root.root,'sheet-backdrop')).toHaveLength(0);
  expect(mockPerf.animatedStyles).toHaveLength(1);
- expect(mockPerf.animatedStyles.filter(fn=>'opacity' in fn())).toHaveLength(0);
+ // Only the surface transform/visibility worklet is registered; zero backdrop-only opacity worklets exist.
+ expect(mockPerf.animatedStyles.filter(fn=>'opacity' in fn()&&!('transform' in fn()))).toHaveLength(0);
 });
 
 it('10 open/close cycles leave 0 pending RAFs, 0 BackHandler/Keyboard listeners, and 0 host layers',()=>{

@@ -47,8 +47,8 @@ describe('AltimeterChart overlay color calculation',()=>{
   const base=provider.colorTable('srgb');
   const spy=jest.spyOn(provider,'useColors');
 
-  // Non-hex color -> channels returns null, falls back to {color: mark, opacity: 1}
-  spy.mockReturnValue({...base,nested:'rgb(10,20,30)',background:'#111111'});
+  // Non-hex color -> channels returns null, falls back to {color: mark, opacity: 1} and non-hex ladder color passes through
+  spy.mockReturnValue({...base,nested:'rgb(10,20,30)',muted:'rgb(100,110,120)',background:'#111111'});
   mount({price:100},true);
   frame(1000);
   act(()=>root.unmount());root=null;
@@ -224,7 +224,8 @@ describe('AltimeterChart space flipping, soft motion blur, and UI-thread frame c
   frame(1250);
 
   // Jump > 40*spacing (0.40) from anchor 100 to 100.60 so it flips ONCE to space 1 and stays on space 1, then advance 10s so live becomes [false, true]
-  act(()=>root.update(renderBlur({price:100.60,targets:[]})));
+  const space1Targets=[{id:'t1',price:100.61,label:'Target'}];
+  act(()=>root.update(renderBlur({price:100.60,targets:space1Targets})));
   let now=1300;
   for(let i=0;i<360;i++){
    now+=33;
@@ -234,16 +235,18 @@ describe('AltimeterChart space flipping, soft motion blur, and UI-thread frame c
   // Nudge price slightly on space 1 so y1 also changes on the UI tick
   now+=33;
   jest.setSystemTime(5_000_000+now);
-  act(()=>root.update(renderBlur({price:100.62,targets:[]})));
+  act(()=>root.update(renderBlur({price:100.62,targets:space1Targets})));
   frame(now);
   now+=150;
   jest.setSystemTime(5_000_000+now);
-  // Tick on space 1 (live[0]=false, live[1]=true, x1 and y1 both update, ladderSpace=1 -> y1.value)
+  // Tick on space 1 (live[0]=false, live[1]=true, x1 and y1 both update, ladderSpace=1 -> y1.value, labelStage.space=1)
   act(()=>tick({timestamp:90_000+now,timeSincePreviousFrame:8}));
-  // Repeat at exact same timestamp/price so x1===to.x and y1===to.y
-  act(()=>tick({timestamp:90_000+now,timeSincePreviousFrame:8}));
+  // Repeat at exact same timestamp/price and run past 15 frames so wallLeadFrame%15===0 re-samples with unchanged lead
+  for(let k=0;k<16;k++){
+   act(()=>tick({timestamp:90_000+now,timeSincePreviousFrame:8}));
+  }
   // Re-render to evaluate LadderGhostLayer animated style on space 1 (ladderSpace===1 -> y1.value)
-  act(()=>root.update(renderBlur({price:100.62,targets:[]})));
+  act(()=>root.update(renderBlur({price:100.62,targets:space1Targets})));
  });
 });
 

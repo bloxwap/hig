@@ -140,6 +140,7 @@ export const GestureSheetScrollView=React.forwardRef<React.ComponentRef<typeof R
  listenerRef.current=listener;
  const notifyScroll=useCallback((nativeEvent:unknown)=>listenerRef.current?.({nativeEvent,timeStamp:Date.now()}),[]);
  const hasListener=!!listener;
+ const lastJsScrollAt=useSharedValue(0),lastJsScrolled=useSharedValue(false);
  const onScroll=useAnimatedScrollHandler(event=>{
   'worklet';
   // React Native calls this synchronously from the platform's scroll callback, often in the middle of a mount that resizes
@@ -158,7 +159,15 @@ export const GestureSheetScrollView=React.forwardRef<React.ComponentRef<typeof R
    // it as a scroll and hand the drag over, the sheet would jump to its top, and the two would trade the drag every frame.
    if(!atTop.value){const hold=held.value;if(Number.isFinite(hold)&&Math.abs(raw-hold)>0.5)scrollTo(scroller,0,hold,false);return;}
    held.value=y;scrollY.value=y;
-   if(hasListener)runOnJS(notifyScroll)(event);
+   if(hasListener){
+    const crossedTop=(y>0.5)!==lastJsScrolled.value;
+    const now=Date.now();
+    if(crossedTop||now-lastJsScrollAt.value>=32){
+     lastJsScrolled.value=y>0.5;
+     lastJsScrollAt.value=now;
+     runOnJS(notifyScroll)(event);
+    }
+   }
   }catch(error){
    try{runOnJS(reportScrollWorkletError)(String((error as {message?:unknown})?.message??error));}catch{/* Reporting must not throw either. */}
   }
@@ -200,6 +209,15 @@ function Surface({open,onOpenChange,title,description,children,contentMode='defa
  // Layout the JS side needs: the room under the top inset sizes the content box. It changes on rotation and when Android resizes the window for the keyboard, not while the sheet moves.
  const [room,setRoom]=useState(()=>Math.max(0,(hostHeight??0)-top));
  const roomRef=useRef(room);
+ // Cache the sheet surface in an Android hardware texture only while traveling; holding it permanently wastes
+ // ~15 MB VRAM per sheet and forces full-sheet FBO re-rasterization on every 120 Hz scroll frame.
+ const [inFlight,setInFlight]=useState(false);
+ const inFlightRef=useRef(false);
+ const setAndroidLayer=useCallback((next:boolean)=>{
+  if(Platform.OS!=='android'||inFlightRef.current===next)return;
+  inFlightRef.current=next;
+  setInFlight(next);
+ },[]);
  const resolvedPoints=snapPoints??EMPTY_SNAP_POINTS;
  const roomValue=useSharedValue(room),contentHeight=useSharedValue(0),position=useSharedValue(OFFSCREEN),dragStart=useSharedValue(0),rebase=useSharedValue(0),scrolled=useSharedValue(false),dragging=useSharedValue(false),closing=useSharedValue(false),shown=useSharedValue(open),keyboard=useSharedValue(0),kick=useSharedValue(0);
  const points=useSharedValue<readonly SheetSnapPoint[]>(resolvedPoints),dynamic=useSharedValue(enableDynamicSizing),ceiling=useSharedValue(maxDynamicContentSize??0),canDismiss=useSharedValue(dismissible),reduce=useSharedValue(reducedMotion);
@@ -234,9 +252,10 @@ function Surface({open,onOpenChange,title,description,children,contentMode='defa
  },[scrollers,scrollY]);
  const reported=useRef(-1);
  const settled=useCallback((index:number)=>{
+  setAndroidLayer(false);
   if(!latest.current.open||reported.current===index)return;
   reported.current=index;latest.current.onChange?.(index);
- },[]);
+ },[setAndroidLayer]);
  const requested=useRef(false),requestFrame=useRef<number|null>(null);
  const clearRequestFrame=useCallback(()=>{
   if(requestFrame.current!==null){cancelAnimationFrame(requestFrame.current);requestFrame.current=null;}
@@ -251,6 +270,7 @@ function Surface({open,onOpenChange,title,description,children,contentMode='defa
  // An inline sheet first mounts closed. Only a sheet that was shown can be dismissed.
  const presented=useRef(open),closeFrame=useRef<number|null>(null),kickCount=useRef(0);
  const finishClose=useCallback(()=>{
+  setAndroidLayer(false);
   // One frame for a host that answers `onOpenChange(false)` asynchronously, then: still open means the dismissal was rejected and the sheet returns to its detent.
   if(closeFrame.current!==null)cancelAnimationFrame(closeFrame.current);
   closeFrame.current=requestAnimationFrame(()=>{
@@ -260,7 +280,7 @@ function Surface({open,onOpenChange,title,description,children,contentMode='defa
    presented.current=false;reported.current=-1;
    focusOn(latest.current.returnFocusRef?.current??null);latest.current.onDismiss?.();latest.current.onClosed();
   });
- },[closing,kick]);
+ },[closing,kick,setAndroidLayer]);
  useEffect(()=>()=>{
   clearRequestFrame();
   if(closeFrame.current!==null)cancelAnimationFrame(closeFrame.current);
@@ -334,13 +354,19 @@ function Surface({open,onOpenChange,title,description,children,contentMode='defa
   }
   // Anything else supersedes a wait that was still running.
   if(primed.value!==0){primed.value=0;launch.value+=1;}
-  if(closes){closing.value=true;position.value=withTiming(target,motion,finished=>{'worklet';if(finished)runOnJS(finishClose)();});return;}
+  if(closes){
+   closing.value=true;
+   runOnJS(setAndroidLayer)(true);
+   position.value=withTiming(target,motion,finished=>{'worklet';if(finished)runOnJS(finishClose)();});
+   return;
+  }
   closing.value=false;
   const index=next.index;active.value=index;
+  runOnJS(setAndroidLayer)(true);
   position.value=withTiming(target,motion,finished=>{'worklet';if(finished)runOnJS(settled)(index);});
  });
  const pan=useMemo(()=>Gesture.Pan().activeOffsetY([-6,6]).failOffsetX([-28,28])
-  .onStart(()=>{'worklet';cancelAnimation(position);dragStart.value=position.value;rebase.value=0;scrolled.value=false;dragging.value=true;closing.value=false;primed.value=0;launch.value+=1;})
+  .onStart(()=>{'worklet';cancelAnimation(position);dragStart.value=position.value;rebase.value=0;scrolled.value=false;dragging.value=true;closing.value=false;primed.value=0;launch.value+=1;runOnJS(setAndroidLayer)(true);})
   .onChange(event=>{
    'worklet';
    const list=positions.value;if(list.length===0)return;
@@ -353,7 +379,7 @@ function Surface({open,onOpenChange,title,description,children,contentMode='defa
   .onEnd((event,success)=>{
    'worklet';
    dragging.value=false;
-   const list=positions.value;if(list.length===0)return;
+   const list=positions.value;if(list.length===0){runOnJS(setAndroidLayer)(false);return;}
    const space=roomValue.value;
    const motion={...gestureSheetTravel,reduceMotion:reduce.value?ReduceMotion.Always:ReduceMotion.System};
    if(!shown.value){closing.value=true;position.value=withTiming(space,motion,finished=>{'worklet';if(finished)runOnJS(finishClose)();});return;}
@@ -362,11 +388,19 @@ function Surface({open,onOpenChange,title,description,children,contentMode='defa
    const index=list.length-1-target;active.value=index;
    position.value=withTiming(list[target],motion,finished=>{'worklet';if(finished)runOnJS(settled)(index);});
   })
-  .onFinalize(()=>{'worklet';dragging.value=false;}),[]);
+  .onFinalize(()=>{'worklet';dragging.value=false;}),[setAndroidLayer]);
  const scroll=useMemo<ScrollValue>(()=>({pan,scrollY,attachScroller,atTop}),[pan,scrollY,attachScroller,atTop]);
- // Only transforms and opacity change while the sheet moves, so no frame lays anything out. The sheet sits on whole device
- // pixels, in flight and at rest: its content is one texture on Android, and a texture held between pixels is drawn soft.
- const surfaceStyle=useAnimatedStyle(()=>{'worklet';return {transform:[{translateY:Math.round(Math.max(0,position.value-keyboard.value)*pixel)/pixel}]};});
+ // Only transforms and opacity change while the sheet moves, so no frame lays anything out. Hide fully parked
+ // closed inline sheets with opacity 0 so CoreAnimation (backboardd) and Android HWUI prune their subtrees at 120 Hz.
+ const surfaceStyle=useAnimatedStyle(()=>{
+  'worklet';
+  const space=roomValue.value;
+  const parkedClosed=!shown.value&&!dragging.value&&space>0&&position.value>=space-0.5;
+  return {
+   opacity:parkedClosed?0:1,
+   transform:[{translateY:Math.round(Math.max(0,position.value-keyboard.value)*pixel)/pixel}],
+  };
+ });
  const applyRoom=useCallback((next:number)=>{
   if(roomRef.current===next)return;
   roomRef.current=next;roomValue.value=next;setRoom(next);
@@ -405,7 +439,7 @@ function Surface({open,onOpenChange,title,description,children,contentMode='defa
  return <View testID={id('')} pointerEvents={open?'box-none':'none'} style={StyleSheet.absoluteFill} onLayout={onRoom}>
   {backdropOpacity>0?<SheetBackdrop testID={id('backdrop')} open={open} visible={backdropVisible} dismissible={dismissible} opacity={backdropOpacity} positions={positions} roomValue={roomValue} position={position} onPress={requestClose}/>:null}
   <GestureDetector gesture={pan}>
-   <Reanimated.View testID={id('surface')} renderToHardwareTextureAndroid style={surfaceFrameStyle}>
+   <Reanimated.View testID={id('surface')} renderToHardwareTextureAndroid={Platform.OS==='android'&&inFlight} style={surfaceFrameStyle}>
     {hasRoom?<ScrollContext.Provider value={scroll}>
      <View onLayout={enableDynamicSizing?onContent:undefined} style={boxStyle}>
       {handle?<View testID={id('handle')} accessible={false} importantForAccessibility='no' style={styles.handle}><View style={gripStyle}/></View>:null}

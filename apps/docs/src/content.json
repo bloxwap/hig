@@ -4349,7 +4349,7 @@
         },
         "native": {
           "entry": "chart",
-          "signature": "export declare function AltimeterChart({ summary, paused, price, feed, height, priceOptions, position, targets, targetLabelInsets, degen, onTargetCross, motionBlur, motionBlurView, ...view }: AltimeterChartProps): React.JSX.Element;"
+          "signature": "export declare function AltimeterChart({ summary, paused, price, feed, height, priceOptions, position, targets, targetLabelInsets, degen, onTargetCross, motionBlur, motionBlurView, borderRadius, ...view }: AltimeterChartProps): React.JSX.Element;"
         }
       }
     },
