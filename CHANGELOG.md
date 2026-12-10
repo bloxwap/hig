@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.13.1
+
+- Add the Vibe Trade preview and a shared inset for the documentation toast gallery.
+- Rank documentation search results by page and component names, support common catalog terms, and give the sidebar search field a distinct background.
+
 ## 0.13.0
 
 - Optimize React Native 120 FPS rendering across `AltimeterChart`, `GestureSheet`, `PickerFlatList`, and `AssetsBlock`: add `borderRadius` to `AltimeterChart` (pass `0` on full-bleed screens to avoid full-screen offscreen clipping), render iOS `LadderLabel` with pre-blended `NativeText` at opacity `1`, use vertical grid columns in portrait orientation, raise `TRAIL_TILE` to `80px`, keep `motionBlurView` stably mounted with `paused` across overlay pauses, lazily mount `BurstLayer` on first crossing, mount only active trail/ladder spaces, move the 30 Hz driver off 120 Hz `requestAnimationFrame` onto `setTimeout`, skip redundant UI-driven `labelMotionUntil` React commits, and inline trail scroll / throttle `wallLead` and `labelPlaces` in the 120 Hz UI worklet. `GestureSheet` now toggles `renderToHardwareTextureAndroid` only while traveling, hides parked closed inline sheets with opacity `0`, and throttles `GestureSheetScrollView` JS scroll notifications to ~30 Hz with an immediate top-boundary bypass; `PickerFlatList` and `AssetsBlock` hoist static styles and memoize list callbacks.

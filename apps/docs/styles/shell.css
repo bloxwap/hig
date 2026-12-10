@@ -365,3 +365,18 @@ button[data-search-full] kbd {
 .copy-btn[data-state='ok'] { color:var(--hig-action); }
 .home-intro .install-platforms,.install-platforms { margin:var(--hig-space-md) auto 0;color:var(--hig-muted);font-size:.875rem;line-height:1.5; }
 @media (max-width:600px) { .install-command { gap:var(--hig-space-sm);padding-left:var(--hig-space-lg);font-size:clamp(.75rem,3.4vw,.875rem); } }
+
+/* The sidebar is already a surface, so its search field uses the next surface tone. */
+:is(#nd-sidebar, #nd-sidebar-mobile) button[data-search-full] {
+  background-color: var(--hig-nested);
+}
+
+:is(#nd-sidebar, #nd-sidebar-mobile) button[data-search-full] kbd {
+  background-color: var(--hig-surface);
+}
+
+@media (hover: hover) {
+  :is(#nd-sidebar, #nd-sidebar-mobile) button[data-search-full]:hover {
+    background-color: color-mix(in srgb, var(--hig-nested) 92%, var(--hig-text));
+  }
+}

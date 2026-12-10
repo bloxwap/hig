@@ -5,6 +5,7 @@ import {NumberReadout} from '@bloxwap/hig/react/data';
 import {InfoCard, InfoPanel, NotificationCard} from './notification-card';
 import {AppleLogo, GoogleLogo, XLogo} from './provider-logos';
 import {ClosePayoutCard} from './close-payout-card';
+import {VibeTradeCard} from './vibe-trade-card';
 import {SwingSignalCard} from './swing-signal-card';
 import {toastWidth} from './toast-layout';
 
@@ -50,6 +51,7 @@ export default function SpecializedToasts(){
  const [action,setAction]=useState('');const act=(label:string)=>({label,onClick:()=>setAction(`${label} selected (demo)`)});
  return <section aria-label="Specialized toast previews"><h2>Product toast alternatives</h2><p>Demo data and local actions. Countdown uses HIG number animation; mobile-only update states are represented with the web card.</p>
  <div style={{display:'grid',gap:28}}>
+ <Preview name="Vibe Trade">{dismiss=><VibeTradeCard shortAssets={['BTC', 'ETH']} longAssets={['SOL', 'HYPE']} onTrade={act('Trade').onClick} onClose={dismiss}/>}</Preview>
  <Preview name="Restricted jurisdiction">{dismiss=><InfoPanel tone="warning" title="Restricted jurisdiction" description="Trading is unavailable in your region." onClose={dismiss}/>}</Preview>
  <Preview name="Papertrade minimums">{dismiss=><InfoPanel tone="warning" title="Minimum $10 margin and $1,000 position (margin × leverage)." onClose={dismiss}/>}</Preview>
  <Preview name="Copy confirmation">{dismiss=><NotificationCard tone="success" icon={<Copy size={16}/>} title="Copied" onClick={dismiss}/>}</Preview>

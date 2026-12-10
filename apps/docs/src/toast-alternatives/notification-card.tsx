@@ -1,6 +1,6 @@
 "use client";
 
-import { singleRowLayout, toastWidth } from './toast-layout';
+import { dualActionShape, singleRowLayout, toastWidth } from './toast-layout';
 import type { ReactNode } from "react";
 import { AlertTriangle, Check, Info, X } from "lucide-react";
 const cn = (...values: (string | false | undefined)[]) => values.filter(Boolean).join(" ");
@@ -177,8 +177,8 @@ export function InfoCard({
       <div
         className={cn(
           // Outer radius = 18px control radius + 12px inset + 2px border (at the default root size).
-          "pointer-events-auto flex flex-col gap-3 rounded-[calc(1.875rem+2px)] border-2 bg-background/95 p-3",
-          toastWidth,
+          "pointer-events-auto flex flex-col gap-3 bg-background/95",
+          dualActionShape,
           `toast-tone toast-tone-${tone}`,
         )}
       >
