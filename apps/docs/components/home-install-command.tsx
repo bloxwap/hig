@@ -3,12 +3,13 @@
 import {useEffect, useId, useState} from 'react';
 
 export const PACKAGE = '@bloxwap/hig';
+const packages = `${PACKAGE} @bloxwap/chart`;
 
 const managers = [
-  {name: 'bun', command: `bun add ${PACKAGE}`},
-  {name: 'npm', command: `npm install ${PACKAGE}`},
-  {name: 'pnpm', command: `pnpm add ${PACKAGE}`},
-  {name: 'yarn', command: `yarn add ${PACKAGE}`},
+  {name: 'bun', command: `bun add ${packages}`},
+  {name: 'npm', command: `npm install ${packages}`},
+  {name: 'pnpm', command: `pnpm add ${packages}`},
+  {name: 'yarn', command: `yarn add ${packages}`},
 ];
 
 function CopyIcon() {
@@ -81,9 +82,8 @@ export function HomeInstallCommand() {
         {state === 'ok' ? <CheckIcon/> : <CopyIcon/>}
       </button>
     </div>
-    <span role="status" className="hig-sr-only">
+    <span role="status" className={state === 'failed' ? 'copy-failure' : 'hig-sr-only'}>
       {state === 'ok' ? 'Copied to clipboard.' : state === 'failed' ? 'Could not copy. Select the command to copy it manually.' : ''}
     </span>
-    <p className="install-platforms">React · React Native · Tokens · SSR-safe</p>
   </div>;
 }

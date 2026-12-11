@@ -1,12 +1,9 @@
 import {it,expect} from 'vitest';
-import {execFileSync} from 'node:child_process';
 import {readFileSync,readdirSync} from 'node:fs';
-import {basePath,origin} from '../apps/docs/site-config.mjs';
+import {basePath,origin,resolveSiteConfig} from '../apps/docs/site-config.mjs';
 
 function config(overrides:Record<string,string>={}){
- const env={...process.env};
- delete env.NEXT_PUBLIC_BASE_PATH;delete env.HIG_DOCS_ORIGIN;
- return JSON.parse(execFileSync(process.execPath,['--input-type=module','-e',"import {basePath,origin} from './apps/docs/site-config.mjs'; console.log(JSON.stringify({basePath,origin}))"],{env:{...env,NODE_ENV:'production',...overrides},encoding:'utf8',stdio:['ignore','pipe','pipe']}));
+ return resolveSiteConfig({NODE_ENV:'production',...overrides});
 }
 it('uses one default, with an empty development base and explicit overrides',()=>{
  expect(config()).toEqual(config({NODE_ENV:'test'}));
@@ -19,7 +16,7 @@ it('rejects malformed paths and origins before consumers run',()=>{
 });
 it('keeps deployment defaults and environment reads in the shared module',()=>{
  const defaults=config();
- const files=(dir:string):string[]=>readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.isDirectory()&&!['node_modules','.next','.source','dist','out','content'].includes(e.name)?files(`${dir}/${e.name}`):e.isFile()&&/\.(?:mjs|tsx?)$/.test(e.name)?[`${dir}/${e.name}`]:[]);
+ const files=(dir:string):string[]=>readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.isDirectory()&&!e.name.startsWith('.')&&!['node_modules','dist','out','content'].includes(e.name)?files(`${dir}/${e.name}`):e.isFile()&&/\.(?:mjs|tsx?)$/.test(e.name)?[`${dir}/${e.name}`]:[]);
  for(const file of [...files('apps/docs'),...files('scripts')].filter(f=>f!=='apps/docs/site-config.mjs')){
   const source=readFileSync(file,'utf8');
   expect(source,file).not.toContain(defaults.origin);

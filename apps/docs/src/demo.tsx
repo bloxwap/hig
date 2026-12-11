@@ -3,6 +3,7 @@ import React,{useEffect,useState,Suspense} from 'react';
 
 import {HIGProvider} from '@bloxwap/hig/react/provider';
 import {DemoFeedback,useDemoFeedback} from './demo-feedback';
+import {stateSearch} from './example-state-links';
 import {Example,type Entry} from './example-code';
 import {PreviewToaster,toastExamples} from './toast-examples';
 export interface DemoProps {route:string; catalogEntry?:Entry; title?:string}
@@ -17,9 +18,12 @@ function App({route,catalogEntry,title,Preview=Example,Flow,Renderer}:PreviewPro
   const linked=parameters.get('state');
   setDensity(parameters.get('preset')==='pro'?'compact':'comfortable');
   setPageState(linked&&catalogEntry?.states.includes(linked)?linked:'default');
-  document.title=`${title??catalogEntry?.name??'Component catalog'} · Bloxwap HIG 0.1.0`;
+  document.title=`${title??catalogEntry?.name??'Component catalog'} · Bloxwap HIG`;
  },[route,catalogEntry,title]);
- const showExample=(next:string)=>{setPageState(next);history.replaceState(null,'',next==='default'?location.pathname:`${location.pathname}?state=${next}`);};
+ const showExample=(next:string)=>{
+  setPageState(next);
+  history.replaceState(null,'',location.pathname+stateSearch(location.search,next)+location.hash);
+ };
  const preview=Flow?<Flow/>:catalogEntry&&Renderer&&<Renderer entry={catalogEntry} state={pageState} onStateChange={showExample} density={density} Preview={Preview}/>;
  return <HIGProvider density={density} feedback={sink} reducedMotion={!motion?true:undefined}>
   {preview}

@@ -48,6 +48,7 @@
 .hig-inline { display:flex;flex-wrap:wrap;align-items:center;gap:var(--hig-gap); }
 .hig-surface,.hig-dialog,.hig-select-list {border:1px solid transparent;border-radius:var(--hig-radius-xl,14px);background:var(--hig-surface);color:var(--hig-text); }
 .hig-surface { padding:var(--hig-space-xl,20px);min-width:0;overflow-wrap:anywhere; }
+.hig-code { white-space:pre-wrap;overflow-wrap:anywhere;margin:0 0 12px; }
 .hig-surface > :first-child { margin-block-start:0; }
 .hig-surface > :last-child { margin-block-end:0; }
 .hig-text { font-size:1rem;line-height:1.5; }
@@ -440,9 +441,9 @@ img.hig-avatar { object-fit:cover; }
 .hig-segment span { display:flex; justify-content:center; align-items:center; min-height:calc(var(--hig-button) - 8px); padding:2px .75rem; border-radius:9999px; color:var(--hig-muted); font-weight:500; line-height:1.5; text-align:center; overflow-wrap:anywhere; }
 .hig-segment input:focus-visible { outline:0; }
 
-/* PresetGroup: equal-width chips, `--hig-preset-columns` to a row, each at least a 44px target at any density. */
-.hig-preset-group { display:grid;grid-template-columns:repeat(var(--hig-preset-columns,1),minmax(0,1fr));gap:8px;width:100%;min-width:0; }
-.hig-preset-group > .hig-button { min-height:44px;padding-inline:8px; }
+/* PresetGroup: keep the requested column count while a chip can still fit its label and hit target. */
+.hig-preset-group { display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,max(48px,3.5rem,calc((100% + 8px) / var(--hig-preset-columns,1) - 8px))),1fr));gap:8px;width:100%;min-width:0; }
+.hig-preset-group > .hig-button { min-height:44px;padding-inline:8px;overflow-wrap:anywhere; }
 
 /* Filter: capsules in one row that scrolls sideways. The radio covers its capsule; the circle holds the option's image or an
    empty ring, and fills while a check draws in when chosen. */
@@ -531,6 +532,8 @@ img.hig-avatar { object-fit:cover; }
 
 /* Vertical address: fixed-width rows whose height sets the type size, so a column of rows can match a QR code's edge. */
 .hig-horizontal-address,.hig-vertical-address { display:inline-flex;flex-direction:column;flex:none;font-family:var(--hig-font-mono,'Bloxwap Mono',ui-monospace,monospace);font-size:calc(var(--hig-address-row,1.5em)*.9);line-height:var(--hig-address-row,1.5em);font-weight:500;letter-spacing:.04em;font-variant-numeric:tabular-nums;color:var(--hig-muted);text-align:start;white-space:pre; }
+.hig-horizontal-address,.hig-confirm-address { max-width:100%; }
+.hig-horizontal-address > [aria-hidden],.hig-confirm-address > [aria-hidden] { min-width:0;white-space:pre-wrap;overflow-wrap:anywhere; }
 .hig-horizontal-address > [aria-hidden],.hig-vertical-address > [aria-hidden] { display:flex;flex-direction:column; }
 .hig-vertical-address[data-kind='bitcoin'] { text-align:center; }
 .hig-horizontal-address [data-anchor],.hig-vertical-address [data-anchor] { font-weight:700;color:var(--hig-text); }
@@ -651,9 +654,12 @@ button.hig-swap-receive:active { opacity:.8; }
 /* From and To pickers: a wallet or address row, the search, the chain filter and the token list, 16 apart. */
 .hig-picker { display:flex;flex-direction:column;gap:16px;width:100%;min-width:0;color:var(--hig-text);line-height:1.5; }
 /* The Generate address switch is a capsule the height of the button beside it: label, then the switch. */
-.hig-picker-toggle { flex:none;justify-content:space-between;gap:12px;min-height:var(--hig-button);padding:0 12px 0 16px;border-radius:9999px;background:var(--hig-fill);font-weight:500;white-space:nowrap; }
+.hig-picker-toggle { flex:1 0 auto;justify-content:space-between;gap:12px;min-height:var(--hig-button);padding:0 12px 0 16px;border-radius:9999px;background:var(--hig-fill);font-weight:500; }
 .hig-swap-wallet { display:flex;align-items:stretch;gap:var(--hig-action-gap); }
 .hig-swap-wallet > .hig-button:not(.hig-icon-button) { flex:1; }
+/* Wrap the two full labels before either squeezes its neighbor. Keep the address input and scan action together. */
+.hig-swap-wallet:has(> .hig-picker-toggle) { flex-wrap:wrap; }
+.hig-swap-wallet:has(> .hig-picker-toggle) > .hig-button { flex-basis:max-content; }
 .hig-swap-wallet > .hig-button[aria-pressed='true'] { background:var(--hig-text);color:var(--hig-background); }
 .hig-swap-wallet > .hig-icon-button { flex:none;min-width:max(44px,var(--hig-control)); }
 .hig-swap-wallet-id { display:flex;align-items:center;gap:12px;flex:1;min-width:0;min-height:var(--hig-control);padding:8px 16px;border-radius:9999px;background:var(--hig-fill);font-weight:600;color:var(--hig-text); }
@@ -716,6 +722,9 @@ button.hig-asset-row:active,.hig-asset-row:has(> .hig-asset-row-main:active:enab
 .hig-asset-row-icon > img,.hig-reward-avatar > img,.hig-trade-avatar > img,.hig-profile-artwork > img { width:100%;height:100%;object-fit:cover; }
 .hig-asset-row-identity,.hig-asset-row-amounts,.hig-trade-row-identity,.hig-trade-row-result { display:flex;flex-direction:column;min-width:0;font-size:.875rem;line-height:1.43;color:var(--hig-muted); }
 .hig-asset-row-identity { flex:1;overflow-wrap:anywhere; }
+.hig-asset-row:not(:has(.hig-asset-row-main)),.hig-trade-row { flex-wrap:wrap; }
+.hig-asset-row > .hig-asset-row-identity { flex-basis:4em; }
+.hig-asset-row > .hig-asset-row-amounts,.hig-trade-row-result { max-width:100%;margin-inline-start:auto; }
 .hig-asset-row-amounts { flex:none;align-items:flex-end;text-align:end; }
 .hig-asset-row strong,.hig-trade-row strong { font-size:1rem;line-height:1.5;font-weight:600;color:var(--hig-text); }
 /* A tag is a caption under the figures; the trailing slot and the selected check follow them, 12px apart like the rest of the row. */
@@ -753,8 +762,10 @@ button.hig-asset-row:disabled:active { background:var(--hig-fill); }
 :is(.hig-screen-header,.hig-profile-bar)[data-sticky][data-sticky-inset] { inset-block-start:var(--hig-sticky-inset,0px);animation:none; }
 :is(.hig-screen-header,.hig-profile-bar)[data-sticky]::before { content:'';position:absolute;inset-inline:0;inset-block-end:100%;block-size:var(--hig-sticky-cover,0px);background-color:inherit;pointer-events:none; }
 .hig-account-summary { display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px; }
-.hig-account-balance { min-width:0;font-size:2rem;line-height:1.25;font-weight:600; }
+.hig-account-balance { min-width:0;max-width:100%;font-size:2rem;line-height:1.25;font-weight:600; }
 .hig-account-assets { display:flex;flex-direction:column;gap:8px;margin:0;padding:0;list-style:none; }
+/* Keep oversized balances reachable without widening the page or splitting digits. */
+.hig-account-balance,.hig-reward-amount,.hig-referral-figure,.hig-trade-details dd { overflow-x:auto; }
 .hig-account-sections { display:flex;flex-direction:column;gap:24px;min-width:0; }
 .hig-account-section,.hig-trade-notice,.hig-trade-footer,.hig-list-group { display:flex;flex-direction:column;gap:8px;min-width:0; }
 .hig-account-section-header { display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding-inline:4px;color:var(--hig-muted);font-size:.875rem;line-height:1.43;font-weight:500; }
@@ -830,8 +841,8 @@ button.hig-asset-row:disabled:active { background:var(--hig-fill); }
 .hig-setting-meter,.hig-reward-track { height:4px;border-radius:2px;background:var(--hig-fill-raised);overflow:hidden; }
 .hig-setting-meter > span { display:block;height:100%;border-radius:2px;background:var(--hig-action);transform-origin:left;transition:transform var(--hig-motion-duration-fast) linear; }
 .hig-setting-meter:dir(rtl) > span { transform-origin:right; }
-.hig-setting-steps { display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px; }
-.hig-setting-steps > .hig-button { padding-inline:8px; }
+.hig-setting-steps { display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,max(48px,3rem)),1fr));gap:8px; }
+.hig-setting-steps > .hig-button { padding-inline:4px;overflow-wrap:anywhere; }
 .hig-setting-error { margin:0;padding-inline:20px;color:var(--hig-negative);font-size:.875rem;line-height:1.5; }
 .hig-signals-group-header { display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:var(--hig-button);padding-inline-start:4px; }
 .hig-signals-group-header > h3 { display:inline-flex;align-items:center;gap:6px;min-width:0;margin:0;color:var(--hig-muted);font-size:1rem;line-height:1.5;font-weight:500; }
@@ -964,9 +975,9 @@ a.hig-reward-rules,a.hig-reward-action { text-decoration:none; }
 .hig-assets-block { --hig-filter-bleed:8px; }
 .hig-trade-rows { display:flex;flex-direction:column;gap:8px;margin:0;padding:0;list-style:none; }
 button.hig-trade-row:active { background:var(--hig-fill-raised); }
-.hig-trade-row-identity { flex:1;overflow-wrap:anywhere; }
+.hig-trade-row-identity { flex:1 1 4em;overflow-wrap:anywhere; }
 .hig-trade-row-result { flex:none;align-items:flex-end;text-align:end; }
-.hig-trade-row-side { display:inline-flex;align-items:center;gap:4px;font-weight:600; }
+.hig-trade-row-side { display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px;font-weight:600; }
 .hig-trade-row-side[data-side='long'] { color:var(--hig-up,var(--hig-buy)); }
 .hig-trade-row-side[data-side='short'] { color:var(--hig-down,var(--hig-sell)); }
 .hig-trade-row .hig-trade-pnl[data-tone='up'] { color:var(--hig-up,var(--hig-buy)); }
@@ -1112,12 +1123,18 @@ button.hig-list-row:active,a.hig-list-row:active { background:var(--hig-fill-rai
 .hig-bar-pnl-liquidation { position:absolute;inset-block:0;width:3px;margin-inline-start:-1.5px;background:var(--hig-negative);transition:inset-inline-start var(--hig-motion-duration-base) var(--hig-motion-easing-standard,ease); }
 .hig-bar-pnl-liquidation[style*='start: 0%'] { margin-inline-start:0; }
 .hig-bar-pnl-liquidation[style*='start: 100%'] { margin-inline-start:-3px; }
-.hig-bar-pnl-readouts { display:flex;justify-content:space-between;gap:12px;margin:0; }
-.hig-bar-pnl-readouts > div { display:flex;flex-direction:column-reverse;min-width:0; }
+.hig-bar-pnl-readouts { container-type:inline-size;display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;margin:0; }
+.hig-bar-pnl-readouts > div { display:flex;flex-direction:column-reverse;min-width:0;max-width:100%;flex-shrink:0;overflow-wrap:anywhere; }
 .hig-bar-pnl-readouts > div:last-child:not(:first-child) { align-items:flex-end;text-align:end; }
 .hig-bar-pnl-readouts > div:nth-child(2):not(:last-child) { align-items:center;text-align:center; }
 .hig-bar-pnl-readouts dt { color:var(--hig-muted);font-size:.75rem;line-height:1.33; }
-.hig-bar-pnl-readouts dd { margin:0;font-weight:600; }
+.hig-bar-pnl-readouts dd { margin:0;max-width:100%;overflow-x:auto;font-weight:600; }
+/* At narrow widths keep each price intact beside its own label, in the same price order. */
+@container (width < 20em) {
+  .hig-bar-pnl-readouts > div {
+    width:100%;flex-direction:row;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 8px;
+  }
+}
 .hig-bar-pnl-readouts [data-kind='liquidation'] dd { color:var(--hig-negative); }
 .hig-bar-pnl-readouts [data-kind='mark'] dd { color:var(--hig-bar-pnl-tone); }
 .hig-bar-pnl[data-result='flat'] [data-kind='mark'] dd { color:var(--hig-text); }
@@ -1136,13 +1153,14 @@ button.hig-list-row:active,a.hig-list-row:active { background:var(--hig-fill-rai
 .hig-language-row:disabled,.hig-assets-row:disabled { opacity:.5;cursor:not-allowed; }
 @media(hover:hover) and (pointer:fine) { .hig-language-row:not(:disabled):hover,.hig-assets-row:not(:disabled):hover { background:var(--hig-fill); } .hig-assets-row:not(:disabled):hover .hig-assets-signal:not([data-signal]) { background:var(--hig-fill-raised); } }
 .hig-assets-section > ul { display:flex;flex-direction:column;gap:4px;margin:0;padding:0;list-style:none; }
-.hig-assets-section-header { display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:32px;padding-inline:8px; }
+.hig-assets-section-header { display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;min-height:32px;padding-inline:8px; }
 .hig-assets-section-header > h3 { margin:0;min-width:0;color:var(--hig-muted);font-size:.875rem;line-height:1.43;font-weight:500;overflow-wrap:anywhere; }
 .hig-confirm-amount { margin:0;font-size:clamp(2rem,10vw,3rem);line-height:1.15;font-weight:700;letter-spacing:-.02em;text-align:center;overflow-wrap:anywhere; }
 .hig-confirm-symbol { font-size:.5em;font-weight:600;letter-spacing:0;color:var(--hig-muted); }
 .hig-confirm-details { display:flex;flex-direction:column;gap:12px;margin:0;padding-inline:4px; }
 .hig-confirm-details > div { display:flex;align-items:baseline;justify-content:space-between;gap:12px;color:var(--hig-muted); }
-.hig-confirm-details dd { margin:0;color:var(--hig-text);font-weight:500;text-align:end;overflow-wrap:anywhere; }
+.hig-confirm-details > div:has(.hig-confirm-address) { flex-wrap:wrap; }
+.hig-confirm-details dd { margin:0;max-width:100%;color:var(--hig-text);font-weight:500;text-align:end;overflow-wrap:anywhere; }
 /* oneLineDetails: the lines after the address keep the label whole and truncate the value. */
 .hig-confirm-details[data-one-line] > div + div > dt { flex:none; }
 .hig-confirm-details[data-one-line] > div + div > dd { min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }
@@ -1182,7 +1200,8 @@ button.hig-list-row:active,a.hig-list-row:active { background:var(--hig-fill-rai
 .hig-modal-hero { display:flex;flex-direction:column;align-items:center; }
 .hig-assets-status { flex:none;padding:2px 10px;font:600 .75rem/1.33 var(--hig-font-mono,'Bloxwap Mono',ui-monospace,monospace);letter-spacing:.08em; }
 .hig-assets-status[data-countdown] { color:var(--hig-muted);letter-spacing:.02em;font-variant-numeric:tabular-nums; }
-.hig-assets-status .hig-number { font-family:inherit; }
+.hig-assets-status .hig-number { min-width:0;font-family:inherit; }
+.hig-assets-status .hig-animated-number-visual { white-space:normal; }
 .hig-assets-icon,.hig-assets-signal { width:44px;height:44px; }
 .hig-assets-signal { flex:none;display:grid;place-items:center;border-radius:9999px;background:var(--hig-fill); }
 .hig-assets-signal[data-mark] { background:transparent; }

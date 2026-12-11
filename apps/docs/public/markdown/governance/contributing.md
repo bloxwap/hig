@@ -7,7 +7,7 @@ Issue #36. This chapter sets out how HIG stays the one maintained design system 
 | Area | Canonical owner | Others may |
 | --- | --- | --- |
 | Semantic tokens (colour roles, space, radius, type, motion, density), native colour spaces, contrast pairs | `bloxwap/hig` → `@bloxwap/hig/tokens` | Map roles to host variables with `var()`. They may not redefine literal values. |
-| Component contracts, DOM and React Native renderers, blocks, the semantic feedback contract | `bloxwap/hig` → `@bloxwap/hig/contracts`, `-react`, `-native`, `-feedback` | Compose components and override layout in context. They may not fork a primitive's paint or geometry. |
+| Component contracts, DOM and React Native renderers, blocks, the semantic feedback contract | `bloxwap/hig` → `@bloxwap/hig/contracts`, `@bloxwap/hig/react`, `@bloxwap/hig/native`, `@bloxwap/hig/feedback` | Compose components and override layout in context. They may not fork a primitive's paint or geometry. |
 | Font sources, families and web loaders | `bloxwap/font` → `@bloxwap/font` | HIG generates pinned native faces from Font releases. Consumers install fonts and never commit binaries. |
 | Sound recipes and the Web Audio engine | `bloxwap/sfx` | HIG owns the cue mapping and preferences, and exports approved WAV cues for native. |
 | Haptic presets and the web engine | `bloxwap/haptic` | HIG owns the RN adapter and the capability matrix. |
@@ -22,7 +22,7 @@ The organization adoption matrix (`planning/adoption.json`) records the owner, a
 Every HIG pull request must:
 
 1. **Link its issue** (`Part of #N` or `Closes #N`) and state its intent, the states it affects and its platform mapping.
-2. **Change source and generated artifacts together**, then run `npm ci && npm run check` (build, lint, generation drift, typecheck, web and native tests). Also run the smokes relevant to the change: `smoke:ssr`, `smoke:packed`, `smoke:packed-native`, `smoke:packed-boundaries`, `smoke:packed-examples`, `examples:check` and `quality`.
+2. **Change source and generated artifacts together.** Run `bun install --frozen-lockfile`, `bun run check` and `bun run bench:check`. Follow the [quality guide](https://bloxwap.github.io/hig/docs/guides/governance/quality/) for example, docs and browser checks.
 3. **Cover behaviour on both renderers**, or record the platform decision and its supported alternative. Include accessible names, roles and states, keyboard and focus, native back, large text and RTL, and muted operation (sound and haptics off) without losing essential feedback.
 4. **Label evidence precisely**: automated, browser, iOS Simulator, Android emulator or physical device. A mock, simulator or emulator never proves physical sound, haptics, VoiceOver or display output.
 5. **List the checks that were not run**, upstream gaps, rollout and rollback. Breaking changes follow the release chapter.

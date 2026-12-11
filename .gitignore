@@ -12,6 +12,7 @@ next-env.d.ts
 .source/
 apps/docs/content/docs/
 apps/docs/out/
+apps/docs/.integration-backup/
 *.tsbuildinfo
 .local/
 packages/hig/native-fonts/fonts/*.ttf

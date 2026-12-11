@@ -141,8 +141,8 @@ export interface LiveStreamFeedBlockProps {
  /** How long a line stays before it fades out, in milliseconds. Defaults to 12000. `Infinity` keeps lines until newer ones push them out. */
  lineDuration?:number;
 }
-/** The opacity of feed line `index` of `count`, oldest first: the newest at full strength, each older one a step fainter towards nothing at the top. */
-export function feedLineOpacity(index:number,count:number){return count>0?Math.round((index+1)/count*1000)/1000:0;}
+/** Keep live text above 60% opacity, with the newest line at full strength. Only departing lines fade to zero. */
+export function feedLineOpacity(index:number,count:number){return count>0?Math.round(600+400*(index+1)/count)/1000:0;}
 /** How long a feed line stays before it fades out, how long that fade takes, and how long a new line takes to push the others up, in milliseconds. */
 export const feedLineDuration=12000,feedFadeDuration=640,feedEnterDuration=320;
 /** One line of the feed as drawn now. A line at opacity 0 is fading out and is not read. */

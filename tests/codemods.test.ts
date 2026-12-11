@@ -1,5 +1,7 @@
 import {it,expect} from 'vitest';
 import {readFileSync} from 'node:fs';
+import * as swapBlockModule from '../packages/hig/react/src/blocks/swap-block';
+import * as pickersModule from '../packages/hig/react/src/blocks/pickers';
 // @ts-expect-error JavaScript codemod is exercised as an executable migration artifact.
 import {transformImports} from '../codemods/imports.mjs';
 it('changes approved imports while preserving aliases and financial business logic byte-for-byte',()=>{const input="import { Button as Action } from '@/components/ui/button';\nconst rawAmount = '0.00001';\nexport const submit = () => trade(rawAmount);";const result=transformImports(input,'web');expect(result.code).toBe(input.replace('@/components/ui/button','@bloxwap/hig/react/button'));expect(result.warnings.length).toBeGreaterThan(0);});
@@ -56,10 +58,10 @@ it('leaves the native core entry and unrelated imports alone, and reports what i
  const chart=replaceSuperseded("const chart = <AltimeterChart dgen/>;");expect(chart.changed).toBe(false);expect(chart.warnings.join(' ')).toContain('degen');
  expect(replaceSuperseded("import * as Old from '@bloxwap/hig/react/recipes';").warnings).toHaveLength(1);
 });
-it('maps only to paths and names the package still publishes',async()=>{
+it('maps only to paths and names the package still publishes',()=>{
  const exportsMap=JSON.parse(readFileSync('packages/hig/package.json','utf8')).exports as Record<string,unknown>;
  for(const [old,next] of Object.entries(supersededPaths as Record<string,string>)){expect(exportsMap[old.replace('@bloxwap/hig','.')],old).toBeUndefined();expect(exportsMap[next.replace('@bloxwap/hig','.')],next).toBeDefined();}
- const web={...await import('../packages/hig/react/src/blocks/swap-block'),...await import('../packages/hig/react/src/blocks/pickers')} as Record<string,unknown>;
+ const web={...swapBlockModule,...pickersModule} as Record<string,unknown>;
  const source=readFileSync('packages/hig/react/src/blocks/swap-block.tsx','utf8')+readFileSync('packages/hig/react/src/blocks/pickers.tsx','utf8');
  for(const [old,next] of Object.entries(supersededNames as Record<string,string>)){expect(old in web,old).toBe(false);expect(next in web||new RegExp(`export (?:type|interface) ${next}\\b`).test(source),next).toBe(true);}
 });

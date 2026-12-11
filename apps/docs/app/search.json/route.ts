@@ -31,7 +31,7 @@ export const { staticGET: GET } = createSearchAPI('simple', {
       title,
       url: page.url,
       breadcrumbs: family ? [familyTitles.get(family) ?? family] : undefined,
-      keywords: [slugWords, aliases[route], overview?.description].filter(Boolean).join(' '),
+      keywords: [slugWords, aliases[route], overview?.description, page.data.description].filter(Boolean).join(' '),
       content: '',
     };
   }),

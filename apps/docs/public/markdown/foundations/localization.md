@@ -253,6 +253,6 @@ Rules:
 
 ## Validation
 
-See `tests/tokens.test.ts`, `tests/data.dom.test.tsx`, `tests/glossary.test.ts`, `tests/built-in-strings.test.ts`, `tests/messages.dom.test.tsx`, `tests/native/messages.test.cjs`, `docs/foundations/localization.json` and the data chapter. Cite HIG 0.1.0 with this chapter anchor and a commit permalink.
+See `tests/tokens.test.ts`, `tests/data.dom.test.tsx`, `tests/glossary.test.ts`, `tests/built-in-strings.test.ts`, `tests/messages.dom.test.tsx`, `tests/native/messages.test.cjs`, `docs/foundations/localization.json` and the data chapter. Cite the [installed HIG version](https://bloxwap.github.io/hig/docs/guides/installation/#stable-citations-and-upgrades) and this chapter’s anchor.
 
 The native Button shows a leading spinner while busy and draws no busy text. On iOS its accessible name remains `Action · Working`. Android speaks the action name and its localized busy state once.

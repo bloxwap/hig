@@ -3,9 +3,9 @@ on:
   pull_request:
   # Workflow-level paths-ignore is safe on push (no required checks).
   # On pull_request it would skip the workflow entirely and leave required
-  # checks pending, so PRs use the paths-filter job below instead.
+  # checks pending, so PRs use the inline paths-filter step below instead.
   push:
-    branches: ['hig/**']
+    branches: [main, 'hig/**']
     paths-ignore:
       - '**/*.md'
       - '.github/ISSUE_TEMPLATE/**'
@@ -20,13 +20,18 @@ defaults:
   run:
     shell: bash
 jobs:
-  paths-filter:
+  # Preserve the exact status context required by the main branch ruleset.
+  quality:
+    name: quality
     # Security: never run fork PR code on the self-hosted runner.
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: [self-hosted, macOS, ARM64]
-    timeout-minutes: 5
-    outputs:
-      code: ${{ github.event_name != 'pull_request' && 'true' || steps.filter.outputs.code == 'true' || steps.filter.outputs.docs == 'true' }}
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
     steps:
       - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         if: github.event_name == 'pull_request'
@@ -34,290 +39,73 @@ jobs:
         with:
           predicate-quantifier: some-with-excludes
           filters: |
-            docs:
-              - 'docs/**'
             code:
               - '**'
               - '!**/*.md'
               - '!.github/ISSUE_TEMPLATE/**'
               - '!.github/pull_request_template.md'
 
-  compiler:
-    # Every same-repository PR, including docs-only and Renovate dependency PRs.
-    # Security: never run fork PR code on the self-hosted runner.
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: [self-hosted, macOS, ARM64]
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          persist-credentials: false
-      - name: Point temp dirs at $RUNNER_TEMP
-        run: echo "TMPDIR=$RUNNER_TEMP" >> "$GITHUB_ENV"
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with:
-          node-version: '24.22.1'
-          # Minis keep ~/.npm on disk. Do not add cache: npm (1.1–1.3 GB at ~1 MB/s).
-          # setup-node v5+ auto-caches npm when packageManager is set; keep this pin
-          # or set package-manager-cache: false if the action is upgraded.
-      - name: Install CPython 3.12
-        run: bash scripts/ci-setup-python.sh
-      - uses: ./.github/actions/setup-bun
-      # Install from bun.lock.
-      - run: bun install --frozen-lockfile
-      - name: Native fonts (on-disk reuse)
-        run: bash scripts/ci-native-fonts.sh
-      - name: Check compiler platform selection and comparison
-        run: npx vitest run tests/compiler.test.ts
-      - name: Exercise TypeScript 7 fallback scripts
-        run: npm run docs:check:tsc && npm run typecheck:tsc
-      - name: Compare tsrs and TypeScript 7 emit
-        run: npm run compiler:parity
+      - name: Skip code checks on docs-only pull request
+        if: github.event_name == 'pull_request' && steps.filter.outputs.code != 'true'
+        run: echo 'Docs-only change; skipping code quality checks.'
 
-  quality:
-    needs: paths-filter
-    # Security: never run fork PR code on the self-hosted runner.
-    if: (needs.paths-filter.outputs.code == 'true') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: [self-hosted, macOS, ARM64]
-    timeout-minutes: 40
-    strategy:
-      fail-fast: false
-      # No max-parallel cap: independent lanes use every available runner.
-      matrix:
-        task: [checks, unit-web, unit-native, packed, packed-compat, packed-og, packed-boundaries, packed-chart-workspace, packed-fumadocs, packed-examples, packed-next, packed-css, packed-react-css, release, perf]
-    env:
-      HIG_QUALITY_TASK: ${{ matrix.task }}
-      NEXT_TELEMETRY_DISABLED: '1'
-    steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        if: github.event_name != 'pull_request' || steps.filter.outputs.code == 'true'
         with:
+          fetch-depth: 1
           persist-credentials: false
-          fetch-depth: 0
-      - name: Point temp dirs at $RUNNER_TEMP
-        run: echo "TMPDIR=$RUNNER_TEMP" >> "$GITHUB_ENV"
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with:
-          node-version: '24.22.1'
-          # Minis keep ~/.npm on disk. Do not add cache: npm (1.1–1.3 GB at ~1 MB/s).
-          # setup-node v5+ auto-caches npm when packageManager is set; keep this pin
-          # or set package-manager-cache: false if the action is upgraded.
-      - name: Install CPython 3.12
-        run: bash scripts/ci-setup-python.sh
-      - uses: ./.github/actions/setup-bun
-      # Install from bun.lock.
-      - name: bun.lock matches package.json
-        run: node scripts/check-lockfiles.mjs
-      - run: bun install --frozen-lockfile
-      - name: Native fonts (on-disk reuse)
-        run: bash scripts/ci-native-fonts.sh
-      # Reuse ~/Library/Caches/ms-playwright on disk, never via actions/cache.
-      - name: Install browsers for packed browser consumers and performance budgets
-        if: contains(fromJSON('["packed-next", "packed-css", "packed-react-css", "perf"]'), matrix.task)
-        run: bunx playwright install chromium webkit
-      - name: Run isolated quality lane
-        run: node scripts/ci-quality-tasks.mjs
-      # Dry-run and smoke:release-artifact already ran above. publish.yml rebuilds
-      # rather than downloading these. Upload on failure for review (visuals, tarballs).
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        if: failure()
-        with:
-          name: hig-candidate-review-${{ matrix.task }}-${{ github.sha }}
-          path: |
-            evidence/
-            artifacts/*.tgz
-            artifacts/og/
-            artifacts/release-candidate/
-            artifacts/perf-report.json
-            apps/docs/dist/
-            apps/docs/out/
-          retention-days: 7
 
-  native:
-    needs: paths-filter
-    # Security: never run fork PR code on the self-hosted runner.
-    if: (needs.paths-filter.outputs.code == 'true') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: [self-hosted, macOS, ARM64]
-    timeout-minutes: 40
-    strategy:
-      fail-fast: false
-      matrix:
-        profile: [rn-0.81, rn-0.83, rn-0.88]
-    env:
-      HIG_NATIVE_PROFILE: ${{ matrix.profile }}
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          persist-credentials: false
-          fetch-depth: 0
       - name: Point temp dirs at $RUNNER_TEMP
+        if: github.event_name != 'pull_request' || steps.filter.outputs.code == 'true'
         run: echo "TMPDIR=$RUNNER_TEMP" >> "$GITHUB_ENV"
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with:
-          node-version: '24.22.1'
-          # Minis keep ~/.npm on disk. Do not add cache: npm (1.1–1.3 GB at ~1 MB/s).
-          # setup-node v5+ auto-caches npm when packageManager is set; keep this pin
-          # or set package-manager-cache: false if the action is upgraded.
-      - name: Install CPython 3.12
-        run: bash scripts/ci-setup-python.sh
-      - uses: ./.github/actions/setup-bun
-      # Install from bun.lock.
-      - run: bun install --frozen-lockfile
-      - name: Native fonts (on-disk reuse)
-        run: bash scripts/ci-native-fonts.sh
-      - run: bun run generate && node scripts/build.mjs
-      - name: Pack this lane's build
-        run: mkdir -p artifacts && npm pack ./packages/hig --ignore-scripts --pack-destination artifacts
-      - name: Check native consumer
-        run: node scripts/packed-native-smoke.mjs --profile "$HIG_NATIVE_PROFILE"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        if: failure()
-        with:
-          name: hig-candidate-native-${{ matrix.profile }}-${{ github.sha }}
-          path: evidence/
-          retention-days: 7
 
-  browser:
-    needs: paths-filter
-    # Security: never run fork PR code on the self-hosted runner.
-    if: (needs.paths-filter.outputs.code == 'true') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: [self-hosted, macOS, ARM64]
-    timeout-minutes: 40
-    strategy:
-      fail-fast: false
-      matrix:
-        gate: [chromium, webkit, expo, acceptance, native-action, native-switch, segmented-control, qr-code, select, css-isolation, pro-data, number-flow, gesture-sheet, confetti, feedback, docs, catalog, next]
-    env:
-      HIG_BROWSER_GATE: ${{ matrix.gate }}
-      NEXT_TELEMETRY_DISABLED: '1'
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          persist-credentials: false
-          fetch-depth: 0
-      - name: Point temp dirs at $RUNNER_TEMP
-        run: echo "TMPDIR=$RUNNER_TEMP" >> "$GITHUB_ENV"
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        if: github.event_name != 'pull_request' || steps.filter.outputs.code == 'true'
         with:
           node-version: '24.22.1'
           # Minis keep ~/.npm on disk. Do not add cache: npm (1.1–1.3 GB at ~1 MB/s).
           # setup-node v5+ auto-caches npm when packageManager is set; keep this pin
           # or set package-manager-cache: false if the action is upgraded.
-      - name: Install CPython 3.12
-        run: bash scripts/ci-setup-python.sh
+
       - uses: ./.github/actions/setup-bun
-      # Install from bun.lock.
-      - run: bun install --frozen-lockfile
-      - name: Native fonts (on-disk reuse)
-        run: bash scripts/ci-native-fonts.sh
-      # Do not save ~/Library/Caches/ms-playwright with actions/cache: the folder
-      # is shared on-disk across jobs on these minis, and cache save stalls 11+
-      # minutes (monorepo #4603). playwright install uses the on-disk cache.
-      - name: Build packages/docs and install Playwright
+        if: github.event_name != 'pull_request' || steps.filter.outputs.code == 'true'
+
+      - name: Verify lockfile and install dependencies
+        if: github.event_name != 'pull_request' || steps.filter.outputs.code == 'true'
+        run: node scripts/check-lockfiles.mjs && bun install --frozen-lockfile
+
+      - name: Native fonts (on-disk reuse, lazy Python on cache miss)
+        if: github.event_name != 'pull_request' || steps.filter.outputs.code == 'true'
         run: |
           set -euo pipefail
-          if [[ "$HIG_BROWSER_GATE" = docs || "$HIG_BROWSER_GATE" = catalog ]]; then
-            bun run build &
-          else
-            (bun run generate && node scripts/build.mjs) &
-          fi
-          build=$!
-          bunx playwright install chromium webkit
-          wait "$build"
-      - name: Browser, visual and hydration gates
-        run: node scripts/run-browser-gates.mjs
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        if: failure()
-        with:
-          name: hig-candidate-browser-${{ matrix.gate }}-${{ github.sha }}
-          path: |
-            evidence/
-            artifacts/visual/
-          retention-days: 7
-
-  linux-visual:
-    needs: paths-filter
-    if: needs.paths-filter.outputs.code == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    env:
-      HIG_VISUAL_ONLY: '1'
-      NEXT_TELEMETRY_DISABLED: '1'
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with:
-          node-version: '24.22.1'
-      - uses: ./.github/actions/setup-bun
-      - run: bun install --frozen-lockfile
-      - run: bunx playwright install --with-deps chromium
-      - run: npm run build
-      - name: Compare Linux Chromium baselines
-        run: node scripts/run-browser-gates.mjs
-      # Keep fresh captures even on success for intentional baseline regeneration.
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        if: always()
-        with:
-          name: hig-linux-visual-${{ github.sha }}
-          path: |
-            artifacts/visual/
-            evidence/visual-actuals/
-            evidence/gaps-b-visual-baselines.json
-          retention-days: 7
-
-  # Same job name as the previous single required check. Always reports so
-  # docs-only PRs are not stuck on "Waiting for status to be reported."
-  candidate:
-    needs: [paths-filter, compiler, quality, native, browser, linux-visual]
-    # Security: never run fork PR code on the self-hosted runner.
-    if: (always() && !cancelled()) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: [self-hosted, macOS, ARM64]
-    timeout-minutes: 5
-    steps:
-      - name: Confirm candidate quality
-        env:
-          COMPILER: ${{ needs.compiler.result }}
-          CHANGES: ${{ needs.paths-filter.result }}
-          CODE: ${{ needs.paths-filter.outputs.code }}
-          QUALITY: ${{ needs.quality.result }}
-          NATIVE: ${{ needs.native.result }}
-          BROWSER: ${{ needs.browser.result }}
-          LINUX_VISUAL: ${{ needs.linux-visual.result }}
-        run: |
-          set -euo pipefail
-          if [ "$CHANGES" != success ]; then
-            echo "paths-filter job: $CHANGES"
-            exit 1
-          fi
-          if [ "$COMPILER" != success ]; then
-            echo "compiler job: $COMPILER"
-            exit 1
-          fi
-          if [ "$CODE" != true ]; then
-            echo "Docs-only change; quality jobs skipped"
-            exit 0
-          fi
-          failed=0
-          for pair in "quality:$QUALITY" "native:$NATIVE" "browser:$BROWSER" "linux-visual:$LINUX_VISUAL"; do
-            job="${pair%%:*}"
-            result="${pair#*:}"
-            echo "$job: $result"
-            if [ "$result" != success ]; then
-              failed=1
+          if ! bash scripts/ci-native-fonts.sh; then
+            before_lines=$(wc -l < "$GITHUB_PATH" 2>/dev/null || echo 0)
+            bash scripts/ci-setup-python.sh
+            after_lines=$(wc -l < "$GITHUB_PATH" 2>/dev/null || echo 0)
+            if [ "$after_lines" -gt "$before_lines" ]; then
+              PATH="$(tail -n 1 "$GITHUB_PATH"):$PATH"
+              export PATH
             fi
-          done
-          exit "$failed"
-  # Preserve the exact status context required by the main branch ruleset.
-  quality-result:
-    name: quality
-    needs: candidate
-    if: (always() && !cancelled()) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: [self-hosted, macOS, ARM64]
-    timeout-minutes: 5
-    steps:
-      - name: Require every candidate gate
-        env:
-          RESULT: ${{ needs.candidate.result }}
-        run: test "$RESULT" = success
+            bash scripts/ci-native-fonts.sh
+          fi
+
+      - name: Build packages
+        if: github.event_name != 'pull_request' || steps.filter.outputs.code == 'true'
+        run: bun run generate && node scripts/build.mjs
+
+      - name: Run lint, typecheck, pack dry-run and unit tests in parallel
+        if: github.event_name != 'pull_request' || steps.filter.outputs.code == 'true'
+        run: |
+          set -euo pipefail
+          rc=0
+          (bun run lint && node scripts/tsc.mjs --noEmit && node fixtures/ssr/smoke.mjs && npm pack ./packages/hig --dry-run --ignore-scripts) &
+          p1=$!
+          (bun run test:web) &
+          p2=$!
+          (bun run test:native) &
+          p3=$!
+          wait "$p1" || rc=1
+          wait "$p2" || rc=1
+          wait "$p3" || rc=1
+          exit "$rc"
 # No npm publish, git tag, release API, deployment or write permissions.

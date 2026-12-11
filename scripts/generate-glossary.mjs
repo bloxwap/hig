@@ -1,4 +1,8 @@
-import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
+import {existsSync,readFileSync,writeFileSync,mkdirSync} from 'node:fs';
+function writeIfChanged(file,content){
+ if(Buffer.isBuffer(content)){if(!existsSync(file)||!readFileSync(file).equals(content))writeFileSync(file,content);return;}
+ if(!existsSync(file)||readFileSync(file,'utf8')!==content)writeFileSync(file,content);
+}
 const source='docs/foundations/glossary.json';
 const glossary=JSON.parse(readFileSync(source,'utf8'));
 const untranslated={never:'no — translate in approved locales', 'short-form':'keep the listed short form in every locale','always':'yes — keep English'};
@@ -56,7 +60,7 @@ This chapter blocks locale translation work until the JSON lock is adopted.
 
 ${terms}
 `;
-writeFileSync('docs/foundations/glossary.md',markdown);
+writeIfChanged('docs/foundations/glossary.md',markdown);
 mkdirSync('apps/docs/public',{recursive:true});
-writeFileSync('apps/docs/public/glossary.json',readFileSync(source));
+writeIfChanged('apps/docs/public/glossary.json',readFileSync(source));
 console.log(`Glossary: ${glossary.terms.length} terms; ${glossary.locales.length} approved locale(s)`);

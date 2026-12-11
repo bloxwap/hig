@@ -9,7 +9,7 @@ import {ChatAvatar,SourceBadge} from './live-stream-platform.js';
 const lineGap=4;
 /**
  * Chat lines drawn over other content, such as a chart. A new line rises from under the bottom edge and pushes the others up;
- * lines fade from the newest at full strength to nothing at the top, and each fades out once it has been up for `lineDuration`.
+ * older lines dim gradually and fade out after `lineDuration`.
  * It fills the bottom of the nearest positioned ancestor and takes no pointer input, so the content under it stays usable.
  */
 export function LiveStreamFeedBlock({label,messages,maxVisible,lineDuration}:LiveStreamFeedBlockProps){

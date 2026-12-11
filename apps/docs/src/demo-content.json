@@ -10,7 +10,7 @@
     },
     {
       "route": "guides/architecture/platform-matrix",
-      "title": "Candidate platform support · 0.1.0"
+      "title": "Platform support"
     },
     {
       "route": "guides/ci-runners",

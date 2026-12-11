@@ -33,7 +33,7 @@ function FeedRow({message,opacity,reduced,onHeight}:{message:LiveStreamChatMessa
 }
 /**
  * Chat lines drawn over other content, such as a chart. A new line rises from under the bottom edge and pushes the others up;
- * lines fade from the newest at full strength to nothing at the top, and each fades out once it has been up for `lineDuration`.
+ * older lines dim gradually and fade out after `lineDuration`.
  * It fills the bottom of its parent and takes no touches, so the content under it stays usable.
  */
 export function LiveStreamFeedBlock({label,messages,maxVisible,lineDuration}:LiveStreamFeedBlockProps){

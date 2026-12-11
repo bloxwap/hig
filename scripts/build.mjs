@@ -51,16 +51,6 @@ const compileEntry=async p=>{
  }
 };
 
-let webBuild;
-const webDeps=new Set(['tokens','contracts','feedback','react','chart']);
-const built=new Set();
 for(const wave of waves){
- const tasks=wave.map(async p=>{await compileEntry(p);built.add(p);});
- // Once every web entry is compiled, build fixtures/web in parallel with the remaining native wave.
- if(!webBuild&&[...webDeps].every(d=>built.has(d))){
-  webBuild=execInherited(process.execPath,['node_modules/vite/bin/vite.js','build','fixtures/web']);
- }
- await Promise.all(tasks);
+ await Promise.all(wave.map(compileEntry));
 }
-if(!webBuild)webBuild=execInherited(process.execPath,['node_modules/vite/bin/vite.js','build','fixtures/web']);
-await webBuild;

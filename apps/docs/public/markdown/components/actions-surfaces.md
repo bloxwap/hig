@@ -36,7 +36,7 @@ Label wrapping (web): a label breaks between words first. `.hig-button` uses `ov
 
 ## States, interaction and accessibility
 
-DOM semantic button/anchor, forwarded focus, target minimum width and height tied to density (web: 44px comfortable, 36px compact); RN target always at least 48. Multiline labels wrap at word boundaries; RN custom children render in a View with text nodes styled individually.
+Web buttons and standalone links use semantic elements with forwarded focus and a 44px minimum target in both densities. Inline prose links follow the text line. Native targets reach 48dp. Multiline labels wrap at word boundaries. Native custom children render in a View with text nodes styled individually.
 
 State review: rest; keyboard focus/hover (DOM); accepted press and release/cancel; selected/checked where applicable; disabled; busy; inline error/recovery; empty/loading; long translations/large text; reduced motion; sound and haptics disabled. No host action occurs on mere focus. Disabled/busy targets suppress accepted activation. Core has no required feedback backend; the optional provider callback follows the action, honors cancellation and isolates errors.
 
@@ -46,7 +46,7 @@ RN external Link uses Linking; routes belong to host. Native fontFamily only aft
 
 ## Validation and citation
 
-See `tests/components.dom.test.tsx`, `tests/native/components.test.cjs`, consumer fixtures and milestone evidence. Physical hardware, assistive-technology and baseline product comparisons are unperformed unless linked explicitly. Cite HIG 0.1.0 with this chapter anchor and a commit permalink, not a mutable preview branch. Preserve business behavior behind a host rollback flag during adoption.
+See `tests/components.dom.test.tsx`, `tests/native/components.test.cjs`, consumer fixtures and milestone evidence. Physical hardware, assistive-technology and baseline product comparisons are unperformed unless linked explicitly. Follow the [citation and upgrade guidance](https://bloxwap.github.io/hig/docs/guides/installation/#stable-citations-and-upgrades) for the version you use.
 
 Native `Button contentMode="custom"` renders host Text/View children directly, preserving layouts with separate identity and trailing nodes. The root retains minimum target, disabled/busy, propagation, ref and accepted-feedback behavior. Hosts own visible busy content in this mode; `busyLabel` still controls the accessible busy suffix. Keep child content noninteractive and give icon-only actions an accessible label.
 

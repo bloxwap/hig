@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.13.2
+
+- Give all 109 components a usage summary and a shared preview with React and native code for the selected state.
+- Improve mobile layouts for wallet actions, prices, balances, addresses and presets. Keep older live chat messages readable on web and native.
+- Improve keyboard navigation, code readability, search feedback and accessibility across the documentation site.
+- Update installation guidance and examples to include the required `@bloxwap/chart` peer.
+- Streamline package checks, documentation builds and the release workflow.
+
 ## 0.13.1
 
 - Add the Vibe Trade preview and a shared inset for the documentation toast gallery.

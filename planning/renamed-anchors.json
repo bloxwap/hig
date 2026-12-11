@@ -39,6 +39,14 @@
     "/docs/guides/components/overlays/#native-sheet-engine-preview": {
       "to": "/docs/guides/components/overlays/#native-sheet-engine",
       "note": "HIG's own sheet became the one native gesture sheet, so the section is no longer a preview."
+    },
+    "/docs/guides/installation/#optional-chart-sound-and-haptics": {
+      "to": "/docs/guides/installation/#charts-sound-and-haptics",
+      "note": "The chart peer is required. Only the individual features are optional."
+    },
+    "/docs/guides/installation/#shared-ui-icons-next-release": {
+      "to": "/docs/guides/installation/#shared-ui-icons",
+      "note": "The shared icons are available in the current package."
     }
   }
 }

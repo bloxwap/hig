@@ -1,32 +1,7 @@
-import {transformSync} from 'esbuild';
+import {exampleState} from './example-state.mjs';
 import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
 const manifest=JSON.parse(readFileSync('planning/examples.json','utf8'));
 const symbols=JSON.parse(readFileSync('planning/example-symbols.json','utf8'));
-// Let the TSX parser distinguish example variables from prop names and callback parameters.
-function exampleState(cases,platform){
- const hooks={checked:'false',value:"'buy'",range:'25',open:platform==='react'?'Boolean(previewDialog)':'false',amount:"'0.01'",message:"''",notices:"[{id:'1',message:'Demo copied',severity:'success' as const}]"};
- const values={colors:'C.useColors()',choices:"[{value:'buy',label:'Buy'},{value:'sell',label:'Sell'}]",rows:"state==='empty'?[]:[{id:'btc',label:'Bitcoin (BTC)',value:67234.56}]",empty:"state==='empty'",busy:"state==='busy'",disabled:"state==='disabled'",error:"state==='error'?'Data unavailable. Retry when connected.':undefined"};
- const setter=name=>'set'+name[0].toUpperCase()+name.slice(1);
- const names=[...Object.keys(hooks),...Object.keys(hooks).map(setter),...Object.keys(values),'state','previewDialog','trigger'];
- const define=Object.fromEntries(names.map(name=>[name,'exampleScope.'+name]));
- const {code}=transformSync(`function preview(){switch(name){${cases}}}`,{loader:'tsx',define});
- const used=new Set(Array.from(code.matchAll(/exampleScope\.(\w+)/g),match=>match[1]));
- if(used.has('setMessage'))used.add('message');
- const lines=[];
- if(platform==='native'&&used.has('trigger'))lines.push('const trigger=useRef<React.ComponentRef<typeof View>>(null);');
- for(const [name,initial] of Object.entries(hooks)){
-  const update=setter(name);
-  if(!used.has(name)&&!used.has(update))continue;
-  if(name==='open'&&platform==='react')used.add('previewDialog');
-  lines.push(`const [${used.has(name)?name:''}${used.has(update)?','+update:''}]=useState(${initial});`);
- }
- for(const [name,initial] of Object.entries(values)){
-  if(!used.has(name))continue;
-  lines.push(`const ${name}=${initial};`);
-  if(initial.includes('state==='))used.add('state');
- }
- return {lines:lines.join('\n'),used};
-}
 for(const platform of ['react','native']){
  const modules=[...new Set(Object.values(symbols[platform]))].sort();
  // A module is a subpath of @bloxwap/hig/<platform> or a full package name such as @bloxwap/hig/chart (#96).

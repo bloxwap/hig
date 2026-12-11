@@ -3,8 +3,9 @@
 <p align="center"><strong>Mobile-first tokens, contracts, and components for React and React Native. <a href="https://bloxwap.github.io/hig/">Explore the docs and live components</a>.</strong></p>
 
 <p align="center">
-  <a href="https://www.npmjs.com/package/@bloxwap/hig"><img alt="npm version" src="https://img.shields.io/npm/v/@bloxwap/hig?color=blue&amp;style=flat-square"></a>
-  <a href="https://www.npmjs.com/package/@bloxwap/hig"><img alt="npm downloads" src="https://img.shields.io/npm/dm/@bloxwap/hig.svg?style=flat-square"></a>
+  <a href="https://www.npmjs.com/package/@bloxwap/hig"><img alt="npm version" src="https://img.shields.io/npm/v/@bloxwap/hig?style=flat-square&amp;color=blue"></a>
+  <a href="https://www.npmjs.com/package/@bloxwap/hig"><img alt="npm downloads" src="https://img.shields.io/npm/dm/@bloxwap/hig?style=flat-square&amp;color=blue"></a>
+  <a href="LICENSE"><img alt="License" src="https://img.shields.io/npm/l/@bloxwap/hig?style=flat-square&amp;color=blue"></a>
 </p>
 
 ## Features
@@ -27,7 +28,7 @@ See the [installation guide](docs/installation.md) for platform setup, optional 
 
 ## Release status
 
-The current source version is `0.13.1`; the latest published npm release is `0.12.2`. HIG is pre-1.0, and breaking changes may ship in any release. See the [changelog](CHANGELOG.md) before upgrading.
+The current source and package version is `0.13.2`; see [`@bloxwap/hig` on npm](https://www.npmjs.com/package/@bloxwap/hig) for the latest published release. HIG is pre-1.0, and breaking changes may ship in any release. See the [changelog](CHANGELOG.md) before upgrading.
 
 Release evidence distinguishes automated and simulator checks from owner-attested physical-device acceptance. Current exceptions and remaining adoption work are recorded in the [release gates](planning/release-blockers.json) and [release guide](docs/governance/release.md).
 
@@ -66,13 +67,13 @@ export function Save() {
 
 ## Documentation
 
-Browse the [published documentation and component catalog](https://bloxwap.github.io/hig/). Start with [principles](docs/foundations/principles.md), [installation](docs/installation.md), [architecture](docs/architecture/001-packages.md), and [platform rules](docs/foundations/platform.md). Entry-specific details live in the [package README](packages/hig/README.md).
+Browse the [published documentation](https://bloxwap.github.io/hig/docs/) and [component catalog](https://bloxwap.github.io/hig/docs/catalog/). Start with [principles](docs/foundations/principles.md), [installation](docs/installation.md), [architecture](docs/architecture/001-packages.md), and [platform rules](docs/foundations/platform.md). Entry-specific details live in the [package README](packages/hig/README.md).
 
 For stable citations, use the installed HIG version, chapter anchor, and an immutable GitHub commit permalink. Branch links and the live documentation are mutable and can contain unreleased changes.
 
 ## Development
 
-This is a Bun workspace requiring Node.js 24 or newer. The published package lives in [`packages/hig`](packages/hig), documentation in [`apps/docs`](apps/docs), and test consumers in [`fixtures`](fixtures). [`scripts/tape`](scripts/tape) records scripted trade videos of the real web app (an entry, an exit and the payout, with the app's sounds): `npm run tape` from a script, or `npm run tape:studio` for a local page that edits and records them.
+This is a Bun workspace requiring Node.js 24 or newer. The published package lives in [`packages/hig`](packages/hig), documentation in [`apps/docs`](apps/docs), and test consumers in [`fixtures`](fixtures). [`scripts/tape`](scripts/tape) records scripted trade videos of the real web app (an entry, an exit, and the payout, with the app's sounds): `bun run tape` from a script, or `bun run tape:studio` for a local page that edits and records them.
 
 ```sh
 bun install --frozen-lockfile
@@ -80,9 +81,9 @@ bun run check
 bun run docs:dev
 ```
 
-`bun run docs:dev` prepares packages and generated guides, then serves the docs at [localhost:3905](http://localhost:3905). Use `bun run docs:build`, `bun run docs:preview`, and `bun run docs:check` for the production build, preview, and type check. The static build and preview retain `/hig`; set `NEXT_PUBLIC_BASE_PATH` to override it.
+`bun run docs:dev` prepares packages and generated guides, then serves the docs at `http://localhost:3905`. Use `bun run docs:build`, `bun run docs:preview`, and `bun run docs:check` for the production build, preview, and type check. The static build and preview retain `/hig`; set `NEXT_PUBLIC_BASE_PATH` to override it.
 
-Start the test consumers together with `bun run dev:fixtures`: Vite at port 5173, Next.js at 4175, and the Expo native gallery on web at 8081. They consume built packages, so rerun `bun run build` after changing a component. The native device gallery starts with `npm run start -w hig-native-fixture`.
+Start the test consumers together with `bun run dev:fixtures`: Vite at port `5173`, Next.js at `4175`, and the Expo native gallery on web at `8081`. They consume built packages, so rerun `bun run build` after changing a component. The native device gallery starts with `bun run --filter hig-native-fixture start`.
 
 ### Compiler
 

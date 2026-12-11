@@ -4,8 +4,7 @@ import {chromium} from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import assert from 'node:assert/strict';
 import {writeFileSync,readFileSync} from 'node:fs';
-import {selectHIGOption} from './select-option.mjs';
-const shellTargetSelectors=['button[data-search-full]','#nd-subnav > a','#nd-subnav button','#nd-sidebar a[data-active]','#nd-sidebar button[aria-expanded]','[data-toc-popover-trigger]','.docs-page-links > a','.component-link','.example-links a','.example-toolbar .hig-input','.example-platforms > div > [role=tablist] > .hig-button','.example-frame > div > [role=tablist] > .hig-button','.code-toolbar .hig-button','#nd-page figure.shiki button[aria-live]','.seg button','.install-command .copy-btn','.home-header a','.home-header button','.home-intro-actions > .hig-button','.footer-col a'];
+const shellTargetSelectors=['button[data-search-full]','#nd-subnav > a','#nd-subnav button','#nd-sidebar a[data-active]','#nd-sidebar button[aria-expanded]','[data-toc-popover-trigger]','.docs-page-links > a','.component-link','.example-links a','.home-example-link','.example-frame > div > [role=tablist] > .hig-button','.code-toolbar .hig-button','#nd-page figure.shiki button[aria-live]','.seg button','.install-command .copy-btn','.home-header a','.home-header button','.home-intro-actions > .hig-button','.footer-col a'];
 async function assertShellTargets(page,selectors=shellTargetSelectors,minimum=44){
  const failures=await page.evaluate(({selectors,minimum})=>selectors.flatMap(selector=>[...document.querySelectorAll(selector)].flatMap(element=>{
   if(!element.getClientRects().length||element.closest('[hidden],[inert]')||getComputedStyle(element).visibility==='hidden')return [];
@@ -42,7 +41,7 @@ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=inner
 await page.goto(origin+'docs/',{waitUntil:'networkidle'});
 await page.getByRole('button',{name:'Open Sidebar',exact:true}).click();
 await page.locator('#nd-sidebar-mobile').getByRole('link',{name:'Component catalog',exact:true}).click();
-await page.getByRole('heading',{name:'Component catalog',exact:true}).waitFor();
+await page.getByRole('heading',{name:'Component catalog',level:1,exact:true}).waitFor();
 assert.equal(await page.locator('.component-link').count(),catalog.length,'Every component remains reachable from the grouped catalog');
 for(const entry of catalog)assert.equal(await page.locator(`.component-link[href$="/docs/${entry.route}/"]`).count(),1,entry.name);
 await assertShellTargets(page);
@@ -55,9 +54,9 @@ await page.setViewportSize({width:390,height:844});
 await page.goto(origin+'docs/',{waitUntil:'networkidle'});
 await page.getByRole('button',{name:/search/i}).first().click();
 await assertShellTargets(page,['.search-header input','.search-header button']);
-await page.getByRole('dialog').getByRole('combobox',{name:'Search',exact:true}).focus();
+await page.getByRole('dialog').getByRole('combobox',{name:'Search documentation',exact:true}).focus();
 assert.equal(await page.evaluate(()=>{const input=document.querySelector('.search-header input');const header=document.querySelector('.search-header');return document.activeElement===input&&getComputedStyle(input).outlineStyle==='none'&&getComputedStyle(header).boxShadow!=='none';}),true,'Search input keeps a visible rounded-header focus treatment');
-await page.getByRole('dialog').getByRole('combobox',{name:'Search',exact:true}).fill('precision');
+await page.getByRole('dialog').getByRole('combobox',{name:'Search documentation',exact:true}).fill('precision');
 await page.getByRole('dialog').getByRole('option').first().waitFor();
 await page.getByRole('dialog').getByRole('option').first().click();
 await page.waitForURL(url=>url.pathname.includes('/docs/guides/'));
@@ -76,20 +75,26 @@ await page.getByRole('tab',{name:'React Native',exact:true}).click();
 await loginTrigger.click();
 await loginSheet.getByRole('button',{name:'Continue with Google',exact:true}).click();
 await loginSheet.waitFor({state:'hidden'});
-await page.goto(origin+'components/button/',{waitUntil:'networkidle'});
+await page.goto(origin+'components/button/?preset=pro',{waitUntil:'networkidle'});
 assert.equal(await page.getByRole('heading',{name:'Button',exact:true}).count(),1);
-await selectHIGOption(page,'Example state','Busy');
+const states=page.getByRole('navigation',{name:'Example state'});
+await states.getByRole('link',{name:'Busy'}).click();
+assert.equal(new URL(page.url()).searchParams.get('state'),'busy');
 assert.equal(await page.getByRole('button',{name:'Review order',exact:false}).isDisabled(),true);
-await page.getByRole('tab',{name:'Code',exact:true}).click();
+await page.getByRole('tab',{name:'React code',exact:true}).click();
 await page.waitForFunction(()=>document.querySelector('.example-frame code')?.textContent.includes('busy=true'));
 assert.equal(await page.locator('.code-toolbar .hig-button').count(),1);
 await assertShellTargets(page,['.code-toolbar .hig-button']);
+assert.equal(new URL(page.url()).searchParams.get('preset'),'pro');
+assert.ok((await page.locator('.example-frame code').innerText()).includes('density="compact"'));
+await page.keyboard.press('ArrowRight');
+await page.waitForFunction(()=>document.querySelector('.example-frame code')?.textContent.includes('@bloxwap/hig/native/button'));
 await page.getByRole('tab',{name:'Preview',exact:true}).click();
-await selectHIGOption(page,'Example state','Default');
+await states.getByRole('link',{name:'Default'}).click();
 await assertShellTargets(page);
 assert.equal(await page.getByRole('link',{name:'View source',exact:true}).getAttribute('href'),'https://github.com/bloxwap/hig/blob/main/docs/components/actions-surfaces.md');
 await page.evaluate(()=>{document.documentElement.style.fontSize='200%';});
-assert.equal(await page.locator('.example-toolbar .hig-input').evaluate(el=>el.getBoundingClientRect().height>=80),true,'Example state keeps its scalable 200% target');
+assert.equal(await page.getByRole('tab',{name:'Preview',exact:true}).evaluate(el=>el.getBoundingClientRect().height>=80),true,'Preview keeps its scalable 200% target');
 assert.equal(await page.locator('.example-links a').first().evaluate(el=>el.getBoundingClientRect().height>=64),true,'Example states keep their scalable 200% targets');
 const enlargedLayout=await page.evaluate(()=>({width:innerWidth,scrollWidth:document.documentElement.scrollWidth,overflow:[...document.querySelectorAll('body *')].filter(e=>e.getBoundingClientRect().right>innerWidth+1).map(e=>({tag:e.tagName,className:e.className,text:e.textContent?.slice(0,60)}))}));
 assert.equal(enlargedLayout.scrollWidth<=enlargedLayout.width,true,JSON.stringify(enlargedLayout));
@@ -102,6 +107,24 @@ await page.screenshot({path:`evidence/${stage}-component-mobile.png`,fullPage:tr
 await page.setViewportSize({width:1440,height:1000});
 await settleLayout();
 await page.screenshot({path:`evidence/${stage}-component-desktop.png`,fullPage:true});
+await page.setViewportSize({width:320,height:740});
+for(const route of ['guides/migration/native','components/live-stream-feed-block']){
+ await page.goto(origin+'docs/'+route+'/',{waitUntil:'networkidle'});
+ const audit=await new AxeBuilder({page}).withRules(['label','color-contrast']).analyze();
+ assert.deepEqual(audit.violations.map(v=>({id:v.id,nodes:v.nodes.map(n=>n.target)})),[],route);
+}
+await page.goto(origin+'docs/components/bar-pnl/',{waitUntil:'networkidle'});
+const prices=await page.locator('.hig-bar-pnl-readouts dd').evaluateAll(nodes=>nodes.map(node=>node.getBoundingClientRect().toJSON()));
+assert.equal(prices.length,3);
+for(const [i,price] of prices.entries()){
+ for(const other of prices.slice(i+1))assert.ok(price.right<=other.left||other.right<=price.left||price.bottom<=other.top||other.bottom<=price.top,'Prices must not overlap');
+}
+await page.goto(origin+'docs/components/from-picker-block/',{waitUntil:'networkidle'});
+assert.ok(await page.locator('.hig-swap-wallet').evaluate(row=>row.scrollWidth<=row.clientWidth));
+await page.getByRole('tab',{name:'Native code'}).click();
+await page.waitForFunction(()=>document.querySelector('.example-frame code')?.textContent.includes('FromPickerBlock'));
+assert.ok(await page.locator('.example-frame pre').evaluate(el=>el.scrollWidth<=el.clientWidth),'Long JSX samples wrap on phones');
+await page.setViewportSize({width:1440,height:1000});
 await page.goto(origin+'docs/guides/components/financial-data/',{waitUntil:'networkidle'});
 assert.equal(await page.getByRole('heading',{level:1,name:'Financial data',exact:true}).count(),1);
 const activeGuide=page.locator('#nd-sidebar a[data-active="true"]').filter({hasText:'Financial data'});
@@ -128,7 +151,14 @@ await page.setViewportSize({width:320,height:720});
 assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'Landing fits a 320px viewport');
 await page.setViewportSize({width:390,height:844});
 await page.evaluate(()=>{document.documentElement.style.fontSize='200%';});
+// Bring deferred previews into view before measuring their actual content.
+for(const name of ['Install Command','Assets','Target']){
+ const preview=page.getByRole('article',{name,exact:true});
+ await preview.scrollIntoViewIfNeeded();
+ await preview.locator('.home-preview .hig-stack').first().waitFor();
+}
 assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'Landing fits a 390px viewport at 200% text');
+assert.ok(await page.locator('.home-preview .hig-account-balance').first().evaluate(el=>el.scrollWidth<=el.clientWidth),'The full sample balance fits at 200% text');
 await assertShellTargets(page);
 await page.evaluate(()=>{document.documentElement.style.fontSize='';});
 const touchContext=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true,reducedMotion:'reduce'});

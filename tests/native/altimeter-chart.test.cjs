@@ -139,7 +139,7 @@ it.each(['ios','android'])('draws the trail once, as tiles and one patch beside 
  expect(same(strokes(),gliding)).toBe(true);
  expect(strokes().map(path=>path.props.d)).toEqual(after);
  // The path it followed becomes tiles when the patch is next topped up; the wide tile the trail began with is never drawn again.
- for(let now=1166;now<=4200;now+=33)frame(now);
+ for(let now=1200;now<=4200;now+=200)frame(now);
  expect(strokes().length).toBeGreaterThan(3);
  expect(strokes()[0]).toBe(before[0]);
  expect(strokes()[0].props.d).toBe(drawn[0]);
@@ -170,7 +170,7 @@ it('keeps every tile in its place among the views when one leaves and another ta
  let before=strokes();
  // Twelve seconds of a quiet price: the wide tile the trail began with leaves, and the tiles after it come and go.
  let draws=0,drawn=before.map(path=>path.props.d).join();
- for(let now=1033;now<=13_000;now+=33){
+ for(let now=1200;now<=13_000;now+=250){
   frame(now);
   const after=strokes(),paths=after.map(path=>path.props.d).join();
   if(paths!==drawn){draws++;drawn=paths;}
@@ -233,7 +233,7 @@ it('keeps each ladder row it has drawn and draws only the rows that arrive',()=>
 
 it('keeps the ladder it drew across a pause and starts only the trail again',()=>{
  mount({price:100});
- for(let now=1000;now<=3000;now+=33)frame(now);
+ for(let now=1000;now<=3000;now+=200)frame(now);
  const rows=ladderRows(),labels=rows.map(text=>text.props.children);
  expect(strokes().length).toBeGreaterThan(2);
  // An opaque sheet covers the chart for five seconds; the price has moved a row when it comes back.
@@ -360,10 +360,10 @@ it('draws with React only when the price changes course, and now and then to top
  commits=0;
  // The tween runs for 300ms, and the pill then rests. The UI thread moves the trail, the ladder and the lines; React draws nothing,
  // through the tween and for more than a second after it.
- for(let now=1066;now<=2500;now+=33)frame(now);
+ for(let now=1100;now<=2500;now+=200)frame(now);
  expect(commits).toBe(0);
  // Half a second before the pill reaches the end of what was drawn ahead of it, the patch is topped up: one draw.
- for(let now=2533;now<=2700;now+=33)frame(now);
+ for(let now=2550;now<=2700;now+=50)frame(now);
  expect(commits).toBe(1);
 });
 

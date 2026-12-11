@@ -1,26 +1,38 @@
 # Principles and content
 
-Issues #2, #3. Rules are candidate guidance anchored to SDK source and the public marketing surface; the pinned monorepo audit and live-origin snapshots are in `evidence/issue-1-18/`. Do not represent example trading actions as live product behavior.
+Design for a person making a decision on a small screen. Show what will happen, the data behind that decision and how to change course. The examples use sample actions. The host app owns routing, wallets, order submission and outcomes.
 
 ## Clear action hierarchy
 
-Offer one primary action per decision. In an amount-entry block, **do** label the next step “Review order” and show the asset and amount before host submission; **don't** say “Go” or execute a trade when a field receives focus. Secondary actions navigate or cancel. Destructive intent means irreversible removal/cancellation; buy/sell colors mean market direction and never imply safety. Bind pending state to the host request, block duplicate activation, retain a progress label. Disabled means unavailable; busy means an action is running. Give the reason nearby.
+Give each decision one primary action. In an amount form, use **Review order** and show the asset and amount before confirmation. Let people edit or cancel. Focusing a field must never submit an order.
+
+Reserve destructive intent for irreversible changes. Buy and sell colors describe market direction. Pair them with words so the meaning survives a change of palette.
 
 ## Touch before density
 
-Use comfortable 48-unit controls for mobile trade forms. **Do** stack amount, available balance, validation and primary action at narrow widths; **don't** squeeze a desktop order panel into a phone. Pro can use compact 36-unit controls with keyboard focus and separated targets. SDK code windows scroll horizontally; surrounding prose reflows. Marketing CTA and SDK install controls retain explicit labels, as observed in `bloxwap.com` and `font/apps/docs/app/global.css`.
+Stack amount, available balance, validation and the next action on a phone. Reserve 48dp targets on native. Web buttons and single-line inputs keep at least 44px even in compact layouts. The [platform rules](platform.md#geometry-and-layout-8) explain target sizes and spacing.
+
+Give keyboard users a visible focus indicator and a logical path through every control. Let code and wide tables scroll within their own regions while surrounding text reflows.
 
 ## State tells the truth
 
-Resting, hover, focus, pressed, selected, busy, disabled, empty, error, success, offline and stale are distinct states. **Do** retain the last value with a timestamp and “Data unavailable — retry”; **don't** display unknown as zero, silently imply a completed order, or announce every price tick. Errors name the failed action and recovery. Confirmations repeat host-provided consequences and offer cancel before commit. Essential information remains visible and accessible with feedback muted.
+- **Unavailable** means the action cannot start. Explain why beside the control.
+- **Busy** means work has started. Show progress, keep the action identifiable and prevent a second submission.
+- **Stale** means the last value is still available. Show when it was updated. If the value is unknown, show an unavailable state instead of zero.
+- **Error** names the failed action and offers a recovery step. Preserve any input that can be reused.
+- **Success** requires confirmation from the host. Keep the result readable with sound, haptics and motion turned off.
 
 ## Content and precision
 
-Use sentence case and concrete verbs (“Copy install command”). **Do** display currency, precision and units supplied by the host; **don't** use a rounded display number as transaction input. Keep raw decimal strings in business logic. A percent component expects percent points, not an implicit ratio. Use localized display with explicit parsing policy; do not strip unfamiliar separators and submit a changed amount. Code uses Mono, body Sans, Pixel only as a decorative brand accent.
+Use sentence case and concrete verbs such as **Copy install command**. Keep the host’s raw decimal string for transaction logic. Format only the displayed value, keeping its currency, units and precision clear. A percent component takes percentage points, so `2.5` means 2.5%.
+
+Respect the locale when parsing input. If a separator is ambiguous, ask for a correction before accepting the amount. Use Sans for prose and controls, Mono for code and tabular figures, and Pixel for short decorative accents.
 
 ## Composition and progressive disclosure
 
-Show common actions first, advanced options on deliberate disclosure. **Do** give a native sheet a visible close action and let Android back dismiss; **don't** rely on hover tooltips on touch. Navigation remains host-owned: HIG does not choose routes, wallets, order types, or trading outcomes. Use status/callout for persistent critical errors; toast only for nonessential acknowledgements.
+Show common actions first. Put advanced options behind a labeled disclosure. Give sheets a visible close action, support Android back and return focus to the opener. Make essential help available without hover.
+
+Use persistent messages for problems that require action. Reserve a toast for a brief acknowledgment. Announce meaningful changes once and keep routine price updates quiet.
 
 ## Concrete source and pattern references
 

@@ -1,16 +1,20 @@
 # Documentation website and migration shell
 
-HIG uses Next.js static export and Fumadocs, matching the sibling SDK sites. SFX and Haptic pin `fumadocs-core`/`fumadocs-ui` 16.17.1, `fumadocs-mdx` 15.4.7 and Next 16.4.0; HIG uses those versions. Font uses 16.15.17/15.4.5/16.3.6 and Chart 16.15.14/15.4.5/16.3.6. React 19.2 satisfies the current Fumadocs peer contract.
+The HIG site uses Next.js static export and Fumadocs. The [component catalog](https://bloxwap.github.io/hig/docs/catalog/) links to each live preview, its code and the corresponding API. Share a particular state by copying its link. The examples use sample actions and never submit an order or connect a wallet.
 
-`docs/` Markdown chapters are the single normative source. The trading glossary is the exception: `docs/foundations/glossary.json` is authored and `docs/foundations/glossary.md` is generated. `scripts/generate-docs.mjs` generates the ignored `apps/docs/content/docs` collection, `meta.json` navigation, Markdown downloads, catalog data and `llms.txt`. Do not edit generated guides. Component reference pages derive from published package declarations and `planning/examples.json`; they link to the normative family guide. `npm run generate:examples` emits runnable web/native previews; `npm run examples:check` compiles all code variants.
+The homepage gallery links each example to its reference. On a component page, choose a state once, then switch between **Preview**, **React code** and **Native code**. Native alternatives are labeled when there is no direct renderer. Run native examples in the Expo gallery for platform testing.
 
-`apps/docs/source.config.ts` defines the MDX collection; `lib/source.ts` supplies the page tree. `app/docs/[[...slug]]` renders Fumadocs titles, TOCs, code, navigation and source/edit links. `components/provider.tsx` and `search.tsx` provide the dark theme and static Orama search at `search.json`. Fonts, palette and preview controls import the shipped Bloxwap font and HIG packages. Fumadocs owns the responsive navigation, accessible search dialog and document shell.
+The Markdown chapters in `docs/` own the guidelines. The glossary is generated from `docs/foundations/glossary.json`. Edit `planning/examples.json` for component descriptions, state names and example bodies. The generator reads the package declarations and produces the reference pages, navigation, static search inputs, Markdown downloads, catalog data and `llms.txt`. Edit the sources and regenerate these outputs together.
 
-Run `npm ci`, then `bun docs:dev` or `npm run docs:dev`. Turbo's terminal UI prepares package declarations, examples and guides before starting Next at `http://localhost:3905/`, with documents under `/docs/`. `npm run dev:docs` is an alias. Use `bun docs:dev --ui=stream` for plain terminal logs. `bun docs:check` and `bun docs:build` also prepare their required package outputs.
+Use Node.js 24 or later and the pinned Bun version at the repository root.
 
-`npm run build:docs` generates the collection, builds Next and copies its static export to `apps/docs/dist`. Preview with `bun docs:preview` at `http://localhost:4174/hig/`. The static build defaults to `/hig`, while development defaults to the host root; override `NEXT_PUBLIC_BASE_PATH` without a trailing slash and `HIG_DOCS_ORIGIN` for another host. Every canonical document lives under `/docs/`. Explicit static redirect documents retain the previous `/guides/*`, `/components/*` and `/catalog/` URLs, including their query and fragment. Sitemap, Markdown and LLM exports ship in the same artifact. No deployment is part of the build.
+```sh
+bun install --frozen-lockfile
+bun run docs:prepare
+bun run docs:dev
+```
 
-The homepage retains the bounded playground: App/Pro/Docs presets, supported states, locale/direction contracts, independent sound/haptics/motion settings, volume, matching Get Code, and validated share configuration. Native examples are real RN components in the Expo gallery. Device screenshots, VoiceOver/TalkBack and physical feedback observations remain pending. Live examples use sample host-owned actions and never submit orders or call a wallet.
+Development runs at `http://localhost:3905/`. Build the static site with `bun run docs:build` and serve it with `bun run docs:preview` at `http://localhost:4174/hig/`. Production uses `/hig` by default. To change the host, set `HIG_DOCS_ORIGIN` and `NEXT_PUBLIC_BASE_PATH` without trailing slashes. The export includes redirects for previous guide, component and catalog URLs, preserving the query string and fragment.
 
 ## Reusing the shell for issue #34
 
@@ -20,8 +24,8 @@ Place SDK demos behind a client boundary like `components/demo.tsx`; keep docume
 
 ## Validation
 
-`npm run check` includes the Next build and docs typecheck. CI runs production browser gates against the exported site, including the playground, search/navigation, legacy deep links, code tabs, all component states, runtime errors and axe checks. Screenshots and browser reports are uploaded with the static export as review artifacts. Publication, tagging and deployment remain separate operations.
+Run `bun run check` for the package and `bun run examples:check` for the copyable web and native examples. The docs build checks types, links, headings and published citations. Run `bun run test:docs` against the built site and `node scripts/docs-browser-smoke.mjs` with the preview server running to exercise navigation, example states, keyboard access and narrow layouts.
 
-The separate Documentation workflow builds and typechecks the static site for pull requests and pushes to `main`. After a successful build on `main`, it publishes `apps/docs/out` to [GitHub Pages](https://bloxwap.github.io/hig/) using the `/hig` base path. Pages uses GitHub Actions as its publishing source. This publishes the candidate documentation; package releases and tags remain separate operations. The workflow can also be run manually from `main` to redeploy.
+The Documentation workflow publishes the static export from `main` to [GitHub Pages](https://bloxwap.github.io/hig/). Local builds do not deploy. Package publishing is a separate workflow.
 
-The Fumadocs/Next framework changes the whole-export asset baseline: approximately 587 KB gzip of JavaScript and 95 KB CSS across all split routes (previous Vite budgets: 240 KB gzip and 22 KB). The new whole-export ceilings are 650 KB gzip and 110 KB CSS. This measures every chunk, not one page load. The docs preload the common Sans subset and load Mono and extended characters on demand. The four variable web faces derive from the pinned upstream Sans and Mono files and fit the 600 KB whole-export font ceiling.
+The current JavaScript, CSS and font limits live in `planning/budgets.json`. The JavaScript and CSS budgets cover all split routes. Use the [quality guide](https://bloxwap.github.io/hig/docs/guides/governance/quality/) for the measurement scope and evidence requirements.

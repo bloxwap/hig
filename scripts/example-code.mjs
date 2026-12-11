@@ -1,3 +1,4 @@
+import {exampleState} from './example-state.mjs';
 import {readFileSync} from 'node:fs';
 const manifest=JSON.parse(readFileSync('planning/examples.json','utf8'));
 export function exampleCode(name,platform='react',density='comfortable',state='default'){
@@ -6,7 +7,8 @@ export function exampleCode(name,platform='react',density='comfortable',state='d
  const body=(example.variants?.[state]??example)[platform==='react'?'web':'native'];
  // The build generator supplies symbol entry maps, source is authoritative.
  const mapping=JSON.parse(readFileSync('planning/example-symbols.json','utf8'))[platform];
- const needed=new Set([...body.matchAll(/C\.([A-Za-z]\w*)/g)].map(m=>m[1]));needed.add('HIGProvider');needed.add('Stack');needed.add('Text');
+ const {lines,used}=exampleState('case "example":return '+body+';',platform,state);
+ const needed=new Set([...body.matchAll(/C\.([A-Za-z]\w*)/g)].map(m=>m[1]));needed.add('HIGProvider');needed.add('Stack');if(used.has('message'))needed.add('Text');
  const usesColors=/\bcolors\.\w+/.test(body);if(usesColors)needed.add('useColors');
  // An example that raises a toast is only complete with the host that draws it, mounted once beside the screen.
  const toaster=needed.has('toast');if(toaster)needed.add('Toaster');
@@ -16,18 +18,16 @@ export function exampleCode(name,platform='react',density='comfortable',state='d
  // An entry is either a subpath of @bloxwap/hig/<platform> or a full package name (AltimeterChart lives in @bloxwap/hig/chart, #96).
  const imports=Object.entries(grouped).map(([entry,symbols])=>`import {${symbols.join(',')}} from '${entry.startsWith('@')?entry:`@bloxwap/hig/${platform}/${entry}`}';`).join('\n');
  const toastPosition=name==='Toaster'&&["top-left", "top-center", "top-right", "bottom-left", "bottom-center", "bottom-right"].includes(state)?state:'bottom-center';
- const screen=`<Stack>${body.replaceAll('C.','')}<Text>{message}</Text></Stack>`;
- const content=`<HIGProvider density=${JSON.stringify(platform==='native'?'comfortable':density)}>${gesture?`<GestureSheetHost>${screen}</GestureSheetHost>`:screen}${toaster?`<Toaster position="${toastPosition}"/>`:''}</HIGProvider>`;
+ const message=used.has('message')?'\n      {message && <Text>{message}</Text>}':'';
+ const screen=`<Stack>\n      ${body.replaceAll('C.','')}${message}\n    </Stack>`;
+ const content=`<HIGProvider density=${JSON.stringify(platform==='native'?'comfortable':density)}>\n    ${gesture?`<GestureSheetHost>${screen}</GestureSheetHost>`:screen}${toaster?`<Toaster position="${toastPosition}"/>` :''}\n  </HIGProvider>`;
  // The native Toaster reads the finger and the safe area, so its sample shows the two roots it needs.
  const roots=platform==='native'&&toaster;
  const tree=gesture||roots?`<GestureHandlerRootView style={{flex:1}}><SafeAreaProvider>${content}</SafeAreaProvider></GestureHandlerRootView>`:content;
- return `import React,{useState${platform==='native'?',useRef':''}} from 'react';\n${platform==='native'?"import {View} from 'react-native';\n":''}${gesture||roots?"import {GestureHandlerRootView} from 'react-native-gesture-handler';\nimport {SafeAreaProvider} from 'react-native-safe-area-context';\n":''}${imports}\n${platform==='react'?"import '@bloxwap/hig/tokens/css';\nimport '@bloxwap/hig/react/css';":''}
+ const hooks=['useState','useRef'].filter(hook=>lines.includes(hook));
+ return `import React${hooks.length?', { '+hooks.join(', ')+' }':''} from 'react';\n${lines.includes('typeof View')||body.includes('<View')?"import {View} from 'react-native';\n":''}${gesture||roots?"import {GestureHandlerRootView} from 'react-native-gesture-handler';\nimport {SafeAreaProvider} from 'react-native-safe-area-context';\n":''}${imports}\n${platform==='react'?"import '@bloxwap/hig/tokens/css';\nimport '@bloxwap/hig/react/css';":''}
 export default function Example(){
-const [checked,setChecked]=useState(false),[value,setValue]=useState('buy'),[range,setRange]=useState(25),[open,setOpen]=useState(false),[amount,setAmount]=useState('0.01'),[message,setMessage]=useState('');
-const [notices,setNotices]=useState([{id:'1',message:'Demo copied',severity:'success' as const}]);
-${usesColors?'const colors=useColors();':''}const choices=[{value:'buy',label:'Buy'},{value:'sell',label:'Sell'}];${platform==='native'?'const trigger=useRef<React.ComponentRef<typeof View>>(null);':''}const rows:{id:string;label:string;value:number}[]=${state==='empty'?'[]':"[{id:'btc',label:'Bitcoin (BTC)',value:67234.56}]"};
-const empty=${state==='empty'},busy=${state==='busy'},disabled=${state==='disabled'},error=${state==='error'?JSON.stringify('Data unavailable. Retry when connected.'):'undefined'};
-return ${tree};
+${lines?lines.split('\n').map(line=>'  '+line).join('\n')+'\n':''}  return ${tree};
 }`;
 }
 export const examples=manifest.examples;

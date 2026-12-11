@@ -8,8 +8,9 @@ import {asset,layoutOptions} from '@/lib/site';
 const sidebarSlots={sidebar:{provider:SidebarProvider,trigger:SidebarTrigger,useSidebar,root:DocsSidebar}};
 
 export default function Layout({children}:{children:ReactNode}){
+ const options={...layoutOptions(),links:[]};
  const footer=<div className='docs-version'>HIG {content.version} · <a href={asset('/llms.txt')}>LLM text</a></div>;
- return <DocsLayout {...layoutOptions()} tree={navigationTree} slots={sidebarSlots} sidebar={{defaultOpenLevel:1,footer}}>
+ return <DocsLayout {...options} tree={navigationTree} slots={sidebarSlots} sidebar={{defaultOpenLevel:1,footer}}>
   {children}
  </DocsLayout>;
 }

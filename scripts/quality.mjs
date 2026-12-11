@@ -22,7 +22,7 @@ export function checkPlatformImports(directory,platform){for(const file of readd
 // @bloxwap/chart peer makes npm 11 drop a workspace @bloxwap/chart when a host regenerates its lockfile from scratch.
 export function checkChartBoundary(root='packages/hig'){const pkg=JSON.parse(readFileSync(`${root}/package.json`,'utf8'));const fields=['dependencies','peerDependencies','optionalDependencies','peerDependenciesMeta'].filter(f=>pkg[f]?.['@bloxwap/chart']);if(!pkg.peerDependencies?.['@bloxwap/chart']||fields.some(f=>f!=='peerDependencies'))throw Error(`${pkg.name} must declare @bloxwap/chart as a required peer only (#96)`);for(const entry of readdirSync(root)){if(entry==='chart'||!existsSync(`${root}/${entry}/dist`))continue;for(const file of readdirSync(`${root}/${entry}/dist`,{recursive:true}).map(String).filter(f=>f.endsWith('.js'))){if(/['"]@bloxwap\/chart(?:\/|['"])/.test(readFileSync(`${root}/${entry}/dist/${file}`,'utf8')))throw Error(`${pkg.name}/${entry} dist/${file} imports @bloxwap/chart; only @bloxwap/hig/chart may (#96)`);}}}
 export function checkCueHashes(directory='packages/hig/feedback/assets'){const manifest=JSON.parse(readFileSync(`${directory}/manifest.json`,'utf8'));for(const cue of manifest.cues){const bytes=readFileSync(`${directory}/${cue.file}`);if(createHash('sha256').update(bytes).digest('hex')!==cue.sha256)throw Error(`Native cue artifact drift: ${cue.file}`);}return manifest.cues.reduce((sum,c)=>sum+c.bytes,0);}
-export async function qualityReport(){
+export async function qualityReport({includeDocs=existsSync('apps/docs/dist/_next/static')}={}){
  assertGeneratedFonts('The quality report');
  const nativeRuntime=verifyNativeReact('fixtures/native');verifyExpoNativeModules('fixtures/native');
  const packages=readdirSync('packages');const exports=Object.fromEntries(packages.map(p=>[p,checkExports(`packages/${p}`)]));checkPlatformImports('packages/hig/react','web');checkPlatformImports('packages/hig/chart','web');checkPlatformImports('packages/hig/native','native');checkChartBoundary();checkContractImports();
@@ -34,18 +34,20 @@ export async function qualityReport(){
   if((name.startsWith('nativeSwitch')||name==='nativeLink')&&sizes[name].inputs.some(p=>/slider|svg|overlay|feedback|sfx|haptic|chart|react-dom/.test(p)))throw Error('Single native Switch imports unrelated runtime');
  }
  sizes.shipped={};for(const [specifier,limit] of Object.entries(budgets.shipped)){const {raw}=await shippedBytes(specifier);sizes.shipped[specifier]=raw;assertBudget(`shipped ${specifier}`,raw,limit);}
- const assetRoot='apps/docs/dist/_next/static';
- function files(dir){return readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.isDirectory()?files(`${dir}/${e.name}`):[`${dir}/${e.name}`]);}
- const assets=files(assetRoot).map(name=>({name,bytes:readFileSync(name)}));
- sizes.docsJS={raw:assets.filter(a=>a.name.endsWith('.js')).reduce((s,a)=>s+a.bytes.length,0),gzip:assets.filter(a=>a.name.endsWith('.js')).reduce((s,a)=>s+gzipSync(a.bytes).length,0)};
- sizes.docsCSS={raw:assets.filter(a=>a.name.endsWith('.css')).reduce((s,a)=>s+a.bytes.length,0)};
- sizes.fonts={raw:assets.filter(a=>a.name.endsWith('.woff2')).reduce((s,a)=>s+a.bytes.length,0)};
+ if(includeDocs){
+  const assetRoot='apps/docs/dist/_next/static';
+  function files(dir){return readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.isDirectory()?files(`${dir}/${e.name}`):[`${dir}/${e.name}`]);}
+  const assets=files(assetRoot).map(name=>({name,bytes:readFileSync(name)}));
+  sizes.docsJS={raw:assets.filter(a=>a.name.endsWith('.js')).reduce((s,a)=>s+a.bytes.length,0),gzip:assets.filter(a=>a.name.endsWith('.js')).reduce((s,a)=>s+gzipSync(a.bytes).length,0)};
+  sizes.docsCSS={raw:assets.filter(a=>a.name.endsWith('.css')).reduce((s,a)=>s+a.bytes.length,0)};
+  sizes.fonts={raw:assets.filter(a=>a.name.endsWith('.woff2')).reduce((s,a)=>s+a.bytes.length,0)};
+ }
  const fontManifest=JSON.parse(readFileSync('packages/hig/native-fonts/fonts/manifest.json','utf8'));
  for(const [asset,hash] of Object.entries(fontManifest.outputs)){if(createHash('sha256').update(readFileSync(`packages/hig/native-fonts/fonts/${asset}`)).digest('hex')!==hash)throw Error(`Native font drift: ${asset}`);}
  sizes.nativeFonts={raw:['BloxwapSans.ttf','BloxwapSans-SemiBold.ttf','BloxwapMono.ttf'].reduce((sum,asset)=>sum+readFileSync(`packages/hig/native-fonts/fonts/${asset}`).length,0),scope:'Only three explicitly registered fixture faces; optional CJK/other weight assets remain unloaded'};
  sizes.nativeCues={raw:checkCueHashes()};
- for(const name of ['docsJS','docsCSS','fonts','nativeFonts','nativeCues']){const rule=budgets[name];for(const metric of Object.keys(rule))assertBudget(`${name}.${metric}`,sizes[name][metric],rule[metric]);}
+ for(const name of [...(includeDocs?['docsJS','docsCSS','fonts']:[]),'nativeFonts','nativeCues']){const rule=budgets[name];for(const metric of Object.keys(rule))assertBudget(`${name}.${metric}`,sizes[name][metric],rule[metric]);}
  const report={version:workspaceVersion,sourceCommit:execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(),sourceTreeDirty:!!execFileSync('git',['status','--porcelain'],{encoding:'utf8'}).trim(),nativeRuntime,exports,sizes,baseline:'HIG candidate measurements; representative authenticated source React/Metro baselines in evidence/issue-1-18; deployed production deltas not claimed',physicalDevices:'pending; API/browser/Metro checks are not tactile or VoiceOver/TalkBack proof'};
  writeFileSync('evidence/quality-report.json',JSON.stringify(report,null,2)+'\n');console.log(JSON.stringify({exports,sizes:Object.fromEntries(Object.entries(sizes).map(([k,v])=>[k,k==='shipped'?v:{raw:v.raw,gzip:v.gzip}]))},null,2));return report;
 }
-if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){requireGeneratedFonts('npm run quality');await qualityReport();}
+if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){requireGeneratedFonts('npm run quality');await qualityReport({includeDocs:process.argv.includes('--with-docs')||existsSync('apps/docs/dist/_next/static')});}

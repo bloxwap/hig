@@ -10,7 +10,7 @@ HIG is the one maintained Bloxwap design system. Read the governance chapters be
 Every PR:
 
 1. Links its issue and explains intent, states, accessibility, platform mapping, migration and rollback.
-2. Runs `bun install --frozen-lockfile && npm run check` (build, lint, generation drift, typecheck, web and native tests) and `npm run bench:check` (the performance budgets in `scripts/perf/budgets.json`), plus the relevant smokes: `smoke:ssr`, `smoke:packed`, `smoke:packed-native`, `smoke:packed-boundaries`, `smoke:packed-compat`, `smoke:packed-examples`, `examples:check`, `quality`.
+2. Runs `bun install --frozen-lockfile`, `bun run check` and `bun run bench:check`. See the [quality guide](docs/governance/quality.md) for the package, example, docs and browser checks relevant to the change.
 3. Updates source and generated artifacts together and keeps examples out of runtime packages.
 4. Labels evidence as automated, browser, iOS Simulator, Android emulator or physical device. It never claims a mock or simulator proves physical sound, haptics, VoiceOver or display output.
 5. Moves a performance budget only on purpose: when a change rightly costs more, `npm run bench:update` rewrites `scripts/perf/budgets.json` in the same PR, and the PR says which budget moved and why.

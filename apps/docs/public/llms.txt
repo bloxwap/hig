@@ -1,4 +1,4 @@
-# Bloxwap HIG 0.13.1
+# Bloxwap HIG 0.13.2
 
 ## ADR 001: platform renderers, shared contracts
 Source: docs/architecture/001-packages.md
@@ -39,10 +39,10 @@ HIG code: MIT. @radix-ui/react-dialog, dropdown-menu, popover, tooltip: MIT, con
 `npm run generate` derives unchanged SVG favicons and a 1200×630 SVG social preview from the approved mark. Source SHA256 and derivative paths are in `planning/brand-artifacts.json`; lint rejects stale outputs. The derived preview declares its lineage and omits the source credential metadata; unchanged source/favicons retain it. Hosts whose social crawlers require raster images must render a PNG from this same SVG instead of redrawing the mark. This preview uses a generic font rather than embedding the full font asset.
 
 
-## Candidate platform support · 0.1.0
+## Platform support
 Source: docs/architecture/platform-matrix.md
 
-# Candidate platform support · 0.1.0
+# Platform support
 
 | Area | DOM | RN | Evidence |
 | --- | --- | --- | --- |
@@ -50,17 +50,17 @@ Source: docs/architecture/platform-matrix.md
 | Native text scaling and script tracking | Browser zoom; no cap | `Text`/`Heading`/`NumberReadout` `maxFontSizeMultiplier` (prop or HIGProvider default); Korean/Chinese runs at companion spacing via `script` and `letterSpacingByScript` | native Jest (#67); iOS Simulator AX5: capped readout 48pt vs 86pt prose; Android emulator 200% (non-linear scaling stays under the 2x cap) (`evidence/native-sim/issue-67-71/`) |
 | Native colour roles | CSS severity/data attributes | `Switch` `tone`, `Alert` `severity`/`tone` take token roles only; raw colours fall back. The Android Switch thumb uses the `text` token instead of the app theme accent | native Jest (#67); iOS Simulator and Android emulator captures (`evidence/native-sim/issue-67-71/`) |
 | Native colour space | CSS sRGB with P3 in `@supports` | `HIGProvider colorSpace` `srgb` (default) or `display-p3`; every component paints from `useColors()`; iOS `display-p3` uses `nativeColors.iosDisplayP3`, Android and web stay sRGB; no raw colours | native Jest (#93: P3 values for action/warning/negative/info, direct-import guard); iOS Simulator capture as a Display P3 host (`evidence/native-sim/issue-93/`); physical display pending (#55) |
-| Selection/range | Built-in input/select | OS Switch/community Slider, radio/check Pressables, Modal chooser; Android Slider adds `ACTION_SET_PROGRESS` through the autolinked `HIGAdjustableView` (plain View without native linking) | contract tests; Android emulator UiAutomation (#71): set-progress listed, 80 applied once, snapped/clamped, absent and rejected while disabled; iOS Simulator increment/decrement unchanged (`evidence/native-sim/issue-67-71/`) |
+| Selection/range | Native HTML inputs and a custom Select combobox | OS Switch/community Slider, radio/check Pressables, Modal chooser; Android Slider adds `ACTION_SET_PROGRESS` through the autolinked `HIGAdjustableView` (plain View without native linking) | contract tests; Android emulator UiAutomation (#71): set-progress listed, 80 applied once, snapped/clamped, absent and rejected while disabled; iOS Simulator increment/decrement unchanged (`evidence/native-sim/issue-67-71/`) |
 | Dialog/sheet/menu | Radix scoped primitives; optional GestureSheet on its own drag engine with fixed snap points or opt-in dynamic content sizing | Modal and explicit close/back; HIG's own optional GestureSheet with the same sizing alternatives, rejected-close retry and accessibility escape | DOM nested focus/Escape plus real Chromium/WebKit sheet drag, scroll and snap checks; mocked native focus/back/detents plus separate packed Android/iOS gesture entry; physical gesture/screen-reader certification is not claimed |
 | Tooltip/popover | Radix hover/focus/anchored | persistent HelpText/modal | no RN hover claim |
 | Navigation/search | href/callback adapters | host route/back callbacks | tab/search/disclosure contracts |
 | Financial lists/table | semantic table/list; optional per-place animated readout | FlatList labeled rows; optional Reanimated/Worklets per-place readout, static `data` remains engine-free | formatting and contract tests; mixed-bidi/native static fallbacks and physical-device/RTL observations remain limited |
-| Chart | `@bloxwap/hig/chart`: lazy @bloxwap/chart canvas (required peer) | numeric/list summary only | typed theme; physical gesture evidence pending |
+| Chart | `@bloxwap/hig/chart`: lazy @bloxwap/chart canvas (required peer) | `@bloxwap/hig/native/chart` renders the SVG altimeter. Use labeled values for outcome and candle charts. | typed theme; physical gesture evidence pending |
 | Brand mark | individual SVG renderer/asset | optional react-native-svg | pinned geometry; device comparison pending |
-| React Native versions | — | RN 0.81.5 / Expo 54 / React 19.1.0 and RN 0.83.10 / Expo 55 / React 19.2.0 and RN 0.88.1 / Expo 58 / React 19.3.0; peer ranges `react-native` `^0.81.5 \|\| ^0.83.10 \|\| ^0.88.0`, SDK-matched Expo, SVG, Slider, Reanimated and Worklets peers | CI packed Metro exports and native-ref typechecks for all three (`smoke:packed-native`, `--profile rn-0.83`, `--profile rn-0.88`); iOS Simulator and Android emulator gallery, interaction and GestureSheet runs on both with the same outcomes; differences tracked in #86–#89 (`evidence/native-sim/rn-0.83/`) |
+| React Native versions | — | RN 0.81.5 / Expo 54 / React 19.1.0 and RN 0.83.10 / Expo 55 / React 19.2.0 and RN 0.88.1 / Expo 58 / React 19.3.0; peer ranges `react-native` `^0.81.5 \|\| ^0.83.10 \|\| ^0.88.0`, SDK-matched Expo, SVG, Slider, Reanimated and Worklets peers | Recorded Metro exports and native-ref typechecks cover all three versions. Simulator and emulator interaction checks cover RN 0.81 and 0.83 only. Differences tracked in #86–#89 (`evidence/native-sim/rn-0.83/`) |
 | Fonts | pinned Sans/Mono asset URLs | hash-pinned static faces, typed manifest, explicit weight registration and host script fallback | Expo-web loading/byte/hash gates; no physical native-font certification |
 
-SSR: client components retain use-client boundaries in emitted JS. Importing a button needs React/tokens/contracts only at runtime. CSS is explicitly imported. Native API never imports DOM, Web Audio or chart. Native target size remains comfortable even when host density is compact; Pro density is a DOM exception, not a reason to shrink phone targets.
+SSR: client components retain use-client boundaries in emitted JS. Importing a button needs React/tokens/contracts only at runtime. CSS is explicitly imported. Native entries stay independent of the DOM, Web Audio and the web chart adapter. Native target size remains comfortable even when host density is compact; Pro density is a DOM exception, not a reason to shrink phone targets.
 
 Optional peer packages: none for chart, whose `@bloxwap/hig/chart` entry relies on the package's one required peer, `@bloxwap/chart` (#96); community Slider for native selection entry; react-native-svg for the native brand and avatar entries (the native status entry loads no SVG and exports no `Avatar`); react-native-svg for the native `wallet-address` entry, which draws HIG's own `QRCode`, while the native `wallet-address-core` entry loads no SVG and takes the host's own QR drawing; no QR package is a peer; react-native-svg alone for the native `qr-code` entry, and no peer for the web one. No sheet library is a peer: the web and native gesture-sheet entries are HIG's own engines, and the web one needs only the dialog peer. Gesture Handler is isolated behind the native gesture-sheet and toast entries; Reanimated and Worklets are isolated behind the native gesture-sheet, animated-number, toast and confetti entries. Base imports, including ordinary native `data` readouts, do not load them. No root barrel loads every component. DOM overlays are one scoped family entry and carry Radix MIT attribution; Radix peers are optional caret ranges and overlay-free web blocks have their own entries. ESM is supported; CommonJS consumer support is not claimed.
 
@@ -72,36 +72,40 @@ Source: docs/ci-runners.md
 
 # CI runners
 
-GitHub Actions jobs run on self-hosted Apple silicon Mac minis, except for the `publish` job in `publish.yml` and `linux-visual` in `quality.yml`:
+GitHub Actions jobs run on self-hosted Apple silicon Mac minis, except for the `publish` job in `publish.yml`:
 
 ```yaml
 runs-on: [self-hosted, macOS, ARM64]
 ```
 
-The trusted-publishing job uses GitHub-hosted `ubuntu-24.04`; Linux visual verification uses GitHub-hosted `ubuntu-latest` with Chromium and `--with-deps`. All other jobs remain self-hosted and do not call `apt`, `sudo`, or Playwright `--with-deps`. Scratch directories use `$RUNNER_TEMP`. Jobs that run npm/Python/Playwright export `TMPDIR=$RUNNER_TEMP` through `GITHUB_ENV` (the `runner` context is not available in workflow or job `env`).
+The trusted-publishing job uses GitHub-hosted `ubuntu-24.04`. All other jobs remain self-hosted and do not call `apt`, `sudo`, or Playwright `--with-deps`. Scratch directories use `$RUNNER_TEMP`. Jobs that run npm/Bun/Python export `TMPDIR=$RUNNER_TEMP` through `GITHUB_ENV` (the `runner` context is not available in workflow or job `env`).
 
 ## Required on every Mac mini
 
 - macOS on Apple silicon, with the Actions runner registered using the labels `self-hosted`, `macOS`, and `ARM64`
 - Git
-- Python 3.10+ with the standard-library `venv` module (`fonttools` 4.61.1 requires `>=3.10`). GitHub's `actions/setup-python` macOS builds mkdir `/Users/runner/hostedtoolcache` and fail on these minis (`Permission denied`). CI therefore installs relocatable CPython 3.12 into `$RUNNER_TEMP` with a pinned `uv` 0.13.1 binary (`scripts/ci-setup-python.sh`). The login-shell Python does not have to be 3.12. Cache misses create `$RUNNER_TEMP/hig-fonttools` and install `fonttools[woff]==4.61.1` and `brotli==1.2.1` there; they do not write to system site-packages
-- Network access to npm, GitHub, and Playwright browser downloads
+- Lazy Python 3.10+ bootstrap for native-font cache misses (`fonttools` 4.61.1 requires `>=3.10`). GitHub's `actions/setup-python` macOS builds mkdir `/Users/runner/hostedtoolcache` and fail on these minis (`Permission denied`). CI therefore runs `scripts/ci-native-fonts.sh` first to restore cached TTF faces on disk and only invokes `scripts/ci-setup-python.sh` (relocatable CPython 3.12 installed into `$RUNNER_TEMP` via pinned `uv` 0.13.1) on a cache miss. Cache misses create `$RUNNER_TEMP/hig-fonttools` and install `fonttools[woff]==4.61.1` and `brotli==1.2.1` there; they never write to system site-packages
+- Network access to npm and GitHub
 - Homebrew `gnu-tar` on **every** mini so `gtar` is on the runner service `PATH` or at `$(brew --prefix)/opt/gnu-tar/bin`. `actions/upload-pages-artifact` invokes `gtar` on macOS (`--hard-dereference` is a GNU option). Install with `brew install gnu-tar`. One machine having it is not enough.
-- Disk for npm caches, Playwright browsers at `~/Library/Caches/ms-playwright`, packed-consumer trees under `$RUNNER_TEMP`, and generated font faces
+- Disk for persistent local caches: `~/.npm`, `~/Library/Caches/bloxwap-hig/bun-1.4.2`, and `~/Library/Caches/bloxwap-hig/native-fonts`
 
-Node 24.22.1 is installed per self-hosted job by `actions/setup-node`. It does not need to be the login-shell default. On the minis, `setup-node` must not set `cache: npm` (and must not rely on v5+ automatic npm caching): the minis already keep `~/.npm` on disk, and GitHub's cache store has saved 1.1–1.3 GB archives at about 1 MB/s, producing 27-minute `Post setup-node` tails. Quality jobs reuse generated native/OG font faces (~4 MB) from an on-disk cache on each mini (`scripts/ci-native-fonts.sh`, under `~/Library/Caches/bloxwap-hig/native-fonts`), not from `actions/cache`. The publication job uses no Actions caches and generates fonts every time with `bash scripts/ci-generate-fonts.sh`.
+Node 24.22.1 is installed per self-hosted job by `actions/setup-node` (shipping bundled `npm` 11.19.1, which exceeds npm OIDC's 11.5.1 minimum). It does not need to be the login-shell default. On the minis, `setup-node` must not set `cache: npm` (and must not rely on v5+ automatic npm caching): the minis already keep `~/.npm` on disk, and GitHub's cache store has saved 1.1–1.3 GB archives at about 1 MB/s, producing 27-minute `Post setup-node` tails.
+
+Pinned Bun 1.4.2 is provisioned by `.github/actions/setup-bun/setup.sh`, which atomically caches `@oven/bun-<platform>@1.4.2` under `~/Library/Caches/bloxwap-hig/bun-1.4.2` (installing into `$RUNNER_TEMP`, asserting `--version == 1.4.2`, atomically renaming via `mv -n` into the cache directory, and symlinking `bun` and `bunx` into job-local `$RUNNER_TEMP/hig-bun/bin` on `$GITHUB_PATH`) without ever writing to `~/.bun/bin`.
+
+Both `quality.yml` and `publish.yml` reuse generated native/OG font faces (~4 MB) from the local on-disk cache (`scripts/ci-native-fonts.sh`, under `~/Library/Caches/bloxwap-hig/native-fonts`, keyed on `scripts/generate-native-fonts.py` and `bun.lock`), not from `actions/cache`. Before packing a release tarball, `publish.yml` verifies all 20 generated TTF hashes against their committed manifests via `scripts/font-preflight.mjs`.
 
 ## Playwright
 
-Mac mini jobs that need browsers run `npx playwright install chromium webkit` with no `--with-deps`. Browsers stay on disk at `~/Library/Caches/ms-playwright` across jobs on a mini; do not save that folder with `actions/cache` (it stalls 11+ minutes because the directory is shared). Chromium and WebKit must launch headless as the runner user. Playwright Firefox is not installed or launched.
+CI workflows (`quality.yml`, `publish.yml`, and `docs.yml`) do not install or launch Playwright browsers. Local browser and performance scripts (`scripts/perf/`, `scripts/browser-smoke.mjs`, `scripts/docs-browser-smoke.mjs`) reuse `~/Library/Caches/ms-playwright` on disk if invoked; never save that folder with `actions/cache` on shared minis.
 
 ## Visual baselines
 
-Catalog Button/Field/Input states and Slider focus captures live under `tests/visual-baselines/<process.platform>/` (`linux` or `darwin`). Geometry changes still fail; pixel changes still fail above 2% after a 24-channel-value antialias tolerance. Missing Darwin images fail closed: review the uploaded capture and commit it with `HIG_UPDATE_VISUALS=1`. Do not copy a Linux baseline or raise the thresholds to hide an OS difference.
+CI no longer runs `linux-visual` or Playwright visual baseline lanes in `quality.yml`. Local simulator screenshot comparison tooling remains available in `scripts/visual-diff.mjs` and `scripts/native-sim/`.
 
 ## Not required for these workflows
 
-The `native` job exports Android and iOS Metro bundles (`smoke:packed-native` for RN 0.81.5 / Expo 54 and RN 0.83.10 / Expo 55, and RN 0.88.1 / Expo 58). It does not boot simulators. Xcode, an iOS Simulator runtime, JDK 17, and the Android SDK are only for local `scripts/native-sim/` gallery runs, which these workflows do not execute.
+These workflows do not launch browsers, boot simulators, or export React Native Metro bundles in CI. Xcode, an iOS Simulator runtime, JDK 17, Android SDK, and Playwright browsers are only for local `scripts/native-sim/` and local `scripts/perf/` runs.
 
 ## Jobs
 
@@ -109,36 +113,41 @@ The `native` job exports Android and iOS Metro bundles (`smoke:packed-native` fo
 
 | Job | Role |
 | --- | --- |
-| `paths-filter` | Same PR path filter as before; docs-only PRs skip the heavy jobs |
-| `compiler` | Compiler selection, TypeScript fallback and emit parity |
-| `quality (task)` | 14 independent lanes: static checks, web tests, native tests, ten packed-consumer checks, and release dry-run verification |
-| `native (profile)` | Separate packed native Metro exports for RN 0.81 / Expo 54, RN 0.83 / Expo 55, and RN 0.88 / Expo 58 |
-| `browser (gate)` | 18 separate suites covering Chromium, WebKit, components, Expo, docs, catalog and Next hydration; each starts only its required previews |
-| `linux-visual` | Linux Chromium baseline comparison |
-| `candidate` | Required aggregate check; waits for every matrix lane and fails if any lane fails or is unexpectedly skipped |
+| `quality` | Single required check (`name: quality`) running on `pull_request`, `push` to `main` and `hig/**`, and `workflow_dispatch` |
 
-The matrices use `fail-fast: false` so failures do not cancel other diagnostic results. They have no `max-parallel` cap: GitHub schedules as many lanes as the available runners allow. Each lane has its own checkout, `$RUNNER_TEMP`, build outputs, tarballs and uniquely named failure artifacts. Browser preview ports are allocated dynamically. Package builds precede their consumers within each lane; release dry-run and artifact verification remain ordered. Local `run-browser-gates.mjs` runs all suites by default; `HIG_BROWSER_GATE` selects one, and invalid selectors fail closed.
+Step 1 runs `dorny/paths-filter` inline on pull requests so docs-only PRs exit green in ~2 seconds while still reporting the exact required branch-protection status context `quality`. For code PRs and pushes, the single job performs one shallow checkout (`fetch-depth: 1`, `persist-credentials: false`), sets `TMPDIR=$RUNNER_TEMP`, sets up Node 24.22.1 and cached Bun 1.4.2, checks `bun.lock` and runs `bun install --frozen-lockfile`, restores native/OG fonts from disk (bootstrapping Python lazily only on cache misses), runs a single package-only build (`bun run generate && node scripts/build.mjs` — no Next.js `build:docs`), and executes three verification tracks in parallel:
 
-More lanes only run simultaneously when the fleet has free runner capacity. Register each additional runner service with a distinct installation/work directory; do not share a checkout or temp directory. Heavy native exports and browser processes still compete for a mini's CPU and memory, so size the runner fleet accordingly. Workflow concurrency cancels superseded PR runs while keeping unrelated PRs independent. Publication and deployment retain their security, approval and artifact dependencies.
+1. `bun run lint && node scripts/tsc.mjs --noEmit && node fixtures/ssr/smoke.mjs && npm pack ./packages/hig --dry-run --ignore-scripts`
+2. `bun run test:web`
+3. `bun run test:native`
+
+All PR jobs enforce the fork-PR guard (`github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository`). Workflow concurrency cancels superseded PR runs while keeping `main` pushes independent.
 
 ### Documentation (`docs.yml`)
 
 | Job | Role |
 | --- | --- |
-| `build` | Static docs build and typecheck. GitHub Pages artifact only on `main` (same condition as deploy); pull requests still build and validate |
-| `deploy` | GitHub Pages deploy from `main` |
+| `security` | Org release security scan on non-PR events, running in parallel with `build` |
+| `build` | Inline PR path filter, full-history checkout (`fetch-depth: 0` kept solely here so `check-docs-citations.mjs` can read `v*` tag history), `bun run docs:build`, parallel docs tests (`tests/docs.test.ts` and `tests/docs-site-config.test.ts`) + `hig-docs check`, `gtar` check, and Pages artifact upload on `main` |
+| `deploy` | GitHub Pages deploy (`needs: [build, security]`, `environment: github-pages`, `pages: write`, `id-token: write`) from `main` |
+
+`docs.yml` is strictly decoupled from `publish.yml` so npm releases never build or wait on Next.js documentation.
 
 ### Registry publication (`publish.yml`)
 
-The `publish` job runs on GitHub-hosted `ubuntu-24.04`, as required by [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/). It installs the pinned npm@11.6.1, checks out the release tag, downloads the prepared tarball, verifies its report digest and every package hash, then publishes with OIDC and `--provenance`. It does not rebuild packages or run consumer tests.
+| Job | Role |
+| --- | --- |
+| `security` | Org release security scan (`profile: release`, `secrets-days: "7"`), running in parallel with `prepare` |
+| `prepare` | Self-hosted macOS ARM64 tag/reviewer preflight, shallow tag checkout, package-only build, parallel verification (`lint`, `tsc.mjs --noEmit`, `test:web`, `test:native`, `fixtures/ssr/smoke.mjs`), `@bloxwap/hig` pack, SHA-256 digest, and uncompressed tarball upload |
+| `publish` | GitHub-hosted `ubuntu-24.04` (`needs: [security, prepare]`, `environment: npm-release`, `permissions: { contents: read, id-token: write }`) OIDC publish with `--provenance` |
 
-All heavy release work uses the self-hosted Macs. After the exact-tag quality prerequisite succeeds, three `validation` lanes (static/quality checks, web tests, and native tests) run alongside `prepare`, which builds and verifies the stable artifact. The security scan runs independently. `publish` waits for all of them and the `npm-release` environment approval. The prepared report's SHA-256 is passed as a job output and checked after download, before the existing source/version/package-set/tarball verification. Artifacts are named per run and attempt, so retries use their producing job's exact artifact.
+The release pipeline runs in two waves (`[security, prepare] -> publish`) without the legacy `setup-release` composite action, without downgrading npm to `11.6.1`, without Next.js docs builds, and without a post-publish `registry` consumer matrix.
 
-After publication, five `registry` lanes run concurrently: web/SSR, Next hydration, and RN 0.81, 0.83 and 0.88. Every lane verifies registry tarball hashes, provenance and npm signatures before testing its consumer. They retain bounded registry-visibility retries, never suppress failures, and upload separate evidence. No matrix concurrency cap is set; runner availability limits scheduling. The release setup action installs npm in a unique `$RUNNER_TEMP` prefix, so concurrent runner services do not replace a shared npm executable.
+A published GitHub release or a manual dispatch must use the existing release tag as its ref (`--ref vX.Y.Z`). `prepare` verifies the tag format, exact tag commit SHA, configured `npm-release` required reviewers, `packages/hig/package.json` version parity with the tag, lockfile sync, cached native/OG font SHA-256 manifests, package build, and all core checks in parallel before packing `@bloxwap/hig` into `$RUNNER_TEMP/release` and uploading the tarball (`compression-level: 0`) alongside its `tarball-sha256` output.
 
-A published GitHub release or a manual dispatch must use the existing release tag as its ref. The prerequisites still require configured `npm-release` reviewers and a successful quality run for the exact source commit. Only the hosted publication job has `id-token: write`; validation, preparation and registry jobs have read-only repository permissions. No token fallback or approval bypass is provided.
+`publish` runs on GitHub-hosted `ubuntu-24.04`, as required by [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/). It checks out the exact release tag (`fetch-depth: 1`, `persist-credentials: false`), asserts `git rev-parse HEAD == release-sha`, sets up Node 24.22.1 with `registry-url: https://registry.npmjs.org` and uses its bundled `npm` (11.19.1, verified `>= 11.5.1`), downloads the prepared tarball, verifies both its SHA-256 digest and packed `package/package.json` (`@bloxwap/hig` at the release tag version), and idempotently publishes with `npm publish "$archive" --access public --provenance --ignore-scripts`.
 
-All eight `@bloxwap/hig-*` Trusted Publishers are configured for repository `bloxwap/hig`, workflow `publish.yml`, environment `npm-release`. The 0.1.2 publication records npm's GitHub Actions trusted-publisher identity for each package, separately from its signed provenance. No workflow step references the organization publishing token. The shared organization secret remains available to other repositories. Required environment reviewers and exact-source quality gates remain mandatory. See the [release policy](https://bloxwap.github.io/hig/docs/guides/governance/release/) and `evidence/release/registry-0.1.2/` for verification.
+Only the hosted `publish` job has `id-token: write`; `security` and `prepare` have read-only permissions. `@bloxwap/hig` is configured as an npm Trusted Publisher for repository `bloxwap/hig`, workflow `publish.yml`, environment `npm-release`. No workflow step references `NPM_TOKEN` or `NODE_AUTH_TOKEN`, and org security workflows (`security-pr.yml`, `security-nightly.yml` with enforced `actionlint` + `zizmor`, and `security-weekly.yml`) remain active. See the [release policy](https://bloxwap.github.io/hig/docs/guides/governance/release/) and `evidence/release/registry-0.1.2/` for verification.
 
 
 ## Actions & surfaces
@@ -182,7 +191,7 @@ Label wrapping (web): a label breaks between words first. `.hig-button` uses `ov
 
 ## States, interaction and accessibility
 
-DOM semantic button/anchor, forwarded focus, target minimum width and height tied to density (web: 44px comfortable, 36px compact); RN target always at least 48. Multiline labels wrap at word boundaries; RN custom children render in a View with text nodes styled individually.
+Web buttons and standalone links use semantic elements with forwarded focus and a 44px minimum target in both densities. Inline prose links follow the text line. Native targets reach 48dp. Multiline labels wrap at word boundaries. Native custom children render in a View with text nodes styled individually.
 
 State review: rest; keyboard focus/hover (DOM); accepted press and release/cancel; selected/checked where applicable; disabled; busy; inline error/recovery; empty/loading; long translations/large text; reduced motion; sound and haptics disabled. No host action occurs on mere focus. Disabled/busy targets suppress accepted activation. Core has no required feedback backend; the optional provider callback follows the action, honors cancellation and isolates errors.
 
@@ -192,7 +201,7 @@ RN external Link uses Linking; routes belong to host. Native fontFamily only aft
 
 ## Validation and citation
 
-See `tests/components.dom.test.tsx`, `tests/native/components.test.cjs`, consumer fixtures and milestone evidence. Physical hardware, assistive-technology and baseline product comparisons are unperformed unless linked explicitly. Cite HIG 0.1.0 with this chapter anchor and a commit permalink, not a mutable preview branch. Preserve business behavior behind a host rollback flag during adoption.
+See `tests/components.dom.test.tsx`, `tests/native/components.test.cjs`, consumer fixtures and milestone evidence. Physical hardware, assistive-technology and baseline product comparisons are unperformed unless linked explicitly. Follow the [citation and upgrade guidance](https://bloxwap.github.io/hig/docs/guides/installation/#stable-citations-and-upgrades) for the version you use.
 
 Native `Button contentMode="custom"` renders host Text/View children directly, preserving layouts with separate identity and trailing nodes. The root retains minimum target, disabled/busy, propagation, ref and accepted-feedback behavior. Hosts own visible busy content in this mode; `busyLabel` still controls the accessible busy suffix. Keep child content noninteractive and give icon-only actions an accessible label.
 
@@ -212,7 +221,7 @@ Includes `ReceiveBlock`, `ClaimRewardBlock`, `LoginBlock`, `DepositBlock`, `Swap
 
 `MarketRow`, `TradeEntry`, `InstallCommand` and `MarketingHero` are still imported from the blocks entry, but they are single components, not whole screens, so they are documented with their families: `MarketRow` in Financial data, `TradeEntry` in Fields & inputs, and `InstallCommand` and `MarketingHero` in Actions & surfaces.
 
-Issue #26. Entry: `blocks`. Import each block from its own entry: `@bloxwap/hig/react/blocks/<name>` on web, for example `@bloxwap/hig/react/blocks/install-command`, `blocks/market-row` and `blocks/marketing-hero`, and `@bloxwap/hig/native/<name>` on native, for example `@bloxwap/hig/native/swap-block`, `native/market-row` and `native/reward-block`. The aggregate entries, `@bloxwap/hig/react/blocks` and `@bloxwap/hig/native/blocks`, still export every block, but Metro does not remove unused exports, so one import from the native aggregate ships all of them: `@bloxwap/hig/native/swap-block` reaches 44 HIG files and `@bloxwap/hig/native/blocks` reaches 85. The native swap pieces have their own entries too: `SwapKeypad` and `SwapCapsule` in `@bloxwap/hig/native/swap-parts`, and `SwapAmountCard` and `SwapPill` in `@bloxwap/hig/native/swap-amount-card`. These need no Radix peer; `smoke:packed-boundaries` renders and bundles them with no Radix installed (#63). `blocks/swap-block` needs none either. `blocks/trade-entry` and the aggregate `blocks` entry need `@radix-ui/react-dialog` for the confirm step. LoginBlock’s info button uses the `@radix-ui/react-popover` peer, which is also imported by the aggregate web entry. `blocks/swap-sheet` (not in the aggregate) needs `vaul`. Import `@bloxwap/hig/react/css` once on web; tokens CSS is a separate explicit import.
+Issue #26. Entry: `blocks`. Import each block from its own entry: `@bloxwap/hig/react/blocks/<name>` on web, for example `@bloxwap/hig/react/blocks/install-command`, `blocks/market-row` and `blocks/marketing-hero`, and `@bloxwap/hig/native/<name>` on native, for example `@bloxwap/hig/native/swap-block`, `native/market-row` and `native/reward-block`. The aggregate entries, `@bloxwap/hig/react/blocks` and `@bloxwap/hig/native/blocks`, still export every block, but Metro does not remove unused exports, so one import from the native aggregate ships all of them: `@bloxwap/hig/native/swap-block` reaches 44 HIG files and `@bloxwap/hig/native/blocks` reaches 85. The native swap pieces have their own entries too: `SwapKeypad` and `SwapCapsule` in `@bloxwap/hig/native/swap-parts`, and `SwapAmountCard` and `SwapPill` in `@bloxwap/hig/native/swap-amount-card`. These components and `blocks/swap-block` work without a Radix peer (#63). `blocks/trade-entry` and the aggregate `blocks` entry need `@radix-ui/react-dialog` for the confirm step. LoginBlock’s info button uses the `@radix-ui/react-popover` peer, which is also imported by the aggregate web entry. `blocks/swap-sheet` (not in the aggregate) needs `vaul`. Import `@bloxwap/hig/react/css` once on web; tokens CSS is a separate explicit import.
 
 Blocks were called recipes through 0.5.x. The `recipes` import paths are removed: import from `@bloxwap/hig/react/blocks`, `@bloxwap/hig/react/blocks/<name>` and `@bloxwap/hig/native/blocks`. `node codemods/superseded.mjs --write <files>` rewrites a host's imports.
 
@@ -893,7 +902,7 @@ M2 supplies visual blocks; M3 adds semantic feedback composition because #26 dep
 
 ## Validation and citation
 
-See `tests/components.dom.test.tsx`, `tests/pro-data.dom.test.tsx`, `tests/pro-data-typecheck.tsx`, `tests/native/components.test.cjs`, consumer fixtures and milestone evidence. Physical hardware, assistive-technology and baseline product comparisons are unperformed unless linked explicitly. Cite HIG 0.1.0 with this chapter anchor and a commit permalink, not a mutable preview branch. Preserve business behavior behind a host rollback flag during adoption.
+See `tests/components.dom.test.tsx`, `tests/pro-data.dom.test.tsx`, `tests/pro-data-typecheck.tsx`, `tests/native/components.test.cjs`, consumer fixtures and milestone evidence. Physical hardware, assistive-technology and baseline product comparisons are unperformed unless linked explicitly. Follow the [citation and upgrade guidance](https://bloxwap.github.io/hig/docs/guides/installation/#stable-citations-and-upgrades) for the version you use.
 
 ## LiveStreamBlock
 
@@ -913,7 +922,14 @@ Every row is the sender's photo or initials at 40 units, the username beside it 
 
 ## LiveStreamFeedBlock
 
-Chat lines drawn over other content, such as a chart, as they arrive. It takes the same `messages` as `LiveStreamChatBlock`, oldest first, and draws only the newest `maxVisible` (default 4). The feed fades upward: the newest line, at the bottom, draws at full strength and each older line a step fainter towards nothing at the top (`feedLineOpacity`), so four lines draw at 25%, 50%, 75% and 100%. A new line rises from under the bottom edge of the feed and pushes the others up over 320 ms (the slow motion duration), while the line pushed past `maxVisible` fades out as it leaves. Each line also runs its own clock: after `lineDuration` (default 12000 ms, `feedLineDuration`) it fades out over 640 ms and is dropped, so a quiet chat clears itself; pass `Infinity` to keep lines until newer ones push them out. The clock starts when the feed first draws the line, so lines already in `messages` when the feed mounts count from then. A line that is fading out is hidden from assistive technology. Under reduced motion lines change without the rise or the fades. The feed clips at its own edges, so place its bottom edge where lines should appear from, such as the top of the controls under a chart. Older lines do not meet text contrast, so the feed is a glance and `LiveStreamChatBlock` is where chat is read; the catalog accessibility gate excuses contrast for faded feed lines only, and still checks the newest line. Every line is the `LiveStreamChatBlock` row with the message cut to a single line. The full message shows in `LiveStreamChatBlock`, which wraps a long message across as many lines as it needs. The feed pins itself to the bottom of its parent and takes no pointer input, so the chart under it stays usable: on web, give the parent `position: relative`. `label` names the feed for assistive technology and is not drawn.
+Use this overlay for short updates while the chart or other content underneath stays interactive. Set the web parent to `position: relative`. The feed sits at its bottom edge, clips its contents and takes no pointer input. Give the log a descriptive `label` for assistive technology.
+
+Pass the same `messages` as `LiveStreamChatBlock`, oldest first. The feed shows the newest `maxVisible` messages (four by default) and limits each to one line. Provide `LiveStreamChatBlock` for the full conversation.
+
+- **Emphasis.** The four default lines use 70%, 80%, 90% and 100% opacity, with the latest at full strength. Check contrast against the actual background.
+- **Arrival.** A new line rises from the bottom over 320 ms. Any line pushed beyond the limit fades out.
+- **Expiry.** Each line stays for `lineDuration` (12,000 ms by default) from its first appearance, then fades out over 640 ms. Pass `Infinity` to keep it until newer messages push it out. Departing lines are hidden from assistive technology.
+- **Reduced motion.** Lines update immediately without sliding or fading.
 
 ## ReferralCodeBlock
 
@@ -1062,7 +1078,7 @@ State review: rest; keyboard focus/hover (DOM); accepted press and release/cance
 
 ## Moved from `@bloxwap/hig/react/chart` (#96)
 
-Until #96 the adapter was the `./chart` entry of `@bloxwap/hig/react`, which declared `@bloxwap/chart` as an optional peer. npm 11.6 drops a workspace copy of `@bloxwap/chart` from a lockfile regenerated from scratch without `legacy-peer-deps` whenever an installed package declares it as an optional peer. bloxwap/chart hit this: its `packages/chart` workspace disappeared and `apps/docs` lost `@bloxwap/chart`. Repacking hig-react without that peer kept the link. A required peer does not trigger it, so the adapter moved to its own entry and `@bloxwap/chart` became a required peer. Since 0.2.0 that entry is `@bloxwap/hig/chart` inside the single `@bloxwap/hig` package, whose only required peer is still `@bloxwap/chart`. `npm run smoke:packed-chart-workspace` builds a chart-shaped workspace and regenerates its lockfile from scratch with strict peers, under both the ambient npm and the pinned npm 11.6.1. It fails if the link is lost (see the release chapter).
+The chart adapter moved to `@bloxwap/hig/chart` after npm 11.6 dropped a workspace link when the previous package declared `@bloxwap/chart` as an optional peer. Since 0.2.0 the adapter ships in the single `@bloxwap/hig` package. Install the required chart peer alongside HIG and update imports from `@bloxwap/hig/react/chart`. The [package checks](https://bloxwap.github.io/hig/docs/guides/governance/quality/) verify the peer declaration and keep chart imports inside the chart entry.
 
 Migration: replace `@bloxwap/hig/react/chart` with `@bloxwap/hig/chart` in imports. `PriceChart` props and `chartTheme` values are unchanged.
 
@@ -1091,7 +1107,7 @@ Measured on release builds of the Bloxwap app's trade screen, 30 seconds of the 
 
 ## Validation and citation
 
-See `tests/native/altimeter-chart.test.cjs`, `tests/altimeter-chart.dom.test.tsx`, `tests/altimeter-model.test.ts`, `tests/outcome-chart.dom.test.tsx`, `tests/outcome-model.test.ts`, `tests/chart.dom.test.tsx`, `tests/components.dom.test.tsx`, `tests/native/components.test.cjs`, consumer fixtures and milestone evidence. Physical hardware, assistive-technology and baseline product comparisons are unperformed unless linked explicitly. Cite HIG 0.1.0 with this chapter anchor and a commit permalink, not a mutable preview branch. Preserve business behavior behind a host rollback flag during adoption.
+See `tests/native/altimeter-chart.test.cjs`, `tests/altimeter-chart.dom.test.tsx`, `tests/altimeter-model.test.ts`, `tests/outcome-chart.dom.test.tsx`, `tests/outcome-model.test.ts`, `tests/chart.dom.test.tsx`, `tests/components.dom.test.tsx`, `tests/native/components.test.cjs`, consumer fixtures and milestone evidence. Physical hardware, assistive-technology and baseline product comparisons are unperformed unless linked explicitly. Follow the [citation and upgrade guidance](https://bloxwap.github.io/hig/docs/guides/installation/#stable-citations-and-upgrades) for the version you use.
 
 
 ## Fields & inputs
@@ -1123,7 +1139,7 @@ Do: label Amount (BTC), describe available funds, keep 0,001 unchanged until hos
 
 ## States, interaction and accessibility
 
-Single-line inputs are pills as tall as a button on web (44 units on touch density, 36 compact) and 48dp on native, with no resting stroke: the fill is `surface` on the page and `nested` inside a Surface, Dialog or sheet, so the field always reads against its container. Focus draws a neutral ring and invalid inputs take a negative ring. TextArea keeps a rounded rectangle. SearchInput insets a magnifying glass on the leading edge; its text starts 42 units in. DOM label/id plus help/error aria-describedby; invalid state is explicit. Field required propagates to Input/TextArea for browser required semantics and form validation; explicit input props can override required. A disabled Field keeps its controls disabled even if a child requests otherwise. Native amount keyboardType and search returnKeyType remain host-overridable defaults for locale/negative-entry and submit flows. RN visible label plus accessibilityLabel/Hint; errors stay visible and live. Secure input and autofill remain host-controlled native props.
+Single-line inputs use a pill shape with a minimum height of 44px on web in both densities and 48dp on native. The resting fill is `surface` on the page and `nested` inside a Surface, Dialog or sheet, so the field always reads against its container. Focus draws a neutral ring and invalid inputs take a negative ring. TextArea keeps a rounded rectangle. SearchInput insets a magnifying glass on the leading edge; its text starts 42 units in. DOM label/id plus help/error aria-describedby; invalid state is explicit. Field required propagates to Input/TextArea for browser required semantics and form validation; explicit input props can override required. A disabled Field keeps its controls disabled even if a child requests otherwise. Native amount keyboardType and search returnKeyType remain host-overridable defaults for locale/negative-entry and submit flows. RN visible label plus accessibilityLabel/Hint; errors stay visible and live. Secure input and autofill remain host-controlled native props.
 
 State review: rest; keyboard focus/hover (DOM); accepted press and release/cancel; selected/checked where applicable; disabled; busy; inline error/recovery; empty/loading; long translations/large text; reduced motion; sound and haptics disabled. No host action occurs on mere focus. Disabled/busy targets suppress accepted activation. Core has no required feedback backend; the optional provider callback follows the action, honors cancellation and isolates errors.
 
@@ -1133,7 +1149,7 @@ RN decimal-pad has locale/platform differences; no implicit money parser. Host o
 
 ## Validation and citation
 
-See `tests/components.dom.test.tsx`, `tests/native/components.test.cjs`, consumer fixtures and milestone evidence. Physical hardware, assistive-technology and baseline product comparisons are unperformed unless linked explicitly. Cite HIG 0.1.0 with this chapter anchor and a commit permalink, not a mutable preview branch. Preserve business behavior behind a host rollback flag during adoption.
+See `tests/components.dom.test.tsx`, `tests/native/components.test.cjs`, consumer fixtures and milestone evidence. Physical hardware, assistive-technology and baseline product comparisons are unperformed unless linked explicitly. Follow the [citation and upgrade guidance](https://bloxwap.github.io/hig/docs/guides/installation/#stable-citations-and-upgrades) for the version you use.
 
 
 ## Financial data
@@ -1356,7 +1372,7 @@ Numbers are display-only IEEE numeric inputs, no decimal arithmetic or hidden pa
 
 ## Validation and citation
 
-See `tests/qr-model.test.ts`, `tests/qr-code.dom.test.tsx`, `tests/native/qr-code.test.cjs`, `tests/animated-number-model.test.ts`, `tests/animated-number.dom.test.tsx`, `tests/data.dom.test.tsx`, `tests/native/animated-number.test.cjs`, `tests/native/readout-styles.test.cjs`, and `scripts/pro-data-browser-smoke.mjs`, plus consumer fixtures and milestone evidence. Chromium/WebKit checks cover real per-place motion, interrupted updates, Arabic RTL digits, canonical final output and reduced motion. Android RN 0.83 and iOS RN 0.88 simulator matrices in `evidence/native-number-flow/` verify localized final labels, rapid bursts, large text and static fallbacks. iOS Hermes did not apply `nu-arab` to an English locale tag in the runtime check, so localized reel coverage uses `ar-EG` in LTR instead. `QRCode`'s modules are compared with the `qr` reference encoder for every version, level and mask and decoded by a software reader as drawn (round dots, with and without the arena); the web renderer's SVG is rasterised and decoded in `tests/qr-code.dom.test.tsx`, and `scripts/qr-code-browser-smoke.mjs` decodes screenshots of the web renderer and of the native renderer on react-native-web in Chromium and WebKit, left to right and right to left, with an arena node that is positioned, translucent and rotated. It has not been drawn on iOS or Android, and not scanned from a screen with a phone or a dedicated scanner. VoiceOver/TalkBack speech, physical devices, animation smoothness and exhaustive visual bidi review remain unclaimed. Cite HIG 0.1.0 with this chapter anchor and a commit permalink, not a mutable preview branch. Preserve business behavior behind a host rollback flag during adoption.
+See `tests/qr-model.test.ts`, `tests/qr-code.dom.test.tsx`, `tests/native/qr-code.test.cjs`, `tests/animated-number-model.test.ts`, `tests/animated-number.dom.test.tsx`, `tests/data.dom.test.tsx`, `tests/native/animated-number.test.cjs`, `tests/native/readout-styles.test.cjs` and the consumer fixtures. In Chromium and WebKit, check real per-place motion, interrupted updates, Arabic RTL digits, canonical final output and reduced motion. Android RN 0.83 and iOS RN 0.88 simulator matrices in `evidence/native-number-flow/` verify localized final labels, rapid bursts, large text and static fallbacks. iOS Hermes did not apply `nu-arab` to an English locale tag in the runtime check, so localized reel coverage uses `ar-EG` in LTR instead. `QRCode`'s modules are compared with the `qr` reference encoder for every version, level and mask and decoded by a software reader as drawn (round dots, with and without the arena); the web renderer's SVG is rasterised and decoded in `tests/qr-code.dom.test.tsx`. Check scan reliability with a physical reader, including at small sizes and with a custom center image. Review VoiceOver and TalkBack speech, animation smoothness and bidirectional labels on the target devices.
 
 ## Optional number motion
 
@@ -1405,7 +1421,9 @@ Platform differences:
 | Web only | `className` on the root, `willChange` (keeps moving parts on their own layers for a figure that ticks many times a second), and `--hig-number-flow-mask-height` (the fading band above and below a rolling digit, default `0.15em`; `0` cuts hard). | `willChange` is accepted and does nothing. `style`, `tone`, `testID` and `maxFontSizeMultiplier` are native only. |
 | Limits | A browser without additive animations (`composite: 'add'`, in every engine since 2023) draws each value at once; one without `linear()` easing rolls on HIG's standard curve. In a proportional face a digit wider than the place it passes through is cut at the place's sides. Slides are measured in screen pixels, so inside an ancestor scaled by a CSS transform they start short or long by that scale, as in the reference. | Measured on two 120 Hz phones (see below). An iPhone 17 Pro rolls forty figures, each given ten values a second, with no animation hitch. A Seeker, a mid-range Android phone, presents 98% of frames on time with ten such figures and 92% with twenty; forty is past it (80%). The reels are not what it runs out of: two hundred moving at once hold 99.5%. Every new value redraws one text, the accessible reading, about 0.3 ms of the main thread on that phone, and each React commit sends every moving reel its transform again. So the ceiling there is values per second, about a hundred across the screen. A screen with more live figures than that should give them values less often. |
 
-Validation: `tests/number-flow-model.test.ts` (the shared arithmetic and the web model), `tests/number-flow.dom.test.tsx`, `tests/native/number-flow.test.cjs`, `tests/number-flow-perf.dom.test.tsx` and `tests/native/number-flow-perf.test.cjs` (what a change costs: layout reads before writes, commits, formatters built and texts drawn again), and `scripts/number-flow-browser-smoke.mjs`, which runs the web motion in Chromium and WebKit: the flowing figure is laid out as the plain reading is, digits roll through the values between, a value arriving in flight does not restart the roll, a reel's first and last glyph sit within half a pixel of the digit React drew, a figure that changes width slides and clips, everything is removed when it lands, reduced motion moves nothing, and Arabic digits roll in a right-to-left page. The native motion's arithmetic, and what it mounts and starts, are tested against a stand-in for Reanimated that runs the real animation objects. On devices it was measured in November 2026, with the fixture's loads mounted in a release build of the trading app on an iPhone 17 Pro (Animation Hitches) and a Seeker (SurfaceFlinger present times, 30 seconds a load): one figure given a value every frame, 99.5% of frames on time on the Seeker and none dropped; ten, twenty and forty figures at ten values a second each, 98.0%, 92.1% and 80.3% there, and no hitch from forty on the iPhone; and, as a floor, two hundred bare reels turning without end, 99.5% driven by worklets and 99.9% by Reanimated's CSS engine. `scripts/perf/number-flow-web.mjs` measures the web motion under load in headless Chromium (forty figures ticking, one figure changed every frame, two hundred mounted), `scripts/perf/number-flow-model.mjs` times the model and formatting both renderers run per value, and `fixtures/native/perf/number-flow.tsx` runs the same loads on a device and logs the frames each thread got.
+Validation: `tests/number-flow-model.test.ts` (the shared arithmetic and the web model), `tests/number-flow.dom.test.tsx`, `tests/native/number-flow.test.cjs`, `tests/number-flow-perf.dom.test.tsx` and `tests/native/number-flow-perf.test.cjs` (what a change costs: layout reads before writes, commits, formatters built and texts drawn again). In a browser, check that an update in flight continues smoothly, the final digits align with the static reading and reduced motion disables rolling. Repeat with Arabic digits on a right-to-left page.
+
+The native motion's arithmetic, and what it mounts and starts, are tested against a stand-in for Reanimated that runs the real animation objects. On devices it was measured in November 2026, with the fixture's loads mounted in a release build of the trading app on an iPhone 17 Pro (Animation Hitches) and a Seeker (SurfaceFlinger present times, 30 seconds a load): one figure given a value every frame, 99.5% of frames on time on the Seeker and none dropped; ten, twenty and forty figures at ten values a second each, 98.0%, 92.1% and 80.3% there, and no hitch from forty on the iPhone; and, as a floor, two hundred bare reels turning without end, 99.5% driven by worklets and 99.9% by Reanimated's CSS engine. `scripts/perf/number-flow-web.mjs` measures the web motion under load in headless Chromium (forty figures ticking, one figure changed every frame, two hundred mounted), `scripts/perf/number-flow-model.mjs` times the model and formatting both renderers run per value, and `fixtures/native/perf/number-flow.tsx` runs the same loads on a device and logs the frames each thread got.
 
 ### Migrating from the product's NumberFlow
 
@@ -1512,7 +1530,7 @@ Breadcrumb is DOM-specific; native host routes plus BackButton are supported alt
 
 ## Validation and citation
 
-See `tests/components.dom.test.tsx`, `tests/native/components.test.cjs`, consumer fixtures and milestone evidence. Physical hardware, assistive-technology and baseline product comparisons are unperformed unless linked explicitly. Cite HIG 0.1.0 with this chapter anchor and a commit permalink, not a mutable preview branch. Preserve business behavior behind a host rollback flag during adoption.
+See `tests/components.dom.test.tsx`, `tests/native/components.test.cjs`, consumer fixtures and milestone evidence. Physical hardware, assistive-technology and baseline product comparisons are unperformed unless linked explicitly. Follow the [citation and upgrade guidance](https://bloxwap.github.io/hig/docs/guides/installation/#stable-citations-and-upgrades) for the version you use.
 
 
 ## Overlays
@@ -1722,7 +1740,7 @@ For content-sized sheets, set top-level `enableDynamicSizing` and omit `backendP
 
 Viewport constraints, editable-input blur policy, safe-area padding and product-specific keyboard accessory reserves stay in the host.
 
-`scripts/gesture-sheet-browser-smoke.mjs` exercises the engine in Chromium and WebKit: drag/scroll handoff, handle-only drag, controlled veto with retained input identity, nondismissible state, snap expansion, dynamic growth/shrink and capped scrolling, rapid resize interruption, focus/node identity, focus trap/Escape/return, viewport resizing, host styles/refs and reduced motion. `tests/gesture-sheet-engine.dom.test.tsx` covers the travel timing, release decisions, catching a moving sheet, the declined close, scroll handoff, `handleOnly`, reduced motion, background scaling and keyboard repositioning against a simulated layout. Desktop browsers and a simulated viewport do not certify finger gestures, the software keyboard or the iOS focus guard on a physical phone; that remains a host/device observation.
+Check drag and scroll handoff, interrupted resizes, focus return and reduced motion on both narrow and wide screens. `tests/gesture-sheet-engine.dom.test.tsx` covers the travel timing, release decisions, catching a moving sheet, the declined close, scroll handoff, `handleOnly`, reduced motion, background scaling and keyboard repositioning against a simulated layout. Desktop browsers and a simulated viewport do not certify finger gestures, the software keyboard or the iOS focus guard on a physical phone; that remains a host/device observation.
 
 ### Views that swap (`GestureSheetView`)
 
@@ -1780,7 +1798,7 @@ Basic Sheet uses static Modal layout. The separate optional `@bloxwap/hig/native
 
 ## Validation and citation
 
-See `tests/gesture-sheet.dom.test.tsx`, `tests/native/gesture-sheet.test.cjs`, consumer fixtures and milestone evidence. Real Chromium/WebKit cases cover fixed detents and dynamic growth/shrink; `evidence/web-gesture-sheet/` records the exact inputs. RN 0.88 iOS Simulator checks in `evidence/native-number-flow/ios-inline/` verify short→tall→restored geometry in normal and reduced motion, plus retained inline state and rejected/accepted dismissal. Physical hardware, VoiceOver/TalkBack speech, software-keyboard behavior and baseline product comparisons are unperformed unless linked explicitly. Cite HIG 0.1.0 with this chapter anchor and a commit permalink, not a mutable preview branch. Preserve business behavior behind a host rollback flag during adoption.
+See `tests/gesture-sheet.dom.test.tsx`, `tests/native/gesture-sheet.test.cjs`, consumer fixtures and milestone evidence. Real Chromium/WebKit cases cover fixed detents and dynamic growth/shrink; `evidence/web-gesture-sheet/` records the exact inputs. RN 0.88 iOS Simulator checks in `evidence/native-number-flow/ios-inline/` verify short→tall→restored geometry in normal and reduced motion, plus retained inline state and rejected/accepted dismissal. Physical hardware, VoiceOver/TalkBack speech, software-keyboard behavior and baseline product comparisons are unperformed unless linked explicitly. Follow the [citation and upgrade guidance](https://bloxwap.github.io/hig/docs/guides/installation/#stable-citations-and-upgrades) for the version you use.
 
 
 ## Selection controls
@@ -1803,7 +1821,7 @@ Slider requires finite ordered bounds and a positive finite step. Displayed valu
 | Checkbox and switch | `checked`, `defaultChecked`, and `onCheckedChange`. Native `Switch` also takes `tone`, a token role (`action` default, `positive`, `negative`, `warning`, `info`, `buy`, `sell`) for the on track; raw colours are not accepted and fall back to `action`. On Android the thumb uses the `text` token, so the app theme accent never shows. `Switch` takes `hideLabel` on both platforms: the track is drawn alone and `label` still names the switch, for a switch whose row already shows its name (on native a `Switch` in a `ListRow` `trailing` would otherwise print its label twice). Native `Switch` takes `testID`. For a row the whole of which toggles, use a `ListRow` with `checked` and `onCheckedChange` ([navigation](https://bloxwap.github.io/hig/docs/guides/components/navigation/#listgroup-and-listrow)). |
 | Choice controls | `value`, `defaultValue`, and `onValueChange`. Options have `value`, `label`, and optional `disabled`. Native options also accept `description` (a second line) and `lang` (the label's BCP-47 language). |
 | `Filter` | One row of filter capsules that scrolls sideways: `label` (accessible name, not drawn), `options` of `{value, label, icon?, disabled?}`, and `value` / `defaultValue` / `onValueChange`. Single choice with radio semantics. Each capsule leads with a circle showing the option's `icon` image or an empty ring; the chosen capsule inverts and a check draws into its circle. Use an empty-string option for “All”. Native `scrollComponent` replaces React Native's `ScrollView` with the host's (it receives the same props), such as a sheet library's scroll view that keeps sideways drags from the sheet on Android. `bleed` (0.8.0, web pixels or native units, default 0) runs the row out past its container by that much on each side and rests the first and last capsule that far in, so in a padded container the capsules are cut by the container's edge rather than by its padding: pass the container's side padding. On web it sets `--hig-filter-bleed`, which an ancestor can set instead. |
-| `PresetGroup` (0.8.0) | Quick choices as chips in an equal-width grid that fills its container's width, such as order sizes ($10 … $1,000, Max) or leverage steps (1x … 40x): `options` of `{value, label, disabled?, testID?}` (`value` a string or a number), `value` (`null` selects none) or `defaultValue`, `onValueChange`, `columns` (chips per row; defaults to every option in one row, and fewer columns wrap the chips onto rows that keep the column width), `selectedIntent` (fill of the selected chip, `primary` by default), `disabled`, `label` (the group's accessible name, not drawn) and `testID`. Each chip is a HIG `Button` in the interface (sans) face, `secondary` at rest and `selectedIntent` when selected, and is dimmed when its option is `disabled`; a press on the selected or a dimmed chip does nothing. Web: a `role="group"` of toggle buttons with `aria-pressed`, each at least 44px tall at either density, an option's `testID` as its `data-testid`. Native: Buttons that read `accessibilityState.selected`, 44dp tall with a 48dp touch target, an option's `testID` (or `<testID>-<value>`) as its test ID. Each chip is named by its option's `label` (`accessibilityLabel`), and its label text is one line that shrinks to fit its column, down to 75% of its size, instead of wrapping (`numberOfLines={1}`, `adjustsFontSizeToFit`, `minimumFontScale={0.75}`), in Button's label colours; the label text takes the test ID `<chip testID>-label` (`<option testID>-label`, or `<testID>-<value>-label`) (0.8.0). The target is hit slop, 2dp above and below and 4dp (half the 8dp gap) to each side, so neighbouring chips' targets meet without overlapping and a chip squeezed under 48dp wide still takes its whole column pitch; Android's Fabric renderer counts a child's hit slop in its parent's overflow inset, so slop past the row's frame is reachable there unless a clipping ancestor (`overflow: 'hidden'`, a scroll view's edge) cuts it. React Native has no named group (VoiceOver never reads a container that is not an element), so native reads `label` as each chip's hint, after its label and state. A new choice plays the provider's `selection` feedback once the value lands, like `SegmentedControl`; `suppressFeedback` keeps it off for a host that plays its own cue. `TargetBlock` draws its presets with it. |
+| `PresetGroup` (0.8.0) | Quick choices as chips in an equal-width grid that fills its container's width, such as order sizes ($10 … $1,000, Max) or leverage steps (1x … 40x): `options` of `{value, label, disabled?, testID?}` (`value` a string or a number), `value` (`null` selects none) or `defaultValue`, `onValueChange`, `columns` (requested chips per row, defaulting to the number of options. Web uses fewer columns when the available width or text size requires it), `selectedIntent` (fill of the selected chip, `primary` by default), `disabled`, `label` (the group's accessible name, not drawn) and `testID`. Each chip is a HIG `Button` in the interface (sans) face, `secondary` at rest and `selectedIntent` when selected, and is dimmed when its option is `disabled`; a press on the selected or a dimmed chip does nothing. Web: a `role="group"` of toggle buttons with `aria-pressed`, each at least 44px tall at either density, an option's `testID` as its `data-testid`. Native: Buttons that read `accessibilityState.selected`, 44dp tall with a 48dp touch target, an option's `testID` (or `<testID>-<value>`) as its test ID. Each chip is named by its option's `label` (`accessibilityLabel`), and its label text is one line that shrinks to fit its column, down to 75% of its size, instead of wrapping (`numberOfLines={1}`, `adjustsFontSizeToFit`, `minimumFontScale={0.75}`), in Button's label colours; the label text takes the test ID `<chip testID>-label` (`<option testID>-label`, or `<testID>-<value>-label`) (0.8.0). The target is hit slop, 2dp above and below and 4dp (half the 8dp gap) to each side, so neighbouring chips' targets meet without overlapping and a chip squeezed under 48dp wide still takes its whole column pitch; Android's Fabric renderer counts a child's hit slop in its parent's overflow inset, so slop past the row's frame is reachable there unless a clipping ancestor (`overflow: 'hidden'`, a scroll view's edge) cuts it. React Native has no named group (VoiceOver never reads a container that is not an element), so native reads `label` as each chip's hint, after its label and state. A new choice plays the provider's `selection` feedback once the value lands, like `SegmentedControl`; `suppressFeedback` keeps it off for a host that plays its own cue. `TargetBlock` draws its presets with it. |
 | `SegmentedControl` | Equal-width segments with a shared selection pill on web and native. Accepted selection changes slide the pill using the base motion token (260ms); repeated or rejected changes do not move it. Initial placement and reduced motion are immediate. No additional animation peer is required. `hideLabel` keeps `label` as the group's accessible name without drawing it (web: a visually hidden legend), for a control a heading or row already names. Native takes `testID`, and each segment takes `<testID>-<value>` (0.8.0), such as `trade-share-mode-video`, for end-to-end tests. Web takes the same `testID` as the fieldset's `data-testid`, and each segment's radio takes `<testID>-<value>` as its `data-testid` (0.8.0). On both platforms an option's own `testID` (`{value, label, testID}`, type `SegmentedControlOption`) replaces `<testID>-<value>` for that segment, also without a group `testID` (0.8.0). Native `segmentProps` are Pressable props for every segment, such as `{android_disableSound: true}` for a host that plays its own sound; HIG keeps its own name, role, state, target and press (0.8.0). On web each segment takes HIGProvider `pressDecoration` with `kind: 'segment'`, aimed at its radio, so a host's layer selects the segment once ([blocks](https://bloxwap.github.io/hig/docs/guides/components/blocks/#shared-host-hooks)). |
 | `Select` | A custom styled combobox/listbox on web. Arrow keys, Home/End, typeahead, Enter/Space, Escape and Tab support keyboard selection; disabled options cannot be selected. The popup escapes clipped containers while inheriting HIG theme and density. |
 | `Slider` | `min`, `max`, `step`, and `value`; a visible `label` is required. Web uses the product slider’s white 20 × 14px oval thumb and 6px track. Native keeps the community backend’s platform thumb shape with HIG colors. The DOM keyboard focus ring is drawn inside the 48px range box, so it never paints over the label or the next control at comfortable or compact density. Native increment/decrement actions use HIGProvider `messages.increase`/`messages.decrease`. |
@@ -1841,13 +1859,15 @@ Filter uses the same single-choice radio semantics: on web the arrow keys move t
 
 PresetGroup chips are toggle buttons, not radios: each is its own tab stop, Enter or Space takes it, and the selected one reads pressed (web) or selected (native). Use it for a handful of fixed amounts the user taps to fill a value, where the choices wrap into a grid and some may be unavailable now; use `SegmentedControl` for a short set of modes, and `Filter` to narrow a list.
 
-SegmentedControl uses single-choice radio semantics on both platforms. Use it for a short set of related choices; use `RadioGroup` when options need longer descriptions. Web retains native radio keyboard behavior and a visible focus ring. The control is 44 units high on touch density (36 compact): a dark track with a lighter selected pill. Native segments extend their touch target to 48dp with vertical hit slop (6dp each side, 10dp at compact density, where segments are 28dp; 0.8.0: compact segments reached only 40dp before) and keep wrapping labels, per-option language and accessibility activation. The decorative pill is hidden from accessibility and does not intercept taps. Its position follows RTL direction and available width; native layout changes snap into place, and rapid selections interrupt the current animation. `HIGProvider reducedMotion` and the OS motion preference disable movement. A controlled pill follows the accepted `value`, including programmatic changes. An absent value has no pill.
+SegmentedControl uses single-choice radio semantics on both platforms. Use it for a short set of related choices; use `RadioGroup` when options need longer descriptions. Web retains native radio keyboard behavior and a visible focus ring. The dark track is 44px tall in comfortable mode and 36px in compact mode. The web hit area stays at least 44px tall around the lighter selected pill. Native segments extend their touch target to 48dp with vertical hit slop (6dp each side, 10dp at compact density, where segments are 28dp; 0.8.0: compact segments reached only 40dp before) and keep wrapping labels, per-option language and accessibility activation. The decorative pill is hidden from accessibility and does not intercept taps. Its position follows RTL direction and available width; native layout changes snap into place, and rapid selections interrupt the current animation. `HIGProvider reducedMotion` and the OS motion preference disable movement. A controlled pill follows the accepted `value`, including programmatic changes. An absent value has no pill.
 
 Slider accessibility increment/decrement, set-progress and disabled rejection are verified on the iOS Simulator and Android emulator (`evidence/native-sim/`); tactile drag feel and haptic rate remain physical-device work; the slider backend is an optional native peer. Earlier native SegmentedControl gallery captures show the previous radio-list rendering and do not validate the new animation on physical devices.
 
 ## Validation and citation
 
-See `tests/select.dom.test.tsx`, `tests/components.dom.test.tsx`, `tests/segmented-control.dom.test.tsx`, `tests/preset-group.dom.test.tsx`, `tests/native/preset-group.test.cjs`, `tests/native/components.test.cjs`, `tests/native/segmented-control.test.cjs`, `tests/native/language-options.test.cjs`, consumer fixtures and milestone evidence. `node scripts/select-browser-smoke.mjs` verifies the custom dropdown in Chromium/WebKit at mobile and desktop sizes, including RTL, clipped containers, keyboard selection and modal focus. `node scripts/segmented-control-browser-smoke.mjs` checks real animation frames, interruption, RTL, responsive alignment and reduced motion in Chromium/WebKit for React DOM and React Native Web; it does not certify iOS/Android rendering. Physical hardware, assistive-technology and baseline product comparisons are unperformed unless linked explicitly. Cite HIG 0.1.0 with this chapter anchor and a commit permalink, not a mutable preview branch. Preserve business behavior behind a host rollback flag during adoption.
+See `tests/select.dom.test.tsx`, `tests/components.dom.test.tsx`, `tests/segmented-control.dom.test.tsx`, `tests/preset-group.dom.test.tsx`, `tests/native/preset-group.test.cjs`, `tests/native/components.test.cjs`, `tests/native/segmented-control.test.cjs`, `tests/native/language-options.test.cjs`, consumer fixtures and milestone evidence.
+
+Check keyboard selection and focus return inside a modal. Try the dropdown inside a clipped container and in RTL. Resize a segmented control during a selection change, then repeat with reduced motion. Verify iOS and Android behavior separately.
 
 `SwitchRow` from `@bloxwap/hig/native/switch` (also `selection`) wraps an existing host row in one switch target. It takes the same required `label`, `checked` / `defaultChecked`, `disabled` and `onCheckedChange` contract as `Switch`, plus required noninteractive `children` and root Pressable props. Keep the visible label, description and track noninteractive: the root owns activation and hides the content from accessibility to avoid duplicate targets. Put the description in `accessibilityHint`. Root `style` supports pressed callbacks; `accessibilityState` preserves `busy` while HIG owns checked/disabled state. Disable the row explicitly during pending requests; busy alone is descriptive. The Expo web row supports Space, Enter and pointer activation. Tree shaking an ESM import of ordinary `Switch` removes this optional anatomy.
 
@@ -2121,7 +2141,9 @@ Confetti is physical: `origin.x` 0 is the left edge and a positive `drift` goes 
 - The native entry needs the Reanimated and Worklets peers. The web entry needs no peer and no stylesheet.
 - Not supported: canvas-confetti's `useWorker`, `confetti.create`, `shapeFromPath` and `shapeFromText`.
 
-`tests/confetti-model.test.ts` checks the flight against canvas-confetti's update with a seeded random source, that the five triangles cover the star's outline and nothing else, and that extreme options still give finite places; `tests/confetti.dom.test.tsx` and `tests/native/confetti.test.cjs` check each renderer against stand-ins for the canvas and for Reanimated. `scripts/confetti-browser-smoke.mjs` runs the web renderer in headless Chromium and WebKit: one canvas over the viewport at the device pixel ratio, painted pixels in each default colour, a Display P3 canvas with the P3 green on a wide-gamut screen, the length of a burst, presses passing through, a resize in flight, reduced motion, `reset`, and a burst asked for as the page mounts, which adds no canvas under the system's reduced motion setting and one canvas of stars without it. In the browser gates the same script runs the native renderer through react-native-web and Reanimated's web implementation (the native fixture's Expo web export): one view a piece, the table's colours, transform and opacity only, presses passing through the layer, and the views removed at the end. The dedicated native workload in `fixtures/native/perf/confetti.tsx` measures UI-thread intervals. In two Seeker release runs the Android canvas reached 120.3 callbacks/s for the 300-piece burst and 119.8 for five overlapping 100-piece bursts. Captures on the device showed the colored pieces moving and fading. For a device run, `fixtures/native/confetti-check.tsx` (entry `fixtures/native/index-confetti.js`) fires bursts of 50 to 200 pieces, and one of stars, by button or deep link and logs UI-thread frame times as `[confetti-check]`.
+`tests/confetti-model.test.ts` checks the flight against canvas-confetti's update with a seeded random source, that the five triangles cover the star's outline and nothing else, and that extreme options still give finite places; `tests/confetti.dom.test.tsx` and `tests/native/confetti.test.cjs` check each renderer against stand-ins for the canvas and for Reanimated. In a browser, check that a burst leaves controls interactive, survives a resize and clears after completion. With reduced motion enabled, verify that the page stays still.
+
+The dedicated native workload in `fixtures/native/perf/confetti.tsx` measures UI-thread intervals. In two Seeker release runs the Android canvas reached 120.3 callbacks/s for the 300-piece burst and 119.8 for five overlapping 100-piece bursts. Captures on the device showed the colored pieces moving and fading. For a device run, `fixtures/native/confetti-check.tsx` (entry `fixtures/native/index-confetti.js`) fires bursts of 50 to 200 pieces, and one of stars, by button or deep link and logs UI-thread frame times as `[confetti-check]`.
 
 Cost is measured, not assumed. `node scripts/perf/confetti-web.mjs` flies bursts of 100, 300 and 1000 pieces, five overlapping bursts and twenty in a row in headless Chromium, also with the CPU throttled four times (`--gpu` rasterises on a Mac's GPU), and prints frame intervals, script and task time, canvas calls and heap growth a frame, what is left a second after the last piece (no frame request, timer, canvas or listener) and a fingerprint of the pixels, which a faster renderer must not change. `node scripts/perf/confetti-model.mjs` steps the shared flight in Node and in the Hermes interpreter React Native ships, as time and bytes allocated a piece: the web path allocates nothing a piece, and `confettiPose`, which each native piece runs every frame, works the flight out without a flight object. `tests/native/confetti-perf.test.cjs` counts what a native burst asks for: one view and one animated style a piece (six views for a star), one clock a burst, one React commit when it starts and one when it ends, none while it flies, and no piece of another burst rendered again. `fixtures/native/perf/confetti.tsx` flies 100, 300 and five times 100 pieces on mount and logs the UI thread's frames between `[perf] confetti start` and `[perf] confetti done`; it has not been run on a device.
 
@@ -2159,7 +2181,7 @@ State review: rest; keyboard focus/hover (DOM); accepted press and release/cance
 
 ## Validation and citation
 
-See `tests/components.dom.test.tsx`, `tests/native/components.test.cjs`, consumer fixtures and milestone evidence. Transient toasts: `tests/toast-model.test.ts` (the shared arithmetic and the Sonner figures it mirrors), `tests/toast.dom.test.tsx`, `tests/native/toaster.test.cjs` and `tests/native/toaster-perf.test.cjs` (the React work one call costs the native host: commits, capsules drawn, cards mounted). Their benchmarks are `scripts/perf/toast-web.mjs` (headless Chromium, HIG's `Toaster` beside a hand-written Sonner host), `scripts/perf/toast-model.mjs` (the shared store and stack arithmetic) and `fixtures/native/perf/toast.tsx` (a run for a device, which logs its own frames); none of them has been run on a physical device. For `Avatar`: `tests/avatar-model.test.ts` holds the model to faces recorded from boring-avatars 2.0.4 (`tests/test-utils/boring-avatars-beam.json`, written by `tests/test-utils/record-boring-avatars.mjs`, which also compares 30,096 faces with that package when run against an install of it), and `tests/avatar.dom.test.tsx` and `tests/native/avatar.test.cjs` hold each renderer to the same recording and to the edge inputs (sizes that cannot be drawn, sources that name no image, an image that failed before hydration, a provider that renders again) and to a list whose parent renders again (no avatar renders, no face is computed, nothing is written, and each changed prop is seen); the native file also renders the status entry with `react-native-svg` absent and counts the native views of each kind (nine for a generated face, one for a photo, two for initials), and `tests/avatar-typecheck.tsx` and `tests/native/avatar-typecheck.tsx` hold the prop types. Speed is measured, not tested: `scripts/perf/avatar-model.mjs` times the shared model in Node, `scripts/perf/avatar-web.mjs` mounts, re-renders and scrolls a list of 500 avatars in headless Chromium (and, with `HIG_PERF_RENDERER=native`, runs the native component through react-native-web), and `fixtures/native/perf/avatar.tsx` is a screen that scrolls 300 generated avatars on a device and logs when it starts and ends; that device run has not been made. Physical hardware, assistive-technology and baseline product comparisons are unperformed unless linked explicitly. Cite HIG 0.1.0 with this chapter anchor and a commit permalink, not a mutable preview branch. Preserve business behavior behind a host rollback flag during adoption.
+See `tests/components.dom.test.tsx`, `tests/native/components.test.cjs`, consumer fixtures and milestone evidence. Transient toasts: `tests/toast-model.test.ts` (the shared arithmetic and the Sonner figures it mirrors), `tests/toast.dom.test.tsx`, `tests/native/toaster.test.cjs` and `tests/native/toaster-perf.test.cjs` (the React work one call costs the native host: commits, capsules drawn, cards mounted). Their benchmarks are `scripts/perf/toast-web.mjs` (headless Chromium, HIG's `Toaster` beside a hand-written Sonner host), `scripts/perf/toast-model.mjs` (the shared store and stack arithmetic) and `fixtures/native/perf/toast.tsx` (a run for a device, which logs its own frames); none of them has been run on a physical device. For `Avatar`: `tests/avatar-model.test.ts` holds the model to faces recorded from boring-avatars 2.0.4 (`tests/test-utils/boring-avatars-beam.json`, written by `tests/test-utils/record-boring-avatars.mjs`, which also compares 30,096 faces with that package when run against an install of it), and `tests/avatar.dom.test.tsx` and `tests/native/avatar.test.cjs` hold each renderer to the same recording and to the edge inputs (sizes that cannot be drawn, sources that name no image, an image that failed before hydration, a provider that renders again) and to a list whose parent renders again (no avatar renders, no face is computed, nothing is written, and each changed prop is seen); the native file also renders the status entry with `react-native-svg` absent and counts the native views of each kind (nine for a generated face, one for a photo, two for initials), and `tests/avatar-typecheck.tsx` and `tests/native/avatar-typecheck.tsx` hold the prop types. Speed is measured, not tested: `scripts/perf/avatar-model.mjs` times the shared model in Node, `scripts/perf/avatar-web.mjs` mounts, re-renders and scrolls a list of 500 avatars in headless Chromium (and, with `HIG_PERF_RENDERER=native`, runs the native component through react-native-web), and `fixtures/native/perf/avatar.tsx` is a screen that scrolls 300 generated avatars on a device and logs when it starts and ends; that device run has not been made. Physical hardware, assistive-technology and baseline product comparisons are unperformed unless linked explicitly. Follow the [citation and upgrade guidance](https://bloxwap.github.io/hig/docs/guides/installation/#stable-citations-and-upgrades) for the version you use.
 
 
 ## Optional adapters and installation
@@ -2772,7 +2794,7 @@ Rules:
 
 ## Validation
 
-See `tests/tokens.test.ts`, `tests/data.dom.test.tsx`, `tests/glossary.test.ts`, `tests/built-in-strings.test.ts`, `tests/messages.dom.test.tsx`, `tests/native/messages.test.cjs`, `docs/foundations/localization.json` and the data chapter. Cite HIG 0.1.0 with this chapter anchor and a commit permalink.
+See `tests/tokens.test.ts`, `tests/data.dom.test.tsx`, `tests/glossary.test.ts`, `tests/built-in-strings.test.ts`, `tests/messages.dom.test.tsx`, `tests/native/messages.test.cjs`, `docs/foundations/localization.json` and the data chapter. Cite the [installed HIG version](https://bloxwap.github.io/hig/docs/guides/installation/#stable-citations-and-upgrades) and this chapter’s anchor.
 
 The native Button shows a leading spinner while busy and draws no busy text. On iOS its accessible name remains `Action · Working`. Android speaks the action name and its localized busy state once.
 
@@ -2914,11 +2936,23 @@ Neutral roles (background, surface, nested, text, muted, faint, border, onAction
 
 ## Typography (#7)
 
-Pin @bloxwap/font 0.1.4. Vite: import `@bloxwap/font/css`, which loads unicode-range subsets (latin, cyrillic, greek, other) so a page fetches only the scripts it renders; Next: upstream Sans/Mono loaders own loading and script fallback. Sans for prose/controls; Mono for code and tabular readouts; Pixel for a short nonessential accent. Body 16/24, label 14/20, caption 12/18, title 24/30, display 48/52 are candidate role mappings based on SDK scale. Web CSS exposes the roles as `--hig-type-<role>-size`, `-line-height`, `-weight` and a `--hig-type-<role>` font shorthand, and the families as `--hig-font-sans`/`--hig-font-mono`. Those resolve the `@bloxwap/font` Next loader variables first and fall back to the literal `'Bloxwap Sans'`/`'Bloxwap Mono'` families, so HIG controls render the loaded face in both Next and plain `@font-face` hosts. Web rem uses 16px root; RN sizes are explicit dp and allow font scaling. Do not disable Dynamic Type or fixed-height clip translated labels. Run the pinned native font generator and register its static TTF faces from `@bloxwap/hig/native-fonts`; its typed manifest records weight/family/source hashes. Web hosts never install that package. Published WOFF2/Next loaders are not directly native assets. **Do** wait for registration before applying a custom native family; **don't** invent a family string and claim the font rendered. Arabic/Hebrew/CJK companions are owned upstream; load required scripts, test mixed-script punctuation and RTL. Large-text and device font evidence is pending.
+Pin @bloxwap/font 0.1.4. Vite: import `@bloxwap/font/css`, which loads unicode-range subsets (latin, cyrillic, greek, other) so a page fetches only the scripts it renders; Next: upstream Sans/Mono loaders own loading and script fallback. Sans for prose/controls; Mono for code and tabular readouts; Pixel for a short nonessential accent. Body 16/24, label 14/20, caption 12/18, title 24/30, display 48/52 are the standard type roles. Web CSS exposes the roles as `--hig-type-<role>-size`, `-line-height`, `-weight` and a `--hig-type-<role>` font shorthand, and the families as `--hig-font-sans`/`--hig-font-mono`. Those resolve the `@bloxwap/font` Next loader variables first and fall back to the literal `'Bloxwap Sans'`/`'Bloxwap Mono'` families, so HIG controls render the loaded face in both Next and plain `@font-face` hosts. Web rem uses 16px root; RN sizes are explicit dp and allow font scaling. Do not disable Dynamic Type or fixed-height clip translated labels. Run the pinned native font generator and register its static TTF faces from `@bloxwap/hig/native-fonts`; its typed manifest records weight/family/source hashes. Web hosts never install that package. Published WOFF2/Next loaders are not directly native assets. **Do** wait for registration before applying a custom native family; **don't** invent a family string and claim the font rendered. Arabic/Hebrew/CJK companions are owned upstream; load required scripts, test mixed-script punctuation and RTL. Large-text and device font evidence is pending.
 
 ## Geometry and layout (#8)
 
-Spaces 4/8/12/16/20/24/32/48; radius 6/8/10/14 and pill (`--hig-radius-sm`…`--hig-radius-xl`, `--hig-radius-pill`). Comfortable control/target 48 and gap 12; compact 36 and gap 8, reserved for pointer/keyboard dense layouts. CSS exposes each mode as `--hig-density-<mode>-<control|target|gap>`, and `--hig-density-control`, `--hig-density-target` and `--hig-density-gap` follow the nearest `[data-hig-density]`, which the React provider sets. Painted icons can be 16/20/24 while targets stay 48 on touch. Never expand adjacent invisible hit areas so they overlap. Use logical inline spacing, wrapping labels, safe-area insets, keyboard avoidance and a scrollable native sheet; preserve portrait/tablet rotation without locking orientation. Pro tables may scroll with column headers; app amount entry reflows. Elevation uses nested fills rather than unverified shadows. Layer order: document, sticky nav, contextual popover, modal, notification. Browser top layer handles modal stacking; native Modal remains platform-owned.
+Use the spacing scale of 4, 8, 12, 16, 20, 24, 32 and 48 units. Corner radii are 6, 8, 10, 14 and pill (`--hig-radius-sm` through `--hig-radius-xl` and `--hig-radius-pill`).
+
+| Layout | Density token | Content gap | Interaction |
+| --- | --- | --- | --- |
+| Comfortable | 48 | 12 | Use for touch and general layouts. Reserve 48dp targets on native. |
+| Compact | 36 | 8 | Use for dense web layouts with a pointer and keyboard. Keep focus and hit areas clear. |
+
+The React provider sets `data-hig-density`. The nearest scope supplies `--hig-density-control`, `--hig-density-target` and `--hig-density-gap`. Each mode also has explicit `--hig-density-<mode>-<control|target|gap>` tokens. These values describe the layout. Components can reserve larger interaction areas.
+
+- Web buttons, links used as controls and single-line inputs have a 44px minimum in both modes. A segmented track is 44px tall in comfortable mode and 36px in compact mode, with at least 44px reserved for interaction.
+- Native buttons can draw a 44dp shape and extend the target to 48dp with hit slop. Icons can be 16, 20 or 24 units. Keep adjacent hit areas separate.
+- Use logical inline spacing, wrapping labels, safe-area insets and keyboard avoidance. Let native sheets scroll and support rotation. Wide tables may scroll horizontally while amount entry reflows.
+- Use nested fills for elevation. Place sticky navigation above content, contextual popovers above navigation and modal tasks above the page. Keep notifications readable in the active layer.
 
 ### Form spacing
 
@@ -2928,7 +2962,7 @@ An unavailable button is neutral: a well fill with `muted` text (`faint` and no 
 
 Controls inside a card or sheet sit 8 units apart in both directions: a toggle above a field, rows of presets, two buttons side by side, capsules in a filter row. The action row at the bottom of a card or sheet, the primary action with its secondary beside it, sits 16 units below the content above it, so the decision reads as separate from the form. The two actions themselves stay 8 apart.
 
-Buttons, segmented controls and single-line text inputs share one height on web: 44 units on touch density, 36 compact. Rows in a list are capsules 8 units apart. A row that leads with a round avatar pads it equally on every side, so the capsule end is concentric with the avatar: a 40 unit avatar with 8 units of padding gives a 56 unit row with a 28 unit end radius. Every pane of a sheet shows its title in the header. A switch in a row sits flush with the row's trailing edge, in line with the content above and below it, and level with the first line of its label: when the label or its description wraps, the switch stays at the top and does not drift to the middle.
+Rows in a list are capsules 8 units apart. A row that leads with a round avatar pads it equally on every side, so the capsule end is concentric with the avatar: a 40 unit avatar with 8 units of padding gives a 56 unit row with a 28 unit end radius. Every pane of a sheet shows its title in the header. A switch in a row sits flush with the row's trailing edge, in line with the content above and below it, and level with the first line of its label: when the label or its description wraps, the switch stays at the top and does not drift to the middle.
 
 ## Motion and gestures (#9)
 
@@ -2936,13 +2970,13 @@ Fast 180ms, base 260ms, slow 320ms; web easing `cubic-bezier(.22,1,.36,1)`. CSS 
 
 ## Accessibility and localization (#10)
 
-Baseline: [WCAG 2.2 AA, Recommendation 12 December 2024](https://www.w3.org/TR/2024/REC-WCAG22-20241212/). Normal text 4.5:1; large text and meaningful non-text UI 3:1. The [contrast report nonText section](https://github.com/bloxwap/hig/blob/main/evidence/contrast.json) checks focus, faint, negative and action against background, surface and nested at 3:1. Decorative border is excluded; it must not be the sole meaningful state indicator. Touch baseline 48 logical units exceeds the web minimum. Provide visible focus, semantic labels/descriptions, logical keyboard order and non-drag alternatives. Native roles/state/value map to VoiceOver/TalkBack. No tooltip-only critical text. Restore trigger focus on modal dismissal; Escape/native back closes topmost cancellable overlay. Host owns safe-area, locale, parsing, route and keyboard adapters. Device insets come from the device at runtime; the `safeArea` tokens are only the offsets added on top of them (see [safe area](https://bloxwap.github.io/hig/docs/guides/foundations/safe-area/)). Intl display is not money arithmetic. Vocabulary is locked in the [trading glossary](https://bloxwap.github.io/hig/docs/guides/foundations/glossary/) (`docs/foundations/glossary.json`) before any locale translation. Number, currency, date, leverage, percent and RTL formatting is in the [localization guide](https://bloxwap.github.io/hig/docs/guides/foundations/localization/).
+Baseline: [WCAG 2.2 AA, Recommendation 12 December 2024](https://www.w3.org/TR/2024/REC-WCAG22-20241212/). Normal text 4.5:1; large text and meaningful non-text UI 3:1. The [contrast report nonText section](https://github.com/bloxwap/hig/blob/main/evidence/contrast.json) checks focus, faint, negative and action against background, surface and nested at 3:1. Decorative border is excluded; it must not be the sole meaningful state indicator. Follow the [platform target sizes](#geometry-and-layout-8) for touch and compact layouts. Provide visible focus, semantic labels/descriptions, logical keyboard order and non-drag alternatives. Native roles/state/value map to VoiceOver/TalkBack. No tooltip-only critical text. Restore trigger focus on modal dismissal; Escape/native back closes topmost cancellable overlay. Host owns safe-area, locale, parsing, route and keyboard adapters. Device insets come from the device at runtime; the `safeArea` tokens are only the offsets added on top of them (see [safe area](https://bloxwap.github.io/hig/docs/guides/foundations/safe-area/)). Intl display is not money arithmetic. Vocabulary is locked in the [trading glossary](https://bloxwap.github.io/hig/docs/guides/foundations/glossary/) (`docs/foundations/glossary.json`) before any locale translation. Number, currency, date, leverage, percent and RTL formatting is in the [localization guide](https://bloxwap.github.io/hig/docs/guides/foundations/localization/).
 
 Component review checklist: keyboard completion; labeled controls/errors; busy/disabled; focus restoration; narrow viewport; 200% text; long translations; Arabic/Hebrew RTL; mixed scripts; reduced motion; sound off; haptics off; unknown/stale/error values; VoiceOver/TalkBack on physical devices. Automated results and physical observations must be separate. Exception requires owner, affected surface, reason, alternative and expiry. No observed device evidence means pending, never pass.
 
 ## Brand and icons (#11)
 
-Approved mark is copied verbatim from the pinned Font docs SVG, including embedded provenance. Import `@bloxwap/hig/tokens/mark.svg` on web; both web and RN geometry renderers are available from their brand entries. `npm run generate` reads the SVG's geometry and fills into `@bloxwap/hig/tokens/brand` (`brandMark`, with sRGB and Display P3 fills), and both renderers draw from it, so the mark needs no palette exception and does not follow `primaryColor` or a token change. Keep aspect ratio and clear space of one quarter mark width. Decorative marks/icons are hidden from accessibility; icon-only actions require an explicit accessible name and 48-unit target. Use currentColor for utility icons, never tint the approved brand mark arbitrarily. Directional arrows mirror in RTL; brand, check and financial direction do not. Icons repository contains a large catalog; do not import it wholesale. Only reviewed single glyphs belong in runtime exports. Favicon/OG derivatives have source provenance and drift checks. Physical device visual comparison remains unperformed.
+Approved mark is copied verbatim from the pinned Font docs SVG, including embedded provenance. Import `@bloxwap/hig/tokens/mark.svg` on web; both web and RN geometry renderers are available from their brand entries. `npm run generate` reads the SVG's geometry and fills into `@bloxwap/hig/tokens/brand` (`brandMark`, with sRGB and Display P3 fills), and both renderers draw from it, so the mark needs no palette exception and does not follow `primaryColor` or a token change. Keep aspect ratio and clear space of one quarter mark width. Decorative marks/icons are hidden from accessibility; icon-only actions require an explicit accessible name and the full target for their platform. Use currentColor for utility icons, never tint the approved brand mark arbitrarily. Directional arrows mirror in RTL; brand, check and financial direction do not. Icons repository contains a large catalog; do not import it wholesale. Only reviewed single glyphs belong in runtime exports. Favicon/OG derivatives have source provenance and drift checks. Physical device visual comparison remains unperformed.
 
 Font-loading note: `@bloxwap/font/css` references all supported families/scripts, which may increase deployed asset bytes even with on-demand browser loading. The Latin web fixture instead uses two explicit @font-face rules with package asset URLs (Sans and Mono). Add only the scripts/italics used by each consumer. Do not assume a Latin-only fixture certifies mixed-script rendering.
 
@@ -2959,27 +2993,39 @@ Source: docs/foundations/principles.md
 
 # Principles and content
 
-Issues #2, #3. Rules are candidate guidance anchored to SDK source and the public marketing surface; the pinned monorepo audit and live-origin snapshots are in `evidence/issue-1-18/`. Do not represent example trading actions as live product behavior.
+Design for a person making a decision on a small screen. Show what will happen, the data behind that decision and how to change course. The examples use sample actions. The host app owns routing, wallets, order submission and outcomes.
 
 ## Clear action hierarchy
 
-Offer one primary action per decision. In an amount-entry block, **do** label the next step “Review order” and show the asset and amount before host submission; **don't** say “Go” or execute a trade when a field receives focus. Secondary actions navigate or cancel. Destructive intent means irreversible removal/cancellation; buy/sell colors mean market direction and never imply safety. Bind pending state to the host request, block duplicate activation, retain a progress label. Disabled means unavailable; busy means an action is running. Give the reason nearby.
+Give each decision one primary action. In an amount form, use **Review order** and show the asset and amount before confirmation. Let people edit or cancel. Focusing a field must never submit an order.
+
+Reserve destructive intent for irreversible changes. Buy and sell colors describe market direction. Pair them with words so the meaning survives a change of palette.
 
 ## Touch before density
 
-Use comfortable 48-unit controls for mobile trade forms. **Do** stack amount, available balance, validation and primary action at narrow widths; **don't** squeeze a desktop order panel into a phone. Pro can use compact 36-unit controls with keyboard focus and separated targets. SDK code windows scroll horizontally; surrounding prose reflows. Marketing CTA and SDK install controls retain explicit labels, as observed in `bloxwap.com` and `font/apps/docs/app/global.css`.
+Stack amount, available balance, validation and the next action on a phone. Reserve 48dp targets on native. Web buttons and single-line inputs keep at least 44px even in compact layouts. The [platform rules](https://bloxwap.github.io/hig/docs/guides/foundations/platform/#geometry-and-layout-8) explain target sizes and spacing.
+
+Give keyboard users a visible focus indicator and a logical path through every control. Let code and wide tables scroll within their own regions while surrounding text reflows.
 
 ## State tells the truth
 
-Resting, hover, focus, pressed, selected, busy, disabled, empty, error, success, offline and stale are distinct states. **Do** retain the last value with a timestamp and “Data unavailable — retry”; **don't** display unknown as zero, silently imply a completed order, or announce every price tick. Errors name the failed action and recovery. Confirmations repeat host-provided consequences and offer cancel before commit. Essential information remains visible and accessible with feedback muted.
+- **Unavailable** means the action cannot start. Explain why beside the control.
+- **Busy** means work has started. Show progress, keep the action identifiable and prevent a second submission.
+- **Stale** means the last value is still available. Show when it was updated. If the value is unknown, show an unavailable state instead of zero.
+- **Error** names the failed action and offers a recovery step. Preserve any input that can be reused.
+- **Success** requires confirmation from the host. Keep the result readable with sound, haptics and motion turned off.
 
 ## Content and precision
 
-Use sentence case and concrete verbs (“Copy install command”). **Do** display currency, precision and units supplied by the host; **don't** use a rounded display number as transaction input. Keep raw decimal strings in business logic. A percent component expects percent points, not an implicit ratio. Use localized display with explicit parsing policy; do not strip unfamiliar separators and submit a changed amount. Code uses Mono, body Sans, Pixel only as a decorative brand accent.
+Use sentence case and concrete verbs such as **Copy install command**. Keep the host’s raw decimal string for transaction logic. Format only the displayed value, keeping its currency, units and precision clear. A percent component takes percentage points, so `2.5` means 2.5%.
+
+Respect the locale when parsing input. If a separator is ambiguous, ask for a correction before accepting the amount. Use Sans for prose and controls, Mono for code and tabular figures, and Pixel for short decorative accents.
 
 ## Composition and progressive disclosure
 
-Show common actions first, advanced options on deliberate disclosure. **Do** give a native sheet a visible close action and let Android back dismiss; **don't** rely on hover tooltips on touch. Navigation remains host-owned: HIG does not choose routes, wallets, order types, or trading outcomes. Use status/callout for persistent critical errors; toast only for nonessential acknowledgements.
+Show common actions first. Put advanced options behind a labeled disclosure. Give sheets a visible close action, support Android back and return focus to the opener. Make essential help available without hover.
+
+Use persistent messages for problems that require action. Reserve a toast for a brief acknowledgment. Announce meaningful changes once and keep routine price updates quiet.
 
 ## Concrete source and pattern references
 
@@ -3085,7 +3131,7 @@ The audit covers tokens, shared web/native primitives, plain-ui and app/Pro-owne
 
 Native views default to sRGB and use `nativeColors.android`/`ios`. A host that explicitly configures RN iOS default color space as Display-P3 sets `HIGProvider colorSpace='display-p3'`, so HIG components paint `nativeColors.iosDisplayP3` (also exported alone as `nativeDisplayP3`). It reads `useColors()` for its own views and converts third-party sRGB assets (#93). Never send CSS functions to native views or use P3 channel hex in an sRGB host. These are mathematical conversion checks, not physical wide-gamut display certification.
 
-Source `spacing.ts` and `type.ts` explicitly set both rem roots to 16; native spacing md=12 and base type=16 match HIG. Radius 6/8/10/14 and motion 180/260/320 ms also match. HIG caption line-height 18, title 30 and display 52 intentionally provide readable role leading versus the stock utility steps. Comfortable 48-unit native targets and compact 36-pixel desktop targets remain distinct; compact native buttons still retain 48-unit hit targets. Source native sheets use optional Gorhom/Reanimated gesture backends, 320 ms card transitions and separate 500 ms opening motion. HIG's basic Sheet stays a static, scrollable Modal alternative. The isolated gesture-sheet entry now supplies an optional Gorhom adapter with detents, cancellation delegation, native back, safe-area/keyboard configuration, reduced-motion mapping and focus requests. Its mocked lifecycle and real Metro imports are software-verified; actual worklet, pan interruption and assistive-technology behavior still require a booted native target.
+Source `spacing.ts` and `type.ts` explicitly set both rem roots to 16; native spacing md=12 and base type=16 match HIG. Radius 6/8/10/14 and motion 180/260/320 ms also match. HIG caption line-height 18, title 30 and display 52 intentionally provide readable role leading versus the stock utility steps. The 36-unit compact layout token does not override the 44px minimum on web buttons. Native buttons retain 48dp targets. Source native sheets use optional Gorhom/Reanimated gesture backends, 320 ms card transitions and separate 500 ms opening motion. HIG's basic Sheet stays a static, scrollable Modal alternative. The isolated gesture-sheet entry uses HIG’s own engine with detents, native back, safe-area and keyboard configuration, reduced motion and focus requests. Its mocked lifecycle and real Metro imports are software-verified; actual worklet, pan interruption and assistive-technology behavior still require a booted native target.
 
 ## Native font generation and registration
 
@@ -3163,7 +3209,7 @@ Issue #36. This chapter sets out how HIG stays the one maintained design system 
 | Area | Canonical owner | Others may |
 | --- | --- | --- |
 | Semantic tokens (colour roles, space, radius, type, motion, density), native colour spaces, contrast pairs | `bloxwap/hig` → `@bloxwap/hig/tokens` | Map roles to host variables with `var()`. They may not redefine literal values. |
-| Component contracts, DOM and React Native renderers, blocks, the semantic feedback contract | `bloxwap/hig` → `@bloxwap/hig/contracts`, `-react`, `-native`, `-feedback` | Compose components and override layout in context. They may not fork a primitive's paint or geometry. |
+| Component contracts, DOM and React Native renderers, blocks, the semantic feedback contract | `bloxwap/hig` → `@bloxwap/hig/contracts`, `@bloxwap/hig/react`, `@bloxwap/hig/native`, `@bloxwap/hig/feedback` | Compose components and override layout in context. They may not fork a primitive's paint or geometry. |
 | Font sources, families and web loaders | `bloxwap/font` → `@bloxwap/font` | HIG generates pinned native faces from Font releases. Consumers install fonts and never commit binaries. |
 | Sound recipes and the Web Audio engine | `bloxwap/sfx` | HIG owns the cue mapping and preferences, and exports approved WAV cues for native. |
 | Haptic presets and the web engine | `bloxwap/haptic` | HIG owns the RN adapter and the capability matrix. |
@@ -3178,7 +3224,7 @@ The organization adoption matrix (`planning/adoption.json`) records the owner, a
 Every HIG pull request must:
 
 1. **Link its issue** (`Part of #N` or `Closes #N`) and state its intent, the states it affects and its platform mapping.
-2. **Change source and generated artifacts together**, then run `npm ci && npm run check` (build, lint, generation drift, typecheck, web and native tests). Also run the smokes relevant to the change: `smoke:ssr`, `smoke:packed`, `smoke:packed-native`, `smoke:packed-boundaries`, `smoke:packed-examples`, `examples:check` and `quality`.
+2. **Change source and generated artifacts together.** Run `bun install --frozen-lockfile`, `bun run check` and `bun run bench:check`. Follow the [quality guide](https://bloxwap.github.io/hig/docs/guides/governance/quality/) for example, docs and browser checks.
 3. **Cover behaviour on both renderers**, or record the platform decision and its supported alternative. Include accessible names, roles and states, keyboard and focus, native back, large text and RTL, and muted operation (sound and haptics off) without losing essential feedback.
 4. **Label evidence precisely**: automated, browser, iOS Simulator, Android emulator or physical device. A mock, simulator or emulator never proves physical sound, haptics, VoiceOver or display output.
 5. **List the checks that were not run**, upstream gaps, rollout and rollback. Breaking changes follow the release chapter.
@@ -3250,29 +3296,27 @@ Issue #36. These steps adopt HIG in a new or existing Bloxwap repository without
 
 Add or update the repository's row in `planning/adoption.json` (a PR to bloxwap/hig) with one of these applicability values:
 
-| Applicability | Install | Never add |
+| Applicability | Entries to use | Avoid |
 | --- | --- | --- |
-| Product runtime UI (web) | `@bloxwap/hig/tokens`, `-contracts`, `-react`; `@bloxwap/font`; `-chart` with `@bloxwap/chart` only for `PriceChart` (#96) | Copied component folders or token CSS |
-| Product runtime UI (React Native) | `@bloxwap/hig/tokens`, `-contracts`, `-native`, `-native-fonts`; optional `-feedback` plus Expo peers | DOM renderer imports, font binaries outside the manifest |
-| Docs or marketing site | `@bloxwap/hig/tokens`, `-react` (CSS and the controls in use); `@bloxwap/font`; `-og-fonts` as a build-time dev dependency for OG cards only | A local `.btn` layer, a palette copy, `vendor/hig`, `-native-fonts` for OG cards |
-| Brand or content only | Nothing at runtime; follow the principles, content and brand chapters | React, RN or audio dependencies |
-| No UI | Nothing; README and content conventions only | Any HIG runtime dependency |
+| Product runtime UI (web) | `@bloxwap/hig/react/<component>`, token and component CSS, `@bloxwap/font` and the chart entry when needed | Copied component folders or token CSS |
+| Product runtime UI (React Native) | `@bloxwap/hig/native/<component>`, `@bloxwap/hig/native-fonts` and optional feedback with its Expo peers | DOM imports and fonts outside the manifest |
+| Docs or marketing site | Web entries and `@bloxwap/hig/og-fonts` for Open Graph cards | Duplicated buttons, palettes and vendored HIG sources |
+| Brand or content only | Follow the principles, content and brand chapters | Runtime dependencies |
+| No UI | Follow README and content conventions | Runtime dependencies |
 
 ## 2. Install versioned packages
 
-Install the required packages at the same exact published version. For a web consumer:
+HIG ships as one package. Install it with the required chart peer and pin the resolved versions in the host.
 
 ```sh
-npm install --save-exact @bloxwap/hig-contracts@0.1.2 @bloxwap/hig-tokens@0.1.2 @bloxwap/hig-react@0.1.2
+npm install --save-exact @bloxwap/hig @bloxwap/chart
 ```
 
-Native consumers install `@bloxwap/hig-native` and `@bloxwap/hig-native-fonts` instead of the DOM renderer; add feedback only where needed and satisfy the supported profile's peers. Keep all HIG dependencies and overrides aligned. Commit the lockfile and record the release, source commit and exact registry integrity values in the owning evidence manifest.
+Follow the [installation guide](https://bloxwap.github.io/hig/docs/guides/installation/) for platform peers, icons, fonts and styles. Import the entries your app uses. Commit the lockfile and record the release, source commit and registry integrity values in the owning evidence manifest.
 
-Building candidates requires `npm run generate:fonts` with Python packages `fonttools[woff]==4.61.1` and `brotli==1.2.1`. Registry consumers use the packaged fonts without generating them.
+Published packages include the fonts. If you build a candidate from source, install `fonttools[woff]==4.61.1` and `brotli==1.2.1` before running `bun run generate:fonts`.
 
-For unpublished changes only, follow the [release dry-run procedure](https://bloxwap.github.io/hig/docs/guides/governance/release/) and consume its exact packed candidate archives. Never copy `packages/*/src`, `dist` folders, token CSS, palettes, fonts or feedback engines. Replace candidate `file:` dependencies with registry versions and remove obsolete archives when adopting a published release. Retain provenance manifests and historical validation records.
-
-Then follow the installation chapter for your platform: import `@bloxwap/hig/tokens/css` and `@bloxwap/hig/react/css` once (add `@bloxwap/hig/react/css/base` first only when HIG owns the whole page), use per-component imports, load fonts through `@bloxwap/font`, and on native register fonts from the HIG font manifest.
+For unpublished changes, use the exact tarball from the [release dry run](https://bloxwap.github.io/hig/docs/guides/governance/release/). Replace the candidate `file:` dependency with the registry version when you adopt a published release. Retain provenance and historical validation records.
 
 ## 3. Add the scoped drift check to CI
 
@@ -3328,27 +3372,19 @@ Source: docs/governance/quality.md
 
 # Quality, budgets and evidence
 
-Issues #31–#32. `npm run check` executes DOM and native suites with test counts. Native module mocks demonstrate roles/state/callback/lifecycle contracts; real packed Expo/Metro consumers demonstrate platform resolution. Neither is physical output or assistive-technology certification.
+Run these checks from the repository root after [setting up the workspace](https://bloxwap.github.io/hig/docs/guides/governance/release/). The [CI runner guide](https://bloxwap.github.io/hig/docs/guides/ci-runners/) describes the checks that run automatically.
 
-Gates inspect actual generated package exports, platform imports, tokens/cue hashes, scoped anti-drift exceptions, packed consumer installs, every copyable example, SSR/hydration/StrictMode, docs static route/base paths, visual/browser states and measured gzip/assets. Negative tests deliberately introduce invalid exports, stale token output, budget regression, cross-platform imports and copied/obsolete tokens to prove failure paths.
+| Command | What it checks |
+| --- | --- |
+| `bun run check` | Builds the package, runs lint and type checks, exercises web and native components and checks the tarball and server rendering. |
+| `bun run examples:check` | Type-checks copyable React and React Native examples against the package exports. |
+| `bun run docs:build` then `bun run test:docs` | Generates the static site and checks routes, links, citations, metadata and example coverage. |
+| `bun run quality` | Checks exports, platform boundaries, cue hashes, native dependencies, size budgets and scoped design drift. Build the docs first to include the site. |
+| `bun run bench:check` | Measures model, bundle, sheet and numeric animation performance against the [performance budgets](https://github.com/bloxwap/hig/blob/main/scripts/perf/budgets.json). |
 
-Budgets are regression limits from the initial candidate measurements, not claims of production savings:
+The [package and docs budgets](https://github.com/bloxwap/hig/blob/main/planning/budgets.json) define the enforced limits. Component bundles and site JavaScript use gzip bytes. Site CSS and font and audio assets use raw bytes. The `shipped` limits count the unminified HIG files reachable from each entry, including modules a bundler might keep in full. Site totals include lazy chunks across every route.
 
-| Metric | Measured initial | Limit | Reason |
-| --- | --- | --- | --- |
-| Individual DOM Button gzip (React external) | 706 B | 920 B | ~20% API/behavior fix headroom, overlay/audio/chart excluded; raised from 850 B for `href` and `glow` (903 B) |
-| Individual Input gzip | 426 B | 440 B | Includes Field ownership validation and merged accessible descriptions; 55 B above the previous 371 B build. |
-| Native Switch gzip (React/RN external) | 2,668 B | 2,750 B | Includes fixed controlled ownership and the transition diagnostic. Verifies no Slider/SVG/overlay/feedback imports. |
-| Platform-neutral feedback contract gzip | 962 B | 1,200 B | ~25% headroom without device engines |
-| Docs JS gzip, all lazy chunks | 204,877 B | 240,000 B | ~17% headroom; includes chart/code examples, not initial-load-only |
-| Docs CSS | 124,111 B (with resizable drawer and per-place number motion); 139,812 B with SwapBlock, Filter and the review-pass styles; 150,567 B with BarMark, AssetBalanceRow and AccountBlock ; 167,406 B with the blocks added after 0.5.2 (account, token action, manage position, target, position, language, reward and trade history) | 185,000 B | Tight headroom against the current Next CSS output; the gesture example remains lazy-loaded and the sheet engine writes its motion inline rather than adding a second bundled stylesheet Raised for SwapBlock, Filter and WalletAddress, with about 10 KB of headroom for further components. |
-| Sans + Mono assets | 592,796 B | 600,000 B | Pins two approved faces; new script/face requires explicit review |
-| Native fixture faces from `@bloxwap/hig/native-fonts` (Sans 400/600, Mono 400) | 1,278,880 B | 1,400,000 B | Only the three registered faces; optional CJK and other weights stay unloaded. Every generated face hash is checked |
-| Font binaries in web/shared tarballs (tokens, contracts, react, feedback, native) | 0 files | 0 files | Native faces ship only in `@bloxwap/hig/native-fonts` (#64); `release:dry-run` fails otherwise and records `packedSizes` |
-| Native four-cue WAV assets | 103,618 B | 110,000 B | ~6% headroom; no full engine/catalog assets |
-| HIG files an entry reaches, unminified (`shipped` in `planning/budgets.json`) | Button 43,196 B on web and 56,952 B on native; providers 39,881 B and 40,792 B; native SwapBlock 289,104 B | Measured + 1% | What Metro and development builds ship: they keep every file an entry imports whole, so the gzip rows above pass while this grows. The gate also fails when a renderer imports the `@bloxwap/hig/contracts` index instead of one contract module, which added 21 KB to every control |
-
-The actual build report is `evidence/quality-report.json`. The committed copy, the release report and the browser acceptance files were copied from a Linux CI run (`evidence/ci-refresh.json`, #98), not regenerated locally. GitHub Actions now runs on self-hosted macOS ARM64 Mac minis; see [CI runners](https://bloxwap.github.io/hig/docs/guides/ci-runners/). Failed quality and browser jobs upload fresh copies for review; green runs skip the upload. Bundles use explicit external React/RN peers, so figures measure HIG runtime contribution, not total installed/Metro app size. Production app/Pro/native before/after deltas require owning-repository builds and reviewed baselines; do not invent a percentage improvement. Export/dependency graph reports and packed tests enforce separation, while owning migrations must measure complete apps with equal data/toolchain.
+`bun run quality` writes measurements to `evidence/quality-report.json`. Check the version, source commit and working tree status before comparing results. The committed [CI snapshot](https://github.com/bloxwap/hig/blob/main/evidence/ci-refresh.json) records historical results.
 
 Exceptions require path/rule, owner, reason and expiry. Approved brand geometry is exempt from literal-palette detection until review; unrelated primitive/palette copies fail. New repositories should run scoped gates on migrated surfaces and keep dated residuals rather than blanket exemptions.
 
@@ -3356,11 +3392,9 @@ Physical release review remains pending: iPhone Safari, Android Chrome, native i
 
 ## Versioned visual regressions
 
-The catalog browser gate captures and runs axe on every shipped state. Button, Field and Input additionally compare eight versioned mobile/reduced-motion screenshots in `tests/visual-baselines/<process.platform>/` (`linux` or `darwin`), and Slider compares two keyboard-focused captures (comfortable and compact density). Geometry changes fail; pixel changes above 2% fail after a 24-channel-value antialias tolerance on every OS. `tests/visual.test.ts` deliberately changes geometry and pixels to prove the gate fails. Baselines record current candidate rendering on that OS, not approved product parity or native-device fidelity. Do not reuse another OS image or raise the thresholds to hide a runner difference. Review an intentional change using CI captures, then run `HIG_UPDATE_VISUALS=1 node scripts/catalog-browser-smoke.mjs` against the production docs preview and commit the reviewed baseline images for that platform.
+Build the docs and start `bun run docs:preview`. In another terminal, run `node scripts/docs-browser-smoke.mjs review` with Playwright Chromium installed. Review the `evidence/review-*` captures and browser report for navigation, search, state changes, keyboard access and narrow layouts. The browser script runs axe on representative pages.
 
-The required `candidate` check includes `browser` on macOS and `linux-visual` on GitHub-hosted `ubuntu-latest`. The Linux job installs only Playwright Chromium and runs `HIG_VISUAL_ONLY=1 node scripts/run-browser-gates.mjs`, which starts only the production docs preview and compares the representative catalog captures against `linux/`. It never enables baseline updates. `npm test` checks every platform directory against the shared capture names and catalog states, including both Slider focus densities; missing or extra images fail.
-
-For Linux regeneration, push the intended CSS change and download the `hig-linux-visual-<commit SHA>` artifact from that revision's quality workflow (available on passing and failing runs). Review `artifacts/visual/` and the failure summary in `evidence/visual-actuals/`. Copy only the filenames already listed in `tests/visual-baselines/linux/` from the artifact's `artifacts/visual/` directory into that baseline directory (when adding a capture, include its new filename on both platforms). Commit the reviewed images and require the next Ubuntu comparison to pass. This uses the same locked Playwright version, Ubuntu runner, fonts and production build as verification, avoiding local Linux rendering differences. Never copy macOS captures into Linux or update baselines automatically during verification.
+Compare captures with the previous version at the same viewport, text size and motion setting. Record the browser, platform and commit alongside any accepted visual change. Use the [local simulator tools](https://bloxwap.github.io/hig/docs/guides/ci-runners/#visual-baselines) for native comparisons and record physical observations separately.
 
 
 ## Release candidates, semver and rollback
@@ -3368,32 +3402,25 @@ Source: docs/governance/release.md
 
 # Release candidates, semver and rollback
 
-Issue #32. The local release automation is **dry-run only**. It never invokes npm publication, GitHub release or git tag creation. Unsupported flags fail before artifact creation. The dry run does not request or use npm credentials; registry publication is confined to the maintainer-controlled workflow described below.
+Local release commands create review artifacts. Publishing requires the separate [maintainer workflow](#maintainer-controlled-registry-publication-56).
 
 ```sh
-npm ci
-npm run check
-npm run examples:check
-npm run quality
-npm run generate:fonts   # Python with fonttools[woff]==4.61.1 and brotli==1.2.1
-npm run smoke:packed
-npm run smoke:packed-og
-npm run smoke:packed-native
-npm run smoke:packed-next
-npm run smoke:packed-css
-npm run smoke:packed-boundaries
-npm run smoke:packed-chart-workspace
-npm run release:dry-run -- --channel candidate
-npm run release:dry-run -- --channel stable-simulation
+bun install --frozen-lockfile
+# Generate missing or stale fonts with fonttools[woff]==4.61.1 and brotli==1.2.1.
+bun run generate:fonts
+bun run check
+bun run examples:check
+bun run docs:build
+bun run test:docs
+bun run quality
+bun run bench:check
+bun run release:dry-run --channel candidate
+bun run release:dry-run --channel stable-simulation
 ```
 
-Candidate mode stages `<version>-candidate.sha<commit>` package metadata and matching internal dependency versions. Stable-simulation stages the coordinated source version. Runtime contract/docs source version and source commit are recorded explicitly; neither source files nor git refs are version-mutated by the dry run. Each dry run rebuilds packages and docs before staging so ignored output cannot retain an older API. Both produce local tarballs, checked export/types/CSS/assets/files/dependency manifests, hashes, changelog, copied docs artifact and provenance report. `npm pack --ignore-scripts` packs already validated outputs, never publishes. Physical claims remain pending in every report.
+Each dry run rebuilds the package and stages one `@bloxwap/hig` tarball, a changelog and a report under `artifacts/release-<channel>/`. The candidate appends `-candidate.sha<commit>` to the version. Stable simulation uses the source version. Both preserve the working package version and Git refs. Build the docs separately to review site changes.
 
-The release dry run, `npm run quality`, `smoke:packed-native` and `smoke:packed-og` first check that the generated TTF faces exist and match their manifests (#98). If any face is missing or stale, they stop before building anything. The message names `npm run generate:fonts` and its Python pins and lists the affected files, instead of failing with a raw `ENOENT`. `packedSizes` in the report records the `@bloxwap/hig` tarball size and, for the `tokens` (no fonts), `native-fonts` and `og-fonts` entries, their file count, unpacked bytes, gzip-9 bytes and font-file count. The dry run fails if a font binary sits outside `native-fonts/fonts/` or `og-fonts/fonts/`, or if the `og-fonts` entry reaches 1,000,000 B compressed (#99). `smoke:packed-og` builds the documented `app/og/route.tsx` handler with Turbopack (the Next 16 default) and with `--webpack`. It serves each build with `next start`, and also as moved standalone output. Every face's SHA-256 has to match, so a loader that bundles only one face fails here.
-
-The chart adapter ships as the `@bloxwap/hig/chart` entry (#96). The dry run fails unless `@bloxwap/hig` declares `@bloxwap/chart` as a required peer and never as an optional peer or dependency. The result is recorded in `chartAdapter` in the report. `npm run quality` applies the same rule to the source manifest and checks that no built `dist` file outside `chart/` imports `@bloxwap/chart`. `smoke:packed-boundaries` checks that the packed manifest has no `./react/chart` entry, that a React button bundle pulls no `@bloxwap/chart` code, and that `PriceChart` renders on the server with its required peer installed. `smoke:packed-chart-workspace` builds a host shaped like bloxwap/chart: an npm workspace whose `packages/chart` provides `@bloxwap/chart` 0.4.0, plus `apps/docs`, which depends on it and on the packed `@bloxwap/hig` through a `file:` spec. The smoke deletes `package-lock.json` and `node_modules` and installs with `legacy-peer-deps=false` and `strict-peer-deps=true`. It then asserts four things. The lockfile keeps `packages/chart` and the `node_modules/@bloxwap/chart` link. `npm ls` is clean. Node and esbuild resolve `@bloxwap/chart` (including the `@bloxwap/hig/chart` entry's lazy `@bloxwap/chart/react`) from the app into the workspace. The host's `HIGProvider` messages reach `PriceChart`. It repeats the checks after `npm ci` and requires a second `npm install` to leave the lockfile byte-identical. Every scenario runs twice: once with the ambient npm (in CI, the npm bundled with Node 24.22.1) and once with the npm pinned in `packageManager` (11.6.1, the version chart reported), which is installed into a scratch prefix. A control run repacks `@bloxwap/hig` with the old optional peer and records in `evidence/packed-chart-workspace-smoke.json` whether each npm still drops the workspace.
-
-CI checks out PR source, installs locked peers, executes web/native/SSR/Metro/example/visual/accessibility/budget gates and uploads review artifacts. A provenance record identifies source commit, package/contract/docs versions and hashes; it is not an npm registry provenance attestation or a release. Artifact inspection checks exports, licenses, optional peers and only approved assets. No example app implementation is included in runtime packages.
+The report records the source commit, package version, files and SHA-256 digest. Check `packedSizes` for the token and font entries. Font binaries belong under `native-fonts/fonts/` and `og-fonts/fonts/`. The Open Graph entry must compress to less than 1,000,000 bytes. The `chartAdapter` check verifies that `@bloxwap/chart` is a required peer. See the [quality guide](https://bloxwap.github.io/hig/docs/guides/governance/quality/) for package and performance checks.
 
 Publication gates are tracked in `planning/release-blockers.json`. The owner
 explicitly authorized the first coordinated npm publication, including the
@@ -3416,23 +3443,17 @@ Semver:
 
 Until HIG reaches its final version, a breaking change may ship in any release, and a superseded export is removed in the change that replaces it: no deprecated alias is published. The change names the alternative, adds the rename to `codemods/superseded.mjs` (or gives a checklist where a rename cannot be automated), lists the consuming files from `planning/adoption.json` or a code search, and records the removal in the changelog. From the final version on, a deprecated export keeps working for at least one minor release and 30 days, and is removed only in the next major release after consumer PRs are merged or have dated exceptions (see the contribution chapter). Keep code/examples/API/citations at the same source commit; separate package prerelease identifiers are explicit in artifact metadata.
 
-Rollback for an owning pilot: keep the previous package artifacts and lockfile, disable the host feature flag, restore prior renderer/backend imports and rebuild. Keep saved feedback/business data backward-compatible; never erase prior choices. Remove old assets only after production and physical-device proof. A future published rollback would require separate release authorization and package provenance; this task performs none.
+Rollback for an owning pilot: keep the previous package artifacts and lockfile, disable the host feature flag, restore prior renderer/backend imports and rebuild. Keep saved feedback/business data backward-compatible; never erase prior choices. Remove old assets only after production and physical-device proof. Publishing a correction requires a new version and release approval.
 
 ## Maintainer-controlled registry publication (#56)
 
-The local dry-run command remains unable to publish, create tags, or create releases. In the separate `publish.yml` workflow, the GitHub-hosted `ubuntu-24.04` `publish` job is the explicit exception to the self-hosted runner policy; `prerequisites` runs on the minis. Publishing a GitHub release with a `v*` tag triggers it; maintainers can also dispatch it manually with the existing tag as both the workflow ref and input, for example `gh workflow run publish.yml --ref v0.1.2 -f tag=v0.1.2`. It validates the tag and checks out `refs/tags/<tag>` so every gate runs against that tag commit. Before publication, `prerequisites` fails unless the `npm-release` environment has required reviewers and `quality.yml` succeeded for this exact tag commit. Manual dispatch rejects a branch ref because the OIDC provenance source must identify the release tag, then resolves that tag SHA. The `publish` job needs the unchanged self-hosted `security` release scan, these prerequisites, all validation lanes and artifact preparation, waits for `npm-release` environment approval, and verifies that the checked-out tag still matches the approved SHA. Checkout does not persist credentials.
+The [publish workflow](https://github.com/bloxwap/hig/blob/main/.github/workflows/publish.yml) runs when a GitHub release is published or a maintainer selects an existing release tag as both the workflow ref and dispatch input. The tag must match the root and package versions. The workflow uses the `npm-release` environment and requires reviewer approval.
 
-The workflow re-runs the build, lint, type, web/native test and quality gates in parallel self-hosted validation lanes. A separate self-hosted preparation job rebuilds the stable-simulation artifact and runs `node scripts/verify-release.mjs`. The hosted publication job waits for every validation lane, preparation and security, then verifies the downloaded report digest, source and tarball hashes again before publishing. The tag, source commit and coordinated version must match; the release must contain exactly the `@bloxwap/hig` package and its tarball hash must match. Every gate in `planning/release-blockers.json` must be `cleared`, `satisfied`, or have a valid `approved-exception` with a named approver, approval link and unexpired review date. Expired or undocumented exceptions and uncommitted source changes fail. It never creates the tag or GitHub release for the maintainer.
+1. The security scan and preparation run on self-hosted macOS runners. Preparation checks the tagged commit, reviewer configuration, lockfile and fonts. It builds the package, runs lint, type checks, web and native tests and server rendering, then packs the tarball and computes its SHA-256 digest.
+2. After both jobs pass and the environment is approved, the hosted publication job checks out the approved commit. It verifies the downloaded digest, package name and version. An existing registry version is skipped.
+3. A new version is published with provenance using npm trusted publishing. The publisher configuration names `bloxwap/hig`, `publish.yml` and `npm-release`. See [CI runners](https://bloxwap.github.io/hig/docs/guides/ci-runners/) for the job configuration.
 
-An npm owner must configure a **Trusted Publisher for `@bloxwap/hig`** with repository **bloxwap/hig**, workflow **publish.yml**, and environment **npm-release**. The GitHub `npm-release` environment is configured with `joeblau` as required reviewer. The eight 0.1.x `@bloxwap/hig-*` packages had their trusted publishers configured and read back using authenticated owner access on 2026-10-27, and 0.1.2 was published through them. `@bloxwap/hig` 0.2.0 was published manually by the owner, so its registry metadata names no `trustedPublisher`; the first workflow release of `@bloxwap/hig` must confirm its npm setting. Changing this workflow alone does not configure npm. The token-published [0.1.0](https://github.com/bloxwap/hig/releases/tag/v0.1.0) and [0.1.1](https://github.com/bloxwap/hig/releases/tag/v0.1.1) releases predate this migration; their exact source commits are the recorded legacy exceptions below.
-
-Publication uses `contents: read`, `id-token: write`, OIDC trusted publishing and `npm publish --provenance`. The transitional `NPM_TOKEN` fallback is removed. Release 0.1.2's registry metadata identifies GitHub Actions and each package's configured `trustedPublisher` ID; signed provenance is verified separately. Provenance alone does not identify the authentication method. The shared organization secret is not deleted because other repositories use it; this workflow no longer references it. The ephemeral hosted runner uses Node 24.22.1 and explicitly installs npm@11.6.1 (the repository's `packageManager` pin), satisfying the [npm trusted-publishing CLI minimum of 11.5.1](https://docs.npmjs.com/trusted-publishers/). The self-hosted release jobs use job-local npm, the existing CPython setup, and the native-font cache. Browser installation and consumer checks run on the minis; the publication runner needs neither Python nor Playwright.
-
-Only after those gates does the workflow publish the exact verified `@bloxwap/hig` tarball. An already published version is logged and skipped so an interrupted run can resume. Successful publishes are recorded in `artifacts/published-packages.txt`; the workflow uploads this manifest as publication evidence. Registry lanes verify provenance for the release set regardless of the manifest. Registry smoke always checks every tarball's SHA-256 against the verified artifact, checks the SLSA statement's exact source commit, workflow, tag, package and SHA-512 digest, and runs `npm audit signatures` to verify the registry signatures and provenance bundles. Provenance remains required when an interrupted publication resumes and skips existing packages, and when the smoke runs without a publish manifest. The only legacy exemptions are token-published 0.1.0 at source `bdf8d07014fea5e69ea51a061b82707661a9d701` and 0.1.1 at source `6f4dd060e0985be644d255154aa7a0277cdde27f`; a supplied missing or invalid manifest fails closed. The manifest is uploaded with the verification artifacts.
-
-Five self-hosted registry lanes then run independent web/SSR, Next hydration/font, and all three supported native Metro/Expo profiles against registry versions. Each lane verifies hashes, signatures and provenance before its consumer, and all lanes must pass. Running `smoke:registry` locally without a lane selector still executes every consumer.
-
-Newly published exact versions can briefly return npm metadata `E404` while registry visibility catches up. That lookup retries at most thirty-one times, ten seconds apart (five minutes of bounded visibility retries), with a 15-second limit per npm command. Other npm errors, malformed metadata, unavailable tarballs, hash mismatches and consumer failures still fail normally. An exhausted metadata-visibility retry requires investigation; once the version is visible, rerun the unchanged release tag. A published package defect requires a corrected new version. Automation never unpublishes or overwrites a registry version, and a skipped version with different bytes still fails the registry hash check.
+Review downstream apps separately before rollout. Keep the previous package and lockfile available until the owning product has verified the update.
 
 
 ## Installation and citation
@@ -3440,10 +3461,12 @@ Source: docs/installation.md
 
 # Installation and citation
 
-HIG ships as one npm package, `@bloxwap/hig`. Every surface is a subpath export of it: tokens, contracts, React and React Native components, the chart adapter, feedback, native fonts and OG fonts. Local dry-run tarballs and CI artifacts remain available for testing unreleased changes. Registry releases verify the exact package hash and independent web, Next and native consumers.
+Install `@bloxwap/hig` and its required peer `@bloxwap/chart`. The same HIG package includes tokens, contracts, React and React Native components, feedback and fonts. Import each feature from its own entry.
+
+Choose a setup for [React and Vite](#react--vite), [Next.js](#ssr-and-next-client-boundaries), [React Native and Expo](#expo--react-native) or [plain CSS](#tokens-only--plain-css--tailwind).
 
 ```sh
-npm install @bloxwap/hig@0.13.1
+npm install @bloxwap/hig@0.13.2 @bloxwap/chart
 ```
 
 | Entry | Use |
@@ -3458,7 +3481,7 @@ npm install @bloxwap/hig@0.13.1
 | `@bloxwap/hig/native-fonts` | Static native TTFs and their manifest |
 | `@bloxwap/hig/og-fonts`, `@bloxwap/hig/og-fonts/node` | Satori / `next/og` card faces |
 
-Every renderer, device and overlay peer is optional, so install only the peers of the entries you import. The one required peer is `@bloxwap/chart` `^0.3.0` (see [Optional chart, sound and haptics](#optional-chart-sound-and-haptics)).
+The supported chart range is `^0.3.0 || ^0.4.0 || ^0.5.0`. Install additional peers only for the features you use. The web example below requires React, React DOM and `@bloxwap/icons`.
 
 ### Moving from the 0.1 packages
 
@@ -3474,7 +3497,7 @@ HIG 0.1 published eight packages: `@bloxwap/hig-tokens`, `-contracts`, `-react`,
 
 In Next, list `'@bloxwap/hig'` in `transpilePackages` or `serverExternalPackages` instead of the old package names.
 
-## Shared UI icons (next release)
+## Shared UI icons
 
 Web and native components use `@bloxwap/icons` from [bloxwap/icons](https://github.com/bloxwap/icons). Install `@bloxwap/icons@^0.1.0` alongside HIG when using these components. It remains an optional peer so contracts, tokens, fonts and other independent entries do not require it.
 
@@ -3482,11 +3505,28 @@ Native icons use `expo-image`. Run `npx expo install expo-image` in the host app
 
 ## React / Vite
 
-Run `npm ci && npm run build && npm run smoke:packed`. The smoke script installs tarballs into an independent temporary consumer and builds the fixture. For a host app install `@bloxwap/hig` plus compatible React/DOM peers. Import `@bloxwap/hig/tokens/css` and `@bloxwap/hig/react/css` once; import individual components such as `@bloxwap/hig/react/button`. Pin @bloxwap/font 0.1.4 and choose only the required families/scripts using asset URL @font-face rules named `'Bloxwap Sans'` and `'Bloxwap Mono'`; HIG controls read `--hig-font-sans`/`--hig-font-mono`, which fall back to those literal families. The included fixture has Sans and Mono only, and its browser smoke checks that `.hig-button` and `.hig-number` render loaded Bloxwap faces. Never copy font binaries or component folders.
+In a React 19 app, install `@bloxwap/icons@^0.1.0` for the UI components. Load both stylesheets once, then import only the components you use.
+
+```tsx
+import '@bloxwap/hig/tokens/css';
+import '@bloxwap/hig/react/css';
+import {HIGProvider} from '@bloxwap/hig/react/provider';
+import {Button} from '@bloxwap/hig/react/button';
+
+export function Review({onReview}: {onReview: () => void}) {
+  return (
+    <HIGProvider>
+      <Button onClick={onReview}>Review order</Button>
+    </HIGProvider>
+  );
+}
+```
+
+Use `@bloxwap/font` 0.1.4 for the Bloxwap faces. Register the scripts you need as `Bloxwap Sans` and `Bloxwap Mono`, or use the [Next.js loaders](#ssr-and-next-client-boundaries).
 
 ### Component CSS and the opt-in base
 
-All three stylesheet exports (`tokens/css`, `react/css`, and `react/css/base`) ship TypeScript declarations. No local `declare module` shim is needed, including with `noUncheckedSideEffectImports` enabled. CI checks bare imports from the packed package with TypeScript 6.0.3 and 7.0.2 in Bundler and NodeNext resolution modes.
+All three stylesheet exports (`tokens/css`, `react/css` and `react/css/base`) include TypeScript declarations. You can import them with `noUncheckedSideEffectImports` enabled without adding a local `declare module` shim.
 
 `@bloxwap/hig/react/css` styles HIG components only. Every rule is scoped to a HIG class, for example `.hig-button`, `.hig-table` cells, `.hig-range` or `.hig-surface[data-severity]`. The box-sizing and focus ring rules use `:where()` on HIG classes, so they keep the specificity of a bare element rule and host CSS can still override them. Loading the file has no effect on plain `table`, `th`, `td`, `input[type=range]`, `[data-severity]` or the focus outline of a non-HIG element. Hosts that load HIG on some routes only can rely on this: Next.js keeps a route's stylesheet after a client navigation, and the scoped file then has no side effects on the other routes (#95).
 
@@ -3507,13 +3547,13 @@ import '@bloxwap/hig/react/css/base'; // optional: page-wide element defaults
 import '@bloxwap/hig/react/css';
 ```
 
-These are the rules that `@bloxwap/hig/react/css` applied to the whole page before #95, so a host that adds the base sees no change. The HIG docs site and the web and Next fixtures import it. HIG components look the same with or without the base. `npm run smoke:packed-react-css` checks this. It installs the packed tokens, contracts and React tarballs into an empty consumer and renders Table, Slider, Button and Alert to static markup. Then, in Chromium, Firefox and WebKit, it compares three script-free pages: tokens only, tokens plus `@bloxwap/hig/react/css`, and tokens plus the base and the component CSS. The plain table, cells, range, box-sizing, `[data-severity]` and keyboard focus outline must compute the same with the component CSS as with tokens only. The base page must change them, which proves the check can see a leak. The components must compute the same with and without the base. `npm run smoke:packed-boundaries` also checks that both entries resolve through package exports in a bundler and that the component CSS has no selector outside HIG classes.
+The HIG docs and the web and Next fixtures opt into these defaults. If your app already has a reset, start with tokens and component CSS. Check an ordinary table, range input and keyboard focus ring alongside their HIG equivalents before adding the base.
 
 ### Radix overlay peers and Fumadocs
 
-The four Radix packages are optional peers with caret ranges: `@radix-ui/react-dialog ^1.1.15`, `@radix-ui/react-popover ^1.1.15`, `@radix-ui/react-dropdown-menu ^2.1.16` and `@radix-ui/react-tooltip ^1.2.8`. Install them only for `@bloxwap/hig/react/overlay`, `@bloxwap/hig/react/blocks`, or `@bloxwap/hig/react/blocks/trade-entry` (dialog only for the blocks). `@bloxwap/hig/react/blocks/swap-sheet` presents the swap panel in a gesture sheet and needs the dialog peer, like `gesture-sheet`; `blocks/swap-block` itself needs no overlay peer. Hosts that already use Radix, such as Fumadocs, share their copy: `npm run smoke:packed-fumadocs` installs the packed React tarball next to fumadocs-ui 16.17.3 with strict peers and `npm ci`, asserts every `@radix-ui/*` package appears once, and renders the overlays on the resolved current releases. The workspace fixtures keep testing the lower bounds. Do not set `legacy-peer-deps` for HIG.
+The four Radix packages are optional peers with caret ranges: `@radix-ui/react-dialog ^1.1.15`, `@radix-ui/react-popover ^1.1.15`, `@radix-ui/react-dropdown-menu ^2.1.16` and `@radix-ui/react-tooltip ^1.2.8`. Install them only for `@bloxwap/hig/react/overlay`, `@bloxwap/hig/react/blocks`, or `@bloxwap/hig/react/blocks/trade-entry` (dialog only for the blocks). `@bloxwap/hig/react/blocks/swap-sheet` presents the swap panel in a gesture sheet and needs the dialog peer, like `gesture-sheet`; `blocks/swap-block` itself needs no overlay peer. Hosts that already use Radix, including Fumadocs, can share compatible versions. Keep strict peer resolution enabled.
 
-The separate optional `@bloxwap/hig/react/gesture-sheet` entry requires `@radix-ui/react-dialog ^1.1.15` and nothing else: the drag engine is HIG's own, and `vaul` is no longer a peer. Ordinary overlay and action entries do not load the sheet's engine. Retain the host's existing input repositioning, handle-only, background scaling and viewport layout flags; see [gesture sheet composition](https://bloxwap.github.io/hig/docs/guides/components/overlays/#optional-web-gesture-backend). `npm run smoke:packed-boundaries` verifies both absence in core consumers and resolution of the gesture entry on the dialog peer alone.
+The separate optional `@bloxwap/hig/react/gesture-sheet` entry requires `@radix-ui/react-dialog ^1.1.15` and nothing else: the drag engine is HIG's own, and `vaul` is no longer a peer. Ordinary overlay and action entries do not load the sheet's engine. Retain the host's existing input repositioning, handle-only, background scaling and viewport layout flags; see [gesture sheet composition](https://bloxwap.github.io/hig/docs/guides/components/overlays/#optional-web-gesture-backend).
 
 ### Sonner toasts
 
@@ -3544,9 +3584,17 @@ for portal styling, native colour spaces, and contrast guidance.
 
 ## SSR and Next client boundaries
 
-Run `npm run smoke:ssr`, `npm run build:next` and `npm run smoke:packed-next`. Token/formatting imports and button/provider SSR are deterministic. Components with hooks carry `use client` in their emitted modules. In Next, import HIG CSS in the app layout (or in the route layouts that use HIG; the component CSS is scoped, see above) and put interactive example state in a client component; keep wallet/network logic with the host. Next's published Bloxwap font loaders remain owned upstream.
+Token/formatting imports and button/provider SSR are deterministic. Components with hooks carry `use client` in their emitted modules. In Next, import HIG CSS in the app layout (or in the route layouts that use HIG; the component CSS is scoped, see above) and put interactive example state in a client component; keep wallet/network logic with the host. Next's published Bloxwap font loaders remain owned upstream.
 
-Fonts in Next: put the `@bloxwap/font` loader variables on `<html>`, for example `<html className={`${BloxwapSans.variable} ${BloxwapMono.variable}`}>`. The loaders register hashed family names, so HIG never matches a literal `'Bloxwap Sans'` there. Instead `--hig-font-sans` and `--hig-font-mono` in `@bloxwap/hig/tokens/css` resolve `var(--font-bloxwap-sans)` and `var(--font-bloxwap-mono)` first and fall back to the literal families. No bridge CSS is needed. If a host keeps its own variable names, override the roles on `:root` after importing the tokens CSS: `:root { --hig-font-sans: var(--my-sans), 'Bloxwap Sans', system-ui, sans-serif; }`. The variables must be defined on `<html>` (not `<body>`), because the roles resolve on `:root`. `npm run smoke:packed-next` serves the packed consumer and checks, in Chromium, that `.hig-button` and `.hig-number` compute to a loaded Bloxwap face (`document.fonts.check` plus the `FontFace` status). Next 16.4.0 (webpack), React 19.2 and the published Bloxwap Sans Next loader are verified in the dedicated production fixture; other Next versions require host checks. Verify hydration, stable IDs and StrictMode before adopting a host version.
+Put the `@bloxwap/font` loader variables on the root element so the tokens can resolve them.
+
+```tsx
+<html className={`${BloxwapSans.variable} ${BloxwapMono.variable}`}>
+  <body>{children}</body>
+</html>
+```
+
+The HIG font roles use `--font-bloxwap-sans` and `--font-bloxwap-mono` first, then the literal family names. If your loaders use different names, set `--hig-font-sans` and `--hig-font-mono` on `:root` after importing the tokens. Verify that buttons and numeric readouts use loaded faces after hydration.
 
 ## Open Graph card fonts
 
@@ -3566,13 +3614,17 @@ export function GET() {
 
 This works in a Next 16 route handler with the default Turbopack build and with `next build --webpack`. Turbopack copies the five faces into `.next/server`, so `output: 'standalone'` works even after you move it. webpack reads the faces from `node_modules/@bloxwap/hig/og-fonts/fonts` at the absolute path it had at build time. If a webpack standalone build runs from another directory, add `serverExternalPackages: ['@bloxwap/hig']` to `next.config`. Earlier 0.1.0 candidate builds made each face's path from a template URL, and under Turbopack every face read the same file. The route then failed with `BloxwapSans.ttf: SHA-256 f969fd1e… does not match the manifest`.
 
-Pass a subset if you need fewer faces: `loadOgFonts(ogFonts.filter(f => f.weight >= 700))`, with `ogFonts` imported from `@bloxwap/hig/og-fonts`. Edge and Workers runtimes cannot read `node_modules` at request time. Copy `@bloxwap/hig/og-fonts/fonts/<asset>` into a gitignored build folder at build time. Before you write each file, check it against `fontManifest.outputs[asset]` (from the package root, or as JSON at `@bloxwap/hig/og-fonts/manifest`), as tapsiren's `copy-og-fonts.mjs` does. Plain Node ESM scripts outside Next import `next/og.js`, because `next` has no exports map. `npm run smoke:packed-og` installs the packed tarball next to `next@16.4.0` in a clean consumer. It hashes every exported TTF against both manifests and renders 1200×630 PNG cards through `ImageResponse`: each Sans weight must render differently, and none may match the default font. It also requires `readOgFont` to reject a tampered face. It then builds an `app/og/route.tsx` handler with the code above and checks it four ways: Turbopack and `--webpack`, each under `next start`; Turbopack `output: 'standalone'`; and webpack standalone with `serverExternalPackages`. Each standalone build is moved to another directory with the consumer's `node_modules` hidden. Every face must come back with its own SHA-256, and every card must match the plain Node render byte for byte. Results go to `evidence/packed-og-smoke.json`.
+For fewer faces, import `ogFonts` from `@bloxwap/hig/og-fonts` and call `loadOgFonts(ogFonts.filter(f => f.weight >= 700))`. Plain Node ESM scripts outside Next import `next/og.js`.
+
+For an edge runtime, copy the required files from `@bloxwap/hig/og-fonts/fonts/<asset>` at build time. Verify each file against `fontManifest.outputs[asset]` from `@bloxwap/hig/og-fonts` or the JSON export at `@bloxwap/hig/og-fonts/manifest`. Check the rendered card in the deployed runtime to catch missing files and fallback fonts.
 
 ## Expo / React Native
 
-Run `npm run smoke:packed-native` after packed artifacts are built, or `npm run start -w hig-native-fixture` for the device gallery. Matrix: RN 0.81.5 with Expo SDK 54 and React 19.1.0, and RN 0.83.10 with Expo SDK 55 and React 19.2.0 (#68), Metro as locked. `npm run smoke:packed-native -- --profile rn-0.83` installs the same fixture with the SDK 55 versions from `fixtures/native/profiles.json`; CI exports both consumers for Android and iOS. `@bloxwap/hig/native` declares `react-native` `^0.81.5 || ^0.83.10`, so RN 0.82 and 0.84+ are outside the tested range. Native consumers install the tokens/contracts/native packages; optional feedback installs its package and explicit Expo backend peers. Slider and SVG peers are only needed by their family entries. Import `@bloxwap/hig/native/button`, not the DOM renderer. Dynamic Type remains enabled; native targets stay 48. Keyboard/safe-area/back behavior belongs to the native host and its supported OS.
+Use `@bloxwap/hig/native/button` and the other native entries. The package supports React Native `^0.81.5 || ^0.83.10 || ^0.88.0`. See the [platform matrix](https://bloxwap.github.io/hig/docs/guides/architecture/platform-matrix/) for Expo versions and the checks available for each combination. Run the workspace gallery with `bun run --filter hig-native-fixture start`.
 
-The optional `gesture-sheet` entry is HIG's own sheet. It uses Gesture Handler, Safe Area Context, Reanimated and Worklets and no sheet library, with `GestureHandlerRootView` and `SafeAreaProvider` supplied by the host and `GestureSheetHost` mounted once around the screen. The optional `animated-number` entry uses Reanimated and Worklets for per-place motion; ordinary `data` readouts remain engine-free. The optional `toast` entry uses Reanimated, Worklets, Gesture Handler and Safe Area Context, with `GestureHandlerRootView` and `SafeAreaProvider` supplied by the host. The optional `confetti` entry uses Reanimated and Worklets too. Install only the peers for the entries used, at versions compatible with the host's Expo/RN SDK.
+Keep Dynamic Type enabled and reserve 48dp touch targets. The app handles keyboard avoidance, safe areas and system back navigation.
+
+The optional `gesture-sheet` entry uses HIG’s sheet engine. It uses Gesture Handler, Safe Area Context, Reanimated and Worklets and no sheet library, with `GestureHandlerRootView` and `SafeAreaProvider` supplied by the host and `GestureSheetHost` mounted once around the screen. The optional `animated-number` entry uses Reanimated and Worklets for per-place motion; ordinary `data` readouts remain engine-free. The optional `toast` entry uses Reanimated, Worklets, Gesture Handler and Safe Area Context, with `GestureHandlerRootView` and `SafeAreaProvider` supplied by the host. The optional `confetti` entry uses Reanimated and Worklets too. Install only the peers for the entries used, at versions compatible with the host's Expo/RN SDK.
 
 Install Expo native peers with `npx expo install` (for example, on SDK 54, `expo-asset ~12.0.13` and `expo-constants ~18.0.14` alongside `expo-font`/`expo-audio`; on SDK 55, `expo-asset ~55.0.20` and `expo-constants ~55.0.17`). Expo 54 autolinking links the copy resolved from the app root; a hoisted SDK 57 `expo-asset` pulled by `expo-audio`'s `*` peer compiles away and the app fails at launch with `Cannot find native module 'ExpoAsset'` (observed on the iOS Simulator). `verifyExpoNativeModules` in `scripts/native-compatibility.mjs` guards the fixture and packed consumer. `HIGProvider` follows the OS layout direction (`I18nManager.isRTL`) unless `direction` is passed. On RN 0.83 Android, a per-app RTL locale (for example Arabic set in the system's app language settings) does not set `I18nManager.isRTL`, so pass `direction` explicitly there (#86).
 
@@ -3580,7 +3632,7 @@ Install Expo native peers with `npx expo install` (for example, on SDK 54, `expo
 
 Simulator/emulator verification: `scripts/native-sim/` builds the packed candidate gallery as real Release apps and drives them with XCUITest (iOS Simulator) and UiAutomation instrumentation, uiautomator and TalkBack (Android emulator). `prepare-app.sh <app-dir> <udid> rn-0.83` builds the RN 0.83 / Expo 55 gallery, and `compare-runs.mjs` compares it with an RN 0.81.5 run of the same candidate. Results and residual physical-hardware limits are in `evidence/native-sim/` (RN 0.83: `evidence/native-sim/rn-0.83/`).
 
-WOFF2 is not a native font asset. `@bloxwap/hig/native-fonts` ships 15 static Bloxwap Sans/Mono (plus Korean and Simplified Chinese Sans) TTFs generated reproducibly from pinned Font 0.1.2 sources, with a typed `fontManifest` export and `@bloxwap/hig/native-fonts/manifest`. Install it alongside the tokens, contracts and native packages, then `require('@bloxwap/hig/native-fonts/fonts/BloxwapSans.ttf')` and register the faces with expo-font before setting the native provider fontFamily, as the gallery does. `@bloxwap/hig/tokens` no longer contains font binaries (#64); see [native font migration](https://bloxwap.github.io/hig/docs/guides/migration/native/#native-fonts-moved-out-of-hig-tokens). Rasterization on physical displays remains part of #55. New repositories follow `docs/governance/new-repository.md`.
+Register the static TTF faces from `@bloxwap/hig/native-fonts` with the host font loader before enabling them on the provider. The faces derive from `@bloxwap/font` 0.1.4. Use `fontManifest` or `@bloxwap/hig/native-fonts/manifest` to choose files and weights. See [native font registration](https://bloxwap.github.io/hig/docs/guides/foundations/source-reconciliation/#native-font-generation-and-registration) and [migration](https://bloxwap.github.io/hig/docs/guides/migration/native/#native-fonts-moved-out-of-hig-tokens). Physical display review remains pending.
 
 ## Tokens only / plain CSS / Tailwind
 
@@ -3606,23 +3658,23 @@ Install the tokens package alone and import CSS variables or typed tokens. No Re
 .card button { min-height: var(--hig-density-control); transition: background var(--hig-motion-duration-fast) var(--hig-motion-easing-standard); }
 ```
 
-`npm run smoke:packed-css` proves this path. It installs only the packed `@bloxwap/hig` tarball into an empty consumer, links `@bloxwap/hig/tokens/css` from a script-free HTML page whose own stylesheet uses nothing but the roles, and checks the computed radius, type, motion and density values in Chromium, Firefox and WebKit, including 0ms durations under `prefers-reduced-motion: reduce` and `[data-hig-motion='reduced']` and the compact values under `[data-hig-density='compact']`. It fails if the page requests anything other than the HTML, its stylesheet and the token CSS, so the manifest is never read.
+Set `data-hig-density="compact"` on a container for a denser layout. Motion durations resolve to zero with reduced motion enabled. See the [platform rules](https://bloxwap.github.io/hig/docs/guides/foundations/platform/) for the distinction between density tokens and minimum control sizes.
 
 Tailwind may reference these values through host configuration; HIG does not require content scans or a shadcn registry. Native uses dp and explicit hex/channel maps; do not feed CSS functions or rename rem to dp. The audited monorepo web/native rem roots are both 16; HIG supports StyleSheet rather than claiming a verified NativeWind consumer. See the source-reconciliation chapter for native font generation and registration.
 
-## Optional chart, sound and haptics
+## Charts, sound and haptics
 
-`npm run smoke:packed-compat` checks the packed package with the minimum versions computed from its web peer ranges: chart 0.3.0, haptic 0.2.0, and sfx 0.2.0. CI runs this alongside the current-version tests. It checks consumer types and adapter source against those installed peers, renders chart and haptic entries on the server, and invokes the sound adapter without browser globals.
+Use `@bloxwap/hig/chart` for web charts. The web adapter loads lazily and needs a text summary. On React Native, import the SVG altimeter from `@bloxwap/hig/native/chart` and install `react-native-svg`. See [charts](https://bloxwap.github.io/hig/docs/guides/components/chart/) for available renderers.
 
-The web candle adapter is DOM-only and lazy. The adapter is the `@bloxwap/hig/chart` entry (#96): install `@bloxwap/chart` `^0.3.0` and supply a textual summary. `@bloxwap/chart` is the only required peer of `@bloxwap/hig`, and no other entry imports it. It is never optional, so a host with a workspace `@bloxwap/chart` (like bloxwap/chart) can regenerate its lockfile from scratch with strict peers and keep the workspace link. See the [charts chapter](https://bloxwap.github.io/hig/docs/guides/components/chart/). Import the SVG altimeter from `@bloxwap/hig/native/chart` on React Native. Feedback install paths, preferences, iOS physical-tap limitations and Expo backends are in the feedback chapters. Keep essential outcome text available with both channels off.
+Sound and haptics are independent, optional channels. Follow the [adapter guide](https://bloxwap.github.io/hig/docs/guides/feedback/adapters/) for web and Expo setup. Keep every essential outcome visible when both channels are off.
 
 ## Stable citations and upgrades
 
-Cite “Bloxwap HIG <installed package version>, chapter/anchor” plus an immutable GitHub commit permalink. Branch and docs preview links are mutable. Upgrade tokens, contracts, renderer, docs/examples and semantic cue mapping together; compare API behavior and adopt behind a rollback flag. Token appearance and accessibility behavior changes require semver review. The GitHub release links the immutable source tag and the registry validation workflow.
+Cite the installed Bloxwap HIG version, chapter and heading with an immutable commit permalink. The live site can contain unreleased changes. Upgrade tokens, contracts, renderers, examples and cue mappings together. Keep a host rollback flag until you have checked the new behavior. Changes to appearance or accessibility require semver review.
 
-The native fixture pins React **19.1.0**, matching the RN 0.81.5 renderer exactly; the RN 0.83 profile pins **19.2.0**, matching the RN 0.83.10 renderer. Web/Next/Fumadocs fixtures use React 19.2.0. Metro explicitly resolves every native `react`/`react/*` import to the native fixture's version so shared-workspace code cannot load web React. Quality and packed-native checks compare the installed version to the version RN's Paper and Fabric renderers are built for (RN 0.83 no longer throws on a mismatch, so the check reads the renderer build itself); a successful Metro bundle alone does not prove runtime compatibility. The packed check also fails when a declared `@bloxwap/hig/native` or `@bloxwap/hig/feedback` peer range rejects a version the consumer installed.
+In native apps, match React to the React Native renderer in the [platform matrix](https://bloxwap.github.io/hig/docs/guides/architecture/platform-matrix/). The native fixture resolves React and its subpaths to the fixture’s version, including imports from shared workspaces. The quality check compares the installed React version with the native renderer.
 
-Chapter titles have no independent version stamps. The generated site and LLM export use the workspace `package.json` version. Cite the version you consumed and an immutable commit permalink; the live site can contain unreleased changes.
+Chapter titles share the workspace version shown on the site and in the LLM export.
 
 `planning/anchors.json` records every rendered guide heading ID using Fumadocs’ GitHub slugger. CI compares it with the latest released `v*` tag containing that manifest (stable tags only). Until a release contains it, CI bootstraps from the committed manifest at `HEAD`, comparing it with freshly parsed chapters; regeneration alone cannot hide a heading rename. The initial manifest establishes the baseline for pre-manifest releases.
 
@@ -3812,7 +3864,7 @@ A host that does import the entry changes one specifier and adds the package:
 +import {PriceChart} from '@bloxwap/hig/chart';
 ```
 
-The candidate was never published, and a GitHub code search on 2026-10-16 found no consumer outside this repository, so no deprecated shim is kept (see [charts](https://bloxwap.github.io/hig/docs/guides/components/chart/#moved-from-bloxwaphigreactchart-96)). `npm run smoke:packed-chart-workspace` reproduces chart's layout: an npm workspace whose `packages/chart` provides `@bloxwap/chart`, and an app that depends on the packed hig-react and hig-chart. It deletes the lockfile, reinstalls with strict peers and fails if the workspace link is lost.
+Install `@bloxwap/chart` alongside `@bloxwap/hig` in the consuming app. If the chart package is part of your workspace, check that the app still resolves that workspace after installation. See the [chart migration notes](https://bloxwap.github.io/hig/docs/guides/components/chart/#moved-from-bloxwaphigreactchart-96).
 
 
 ## Documentation website and migration shell
@@ -3820,17 +3872,21 @@ Source: docs/website.md
 
 # Documentation website and migration shell
 
-HIG uses Next.js static export and Fumadocs, matching the sibling SDK sites. SFX and Haptic pin `fumadocs-core`/`fumadocs-ui` 16.17.1, `fumadocs-mdx` 15.4.7 and Next 16.4.0; HIG uses those versions. Font uses 16.15.17/15.4.5/16.3.6 and Chart 16.15.14/15.4.5/16.3.6. React 19.2 satisfies the current Fumadocs peer contract.
+The HIG site uses Next.js static export and Fumadocs. The [component catalog](https://bloxwap.github.io/hig/docs/catalog/) links to each live preview, its code and the corresponding API. Share a particular state by copying its link. The examples use sample actions and never submit an order or connect a wallet.
 
-`docs/` Markdown chapters are the single normative source. The trading glossary is the exception: `docs/foundations/glossary.json` is authored and `docs/foundations/glossary.md` is generated. `scripts/generate-docs.mjs` generates the ignored `apps/docs/content/docs` collection, `meta.json` navigation, Markdown downloads, catalog data and `llms.txt`. Do not edit generated guides. Component reference pages derive from published package declarations and `planning/examples.json`; they link to the normative family guide. `npm run generate:examples` emits runnable web/native previews; `npm run examples:check` compiles all code variants.
+The homepage gallery links each example to its reference. On a component page, choose a state once, then switch between **Preview**, **React code** and **Native code**. Native alternatives are labeled when there is no direct renderer. Run native examples in the Expo gallery for platform testing.
 
-`apps/docs/source.config.ts` defines the MDX collection; `lib/source.ts` supplies the page tree. `app/docs/[[...slug]]` renders Fumadocs titles, TOCs, code, navigation and source/edit links. `components/provider.tsx` and `search.tsx` provide the dark theme and static Orama search at `search.json`. Fonts, palette and preview controls import the shipped Bloxwap font and HIG packages. Fumadocs owns the responsive navigation, accessible search dialog and document shell.
+The Markdown chapters in `docs/` own the guidelines. The glossary is generated from `docs/foundations/glossary.json`. Edit `planning/examples.json` for component descriptions, state names and example bodies. The generator reads the package declarations and produces the reference pages, navigation, static search inputs, Markdown downloads, catalog data and `llms.txt`. Edit the sources and regenerate these outputs together.
 
-Run `npm ci`, then `bun docs:dev` or `npm run docs:dev`. Turbo's terminal UI prepares package declarations, examples and guides before starting Next at `http://localhost:3905/`, with documents under `/docs/`. `npm run dev:docs` is an alias. Use `bun docs:dev --ui=stream` for plain terminal logs. `bun docs:check` and `bun docs:build` also prepare their required package outputs.
+Use Node.js 24 or later and the pinned Bun version at the repository root.
 
-`npm run build:docs` generates the collection, builds Next and copies its static export to `apps/docs/dist`. Preview with `bun docs:preview` at `http://localhost:4174/hig/`. The static build defaults to `/hig`, while development defaults to the host root; override `NEXT_PUBLIC_BASE_PATH` without a trailing slash and `HIG_DOCS_ORIGIN` for another host. Every canonical document lives under `/docs/`. Explicit static redirect documents retain the previous `/guides/*`, `/components/*` and `/catalog/` URLs, including their query and fragment. Sitemap, Markdown and LLM exports ship in the same artifact. No deployment is part of the build.
+```sh
+bun install --frozen-lockfile
+bun run docs:prepare
+bun run docs:dev
+```
 
-The homepage retains the bounded playground: App/Pro/Docs presets, supported states, locale/direction contracts, independent sound/haptics/motion settings, volume, matching Get Code, and validated share configuration. Native examples are real RN components in the Expo gallery. Device screenshots, VoiceOver/TalkBack and physical feedback observations remain pending. Live examples use sample host-owned actions and never submit orders or call a wallet.
+Development runs at `http://localhost:3905/`. Build the static site with `bun run docs:build` and serve it with `bun run docs:preview` at `http://localhost:4174/hig/`. Production uses `/hig` by default. To change the host, set `HIG_DOCS_ORIGIN` and `NEXT_PUBLIC_BASE_PATH` without trailing slashes. The export includes redirects for previous guide, component and catalog URLs, preserving the query string and fragment.
 
 ## Reusing the shell for issue #34
 
@@ -3840,8 +3896,8 @@ Place SDK demos behind a client boundary like `components/demo.tsx`; keep docume
 
 ## Validation
 
-`npm run check` includes the Next build and docs typecheck. CI runs production browser gates against the exported site, including the playground, search/navigation, legacy deep links, code tabs, all component states, runtime errors and axe checks. Screenshots and browser reports are uploaded with the static export as review artifacts. Publication, tagging and deployment remain separate operations.
+Run `bun run check` for the package and `bun run examples:check` for the copyable web and native examples. The docs build checks types, links, headings and published citations. Run `bun run test:docs` against the built site and `node scripts/docs-browser-smoke.mjs` with the preview server running to exercise navigation, example states, keyboard access and narrow layouts.
 
-The separate Documentation workflow builds and typechecks the static site for pull requests and pushes to `main`. After a successful build on `main`, it publishes `apps/docs/out` to [GitHub Pages](https://bloxwap.github.io/hig/) using the `/hig` base path. Pages uses GitHub Actions as its publishing source. This publishes the candidate documentation; package releases and tags remain separate operations. The workflow can also be run manually from `main` to redeploy.
+The Documentation workflow publishes the static export from `main` to [GitHub Pages](https://bloxwap.github.io/hig/). Local builds do not deploy. Package publishing is a separate workflow.
 
-The Fumadocs/Next framework changes the whole-export asset baseline: approximately 587 KB gzip of JavaScript and 95 KB CSS across all split routes (previous Vite budgets: 240 KB gzip and 22 KB). The new whole-export ceilings are 650 KB gzip and 110 KB CSS. This measures every chunk, not one page load. The docs preload the common Sans subset and load Mono and extended characters on demand. The four variable web faces derive from the pinned upstream Sans and Mono files and fit the 600 KB whole-export font ceiling.
+The current JavaScript, CSS and font limits live in `planning/budgets.json`. The JavaScript and CSS budgets cover all split routes. Use the [quality guide](https://bloxwap.github.io/hig/docs/guides/governance/quality/) for the measurement scope and evidence requirements.
