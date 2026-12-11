@@ -129,3 +129,19 @@ describe('host slots (Unreleased)',()=>{
   act(()=>{scroll.props.onScroll({nativeEvent:{contentOffset:{y:10}}});});expect(flat(host(view,'trade-sticky-header')).backgroundColor).toBe(nativeSrgb.background);
  });
 });
+
+it('reads the host coaching heading, text and resolved disclaimer together after the ordinary note',()=>{
+ expect(has(mount(),'trade-coaching')).toBe(false);
+ const review={headings:{'what-if':'Scenario',advice:'Review'},text:'Demo duration'};
+ const scenario=host(mount({coaching:{...review,kind:'what-if'}}),'trade-coaching');
+ expect(scenario.props.accessible).toBe(true);
+ expect(text(scenario)).toBe('Scenario Demo duration');
+ const resolveDisclaimer=jest.fn(()=> 'Simulation only.');
+ const view=mount({note:'Partial record',coaching:{...review,kind:'advice',disclaimerKey:'demo.notice',resolveDisclaimer}});
+ expect(resolveDisclaimer).toHaveBeenCalledWith('demo.notice');
+ const row=host(view,'trade-coaching');
+ expect(text(row)).toBe('Review Demo duration\nSimulation only.');
+ expect(text(view)).toContain('Partial record'+text(row));
+ expect(text(view)).not.toContain('demo.notice');
+ expect(flat(row).color).toBe(nativeSrgb.muted);
+});

@@ -785,7 +785,9 @@
       "states": [
         "default",
         "loss",
-        "demo"
+        "demo",
+        "what-if",
+        "advice"
       ],
       "support": "renderer"
     },
@@ -944,6 +946,8 @@
       "name": "LiveActivityBlock",
       "states": [
         "default",
+        "planned-exit",
+        "expanded",
         "compact",
         "minimal",
         "all-modes"

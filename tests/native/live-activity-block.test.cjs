@@ -73,3 +73,25 @@ it('renders Lock Screen, Compact, and Minimal modes on native and follows market
  expect(minimal.props.accessibilityLabel).toBe('Minimal positions');
  expect(blocks.LiveActivityBlock).toBe(LiveActivityBlock);
 });
+
+it.each(['lock-screen', 'expanded', 'compact', 'minimal'])('shows and announces only the visible exit in %s mode', mode => {
+ const element = suggestedExit => h(HIGProvider, null, h(LiveActivityBlock, {
+  label: 'Positions', testID: 'activity', positions, mode, suggestedExit,
+ }));
+ act(() => {root = create(element());});
+ const summary = () => host(root.root, 'activity').props.accessibilityLabel;
+ expect(summary()).toBe('Positions');
+ const before = textOf(root.root);
+ const rings = mode === 'lock-screen' || mode === 'expanded';
+ for (const [exit, line] of [
+  [{ruleLabel: 'Timer', parameter: '30 min', plannedExitTime: '14:30'}, 'Timer · 30 min · 14:30'],
+  [{ruleLabel: 'Trail', parameter: '2%', trailLevel: '$98'}, 'Trail · 2% · $98'],
+ ]) {
+  act(() => root.update(element(exit)));
+  expect(summary()).toBe(rings ? 'Positions. ' + line : 'Positions');
+  expect(textOf(root.root)).toEqual(rings ? [...before, line] : before);
+ }
+ act(() => root.update(element()));
+ expect(summary()).toBe('Positions');
+ expect(textOf(root.root)).toEqual(before);
+});

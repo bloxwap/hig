@@ -1,5 +1,5 @@
 {
-  "version": "0.13.2",
+  "version": "0.14.0",
   "status": "pre-1.0 release · acceptance exceptions documented",
   "pages": [
     {
@@ -4127,7 +4127,7 @@
     },
     {
       "name": "TradeHistoryDetailBlock",
-      "description": "Review the prices, fees and outcome of a single completed trade.",
+      "description": "Review the prices, fees and outcome of a completed trade, with an optional coaching note and disclaimer.",
       "slug": "trade-history-detail-block",
       "entry": "blocks",
       "family": "blocks",
@@ -4135,20 +4135,22 @@
       "states": [
         "default",
         "loss",
-        "demo"
+        "demo",
+        "what-if",
+        "advice"
       ],
-      "a11y": "Visible label, semantic role/state, keyboard or platform touch behavior; device observations pending",
+      "a11y": "The coaching heading, note and any resolved disclaimer follow the details in reading order. They stay outside the shareable result.",
       "feedback": "accepted intent only; outcomes supplied by host; live updates silent",
       "route": "components/trade-history-detail-block",
       "source": "docs/components/blocks.md",
       "api": {
         "react": {
           "entry": "blocks/trade-history-detail-block",
-          "signature": "export declare function TradeHistoryDetailBlock({ labels, name, icon, symbol, side, leverage, leverageNote, pnl, pnlOptions, pnlPercent, percentOptions, entry, exit, priceOptions, details, note, badge, actions, onBack, headerAction, summaryRef, summaryBackground, stickyHeader, headingId, className, ...rest }: TradeHistoryDetailBlockProps): React.JSX.Element;"
+          "signature": "export declare function TradeHistoryDetailBlock({ labels, name, icon, symbol, side, leverage, leverageNote, pnl, pnlOptions, pnlPercent, percentOptions, entry, exit, priceOptions, details, note, coaching, badge, actions, onBack, headerAction, summaryRef, summaryBackground, stickyHeader, headingId, className, ...rest }: TradeHistoryDetailBlockProps): React.JSX.Element;"
         },
         "native": {
           "entry": "trade-history-detail-block",
-          "signature": "export declare function TradeHistoryDetailBlock({ labels, name, icon, iconOverflow, symbol, side, leverage, leverageNote, pnl, pnlOptions, pnlPercent, percentOptions, entry, exit, priceOptions, details, note, badge, summaryRef, summaryBackground, actions, onBack, headerAction, stickyHeader, stickyHeaderBackground, scrollComponent, testID }: TradeHistoryDetailBlockProps): React.JSX.Element;"
+          "signature": "export declare function TradeHistoryDetailBlock({ labels, name, icon, iconOverflow, symbol, side, leverage, leverageNote, pnl, pnlOptions, pnlPercent, percentOptions, entry, exit, priceOptions, details, note, coaching, badge, summaryRef, summaryBackground, actions, onBack, headerAction, stickyHeader, stickyHeaderBackground, scrollComponent, testID }: TradeHistoryDetailBlockProps): React.JSX.Element;"
         }
       }
     },
@@ -4595,7 +4597,7 @@
     },
     {
       "name": "LiveActivityBlock",
-      "description": "Preview position updates in the space available on a lock screen or compact activity display.",
+      "description": "Preview open positions on the Lock Screen and Dynamic Island. Show an optional exit rule where the rings have room for it.",
       "added": "0.12.2",
       "slug": "live-activity-block",
       "entry": "blocks",
@@ -4603,22 +4605,24 @@
       "nativeSupport": "renderer",
       "states": [
         "default",
+        "planned-exit",
+        "expanded",
         "compact",
         "minimal",
         "all-modes"
       ],
-      "a11y": "The required host label summarises the live activity state for screen readers. Decorative rings, triangles and dots stay hidden from assistive technology.",
+      "a11y": "The host label describes the positions. The exit is read once in the two ring views and omitted in compact and minimal modes. Decorative rings, triangles and dots stay hidden from assistive technology.",
       "feedback": "Pure visual live-activity surface; no interactive actions or feedback.",
       "route": "components/live-activity-block",
       "source": "docs/components/blocks.md",
       "api": {
         "react": {
           "entry": "blocks/live-activity-block",
-          "signature": "export declare function LiveActivityBlock({ mode, positions, title, label, brand, maxPositions, summary, className, ...rest }: LiveActivityBlockProps): React.JSX.Element;"
+          "signature": "export declare function LiveActivityBlock({ mode, positions, title, label, brand, maxPositions, suggestedExit, summary, className, ...rest }: LiveActivityBlockProps): React.JSX.Element;"
         },
         "native": {
           "entry": "live-activity-block",
-          "signature": "export declare function LiveActivityBlock({ mode, positions, title, label, brand, maxPositions, summary, style, testID, ...rest }: LiveActivityBlockProps): React.JSX.Element;"
+          "signature": "export declare function LiveActivityBlock({ mode, positions, title, label, brand, maxPositions, suggestedExit, summary, style, testID, ...rest }: LiveActivityBlockProps): React.JSX.Element;"
         }
       }
     }

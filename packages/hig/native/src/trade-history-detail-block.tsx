@@ -1,4 +1,5 @@
 import React from 'react';
+import {tradeHistoryCoachingCopy, type TradeHistoryCoaching} from '@bloxwap/hig/contracts/trade-history';
 import {Image,View,type ScrollViewProps,type ViewStyle} from 'react-native';
 import {useColors,useFills,useHIG,useNumberLocale} from './provider.js';
 import {Text} from './surface.js';
@@ -10,6 +11,7 @@ import {NumberFlow} from './animated-number.js';
 import {formatNumberReadout} from './animated-number-model.js';
 import type {AssetArtwork} from './asset-balance-row.js';
 export type {AssetArtwork} from './asset-balance-row.js';
+export type {TradeHistoryCoaching, TradeHistoryCoachingKind} from '@bloxwap/hig/contracts/trade-history';
 /** The trading words of the block. HIG's built-in strings hold no trading terms, so the host supplies them, translated. */
 export interface TradeHistoryDetailLabels {
  title:string;
@@ -49,6 +51,8 @@ export interface TradeHistoryDetailBlockProps {
  percentOptions?:Intl.NumberFormatOptions;
  /** One muted sentence under the details, such as that part of the record is missing. */
  note?:string;
+ /** Host-authored review below the details, outside the shareable result. */
+ coaching?:TradeHistoryCoaching;
  /** Short host text in a badge beside the title: Demo. */
  badge?:string;
  /** Ref to a View around the summary (the asset line, the headline figure and the return), for a host that captures it as an image. Without it the summary has no wrapper. */
@@ -93,7 +97,7 @@ function Sentence({template,text,value,options,tone,testID}:{template:(amount:st
  </View>;
 }
 /** The full record of one closed trade, drawn on the screen without cards because none of it is pressable: the asset with its side and leverage on one line, the net profit and loss with its return on margin, a bar from the entry price to the exit price, the host's other figures as a compact grid, and the host's actions side by side. */
-export function TradeHistoryDetailBlock({labels,name,icon,iconOverflow,symbol,side,leverage,leverageNote,pnl,pnlOptions=pnlUsd,pnlPercent,percentOptions=pnlShare,entry,exit,priceOptions,details,note,badge,summaryRef,summaryBackground,actions=[],onBack,headerAction,stickyHeader,stickyHeaderBackground,scrollComponent,testID}:TradeHistoryDetailBlockProps){
+export function TradeHistoryDetailBlock({labels,name,icon,iconOverflow,symbol,side,leverage,leverageNote,pnl,pnlOptions=pnlUsd,pnlPercent,percentOptions=pnlShare,entry,exit,priceOptions,details,note,coaching,badge,summaryRef,summaryBackground,actions=[],onBack,headerAction,stickyHeader,stickyHeaderBackground,scrollComponent,testID}:TradeHistoryDetailBlockProps){
  const colors=useColors(),fills=useFills(),{direction}=useHIG(),locale=useNumberLocale();
  const long=side==='long',word=long?labels.long:labels.short,tint=long?colors.up:colors.down;
  const tone:Tone=known(pnl)&&pnl>0?'up':known(pnl)&&pnl<0?'down':'text';
@@ -102,6 +106,8 @@ export function TradeHistoryDetailBlock({labels,name,icon,iconOverflow,symbol,si
  const art=typeof icon==='string'?<Image accessible={false} accessibilityIgnoresInvertColors source={{uri:icon}} style={shape as object}/>:<View style={[shape,icon&&iconOverflow?{overflow:iconOverflow}:null]}>{icon??<Text accessible={false} maxFontSizeMultiplier={1} style={{fontSize:9,lineHeight:12,fontWeight:'600',color:colors.muted}}>{symbol??name.slice(0,3)}</Text>}</View>;
  const meta={fontSize:14,lineHeight:20} as const;
  // The summary gets a wrapper only when the host asks for a ref to capture it, so the default tree is unchanged.
+ const noteStyle={marginTop:16,paddingHorizontal:4,fontSize:14,lineHeight:21,color:colors.muted};
+ const review=coaching&&tradeHistoryCoachingCopy(coaching);
  const fill=summaryBackground===true?colors.background:typeof summaryBackground==='string'&&summaryBackground?summaryBackground:undefined;
  const wrap=(summary:React.ReactElement)=>summaryRef?<View ref={summaryRef} collapsable={false} testID='trade-summary' style={fill?{backgroundColor:fill}:undefined}>{summary}</View>:summary;
  // Three figures to a line: a small label over its value.
@@ -131,7 +137,11 @@ export function TradeHistoryDetailBlock({labels,name,icon,iconOverflow,symbol,si
   {details.length>0?<View testID='trade-details' style={{direction,flexDirection:'row',flexWrap:'wrap',rowGap:16,marginTop:20,paddingHorizontal:4}}>
    {rows}
   </View>:null}
-  {note?<Text testID='trade-note' style={{marginTop:16,paddingHorizontal:4,fontSize:14,lineHeight:21,color:colors.muted}}>{note}</Text>:null}
+  {note?<Text testID='trade-note' style={noteStyle}>{note}</Text>:null}
+  {review?<Text testID='trade-coaching' accessible style={noteStyle}>
+   <Text style={{fontWeight:'600',fontSize:14,lineHeight:21,color:colors.muted}}>{review.heading}</Text>{' '}{review.text}
+   {review.disclaimer?`\n${review.disclaimer}`:null}
+  </Text>:null}
   {actions.length>0?<View testID='trade-actions' style={{direction,flexDirection:'row',gap:8,marginTop:16}}>
    {actions.map(action=><View key={action.id} style={{flex:1,minWidth:0}}><Button fullWidth testID={`trade-action-${action.id}`} intent={action.intent??'secondary'} disabled={action.disabled} busy={action.busy} onPress={action.onSelect}>{action.label}</Button></View>)}
   </View>:null}

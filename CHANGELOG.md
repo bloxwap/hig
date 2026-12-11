@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.14.0
+
+- Show an optional exit rule and either a planned time or a trail level on the Lock Screen and expanded Dynamic Island. Compact and minimal views stay unchanged.
+- Add an optional coaching note to closed trade details. The app supplies the heading for each kind, the note and any localized disclaimer.
+- Add React and React Native examples and accessibility tests for both rows.
+
 ## 0.13.2
 
 - Give all 109 components a usage summary and a shared preview with React and native code for the selected state.

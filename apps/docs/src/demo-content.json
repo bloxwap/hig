@@ -1107,7 +1107,9 @@
       "states": [
         "default",
         "loss",
-        "demo"
+        "demo",
+        "what-if",
+        "advice"
       ]
     },
     {
@@ -1300,6 +1302,8 @@
       "nativeSupport": "renderer",
       "states": [
         "default",
+        "planned-exit",
+        "expanded",
         "compact",
         "minimal",
         "all-modes"

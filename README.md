@@ -28,7 +28,7 @@ See the [installation guide](docs/installation.md) for platform setup, optional 
 
 ## Release status
 
-The current source and package version is `0.13.2`; see [`@bloxwap/hig` on npm](https://www.npmjs.com/package/@bloxwap/hig) for the latest published release. HIG is pre-1.0, and breaking changes may ship in any release. See the [changelog](CHANGELOG.md) before upgrading.
+The current source and package version is `0.14.0`; see [`@bloxwap/hig` on npm](https://www.npmjs.com/package/@bloxwap/hig) for the latest published release. HIG is pre-1.0, and breaking changes may ship in any release. See the [changelog](CHANGELOG.md) before upgrading.
 
 Release evidence distinguishes automated and simulator checks from owner-attested physical-device acceptance. Current exceptions and remaining adoption work are recorded in the [release gates](planning/release-blockers.json) and [release guide](docs/governance/release.md).
 

@@ -1,16 +1,26 @@
-/**
- * Shared contract and geometry for HIG's LiveActivityBlock across its three iOS Live Activity surfaces:
- * Lock Screen, Dynamic Island Compact, and Dynamic Island Minimal. Pure functions keep ring math identical
- * across React and React Native renderers.
- */
-export type LiveActivityMode = 'lock-screen' | 'compact' | 'minimal';
+/** Shared Live Activity presentation and ring geometry for React and React Native. */
+export type LiveActivityMode = 'lock-screen' | 'expanded' | 'compact' | 'minimal';
+
+/** The host formats the rule, its parameter and exactly one destination for the current locale. */
+export type LiveActivitySuggestedExit = {
+ ruleLabel: string;
+ parameter: string;
+} & (
+ | {plannedExitTime: string; trailLevel?: never}
+ | {trailLevel: string; plannedExitTime?: never}
+);
+
+export function liveActivityExitText(exit: LiveActivitySuggestedExit): string {
+ return [exit.ruleLabel, exit.parameter, exit.plannedExitTime ?? exit.trailLevel].join(' · ');
+}
+
 export type LiveActivitySide = 'long' | 'short';
 export type LiveActivityTrend = 'up' | 'down';
 
 export interface LiveActivityPosition {
  /** Stable key for the position (for example `'btc'`). */
  id: string;
- /** Short ticker drawn beneath the ring in Lock Screen mode (for example `'BTC'`). */
+ /** Short ticker drawn beneath the ring on the Lock Screen and expanded island (for example `'BTC'`). */
  symbol: string;
  /** Position side drawn as a triangle beside the leverage (`long` = ▲, `short` = ▼). */
  side: LiveActivitySide;
@@ -20,9 +30,9 @@ export interface LiveActivityPosition {
  trend: LiveActivityTrend;
  /** Ring fill from `0` to `1` (values `>= 1` draw a wrapped full ring with a leading overlap cap). */
  progress: number;
- /** Attention state (for example near liquidation): draws the yellow `!` badge on Lock Screen rings and a yellow halo ring on Compact dots. */
+ /** Attention state (for example near liquidation): draws the yellow `!` badge on position rings and a yellow halo ring on Compact dots. */
  warning?: boolean;
- /** Short centre glyph inside the Lock Screen ring when no custom `icon` is provided (for example `'₿'`, `'Ξ'`, `'H'`). Falls back to the first character of `symbol`. */
+ /** Short centre glyph inside the position ring when no custom `icon` is provided (for example `'₿'`, `'Ξ'`, `'H'`). Falls back to the first character of `symbol`. */
  mark?: string;
 }
 
@@ -66,7 +76,7 @@ export function liveActivityProgress(value: number): number {
 }
 
 /**
- * Whether a position displays the yellow `!` badge (Lock Screen) and yellow halo ring (Compact):
+ * Whether a position displays the yellow `!` badge (Lock Screen and expanded island) and yellow halo ring (Compact):
  * appears automatically on losing (`trend === 'down'`) positions at or past 50% toward liquidation
  * or stop loss (`progress >= 0.5`), unless overridden by `position.warning`.
  */
@@ -100,7 +110,7 @@ export function liveActivityMark(position: Pick<LiveActivityPosition, 'symbol' |
  return position.symbol.trim().slice(0, 1);
 }
 
-/** Computes the SVG arc geometry for one Lock Screen position ring starting at 12 o'clock. */
+/** Computes the SVG arc geometry for one position ring starting at 12 o'clock. */
 export function liveActivityRingArc(
  progress: number,
  trend: LiveActivityTrend,
