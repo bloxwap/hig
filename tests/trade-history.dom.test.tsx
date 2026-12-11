@@ -214,3 +214,25 @@ it('updates the trade result when a refreshed row reuses edited format options',
  rerender(scene('4d','de-DE'));
  expect(screen.getByRole('button',{name:'Amazon, Short 20×, 1,41, 4d'})).toBeTruthy();
 });
+
+it('keeps coaching separate from the existing note and the shareable result',()=>{
+ const summaryRef=React.createRef<HTMLDivElement>();
+ const props={...base,note:'Partial record',summaryRef};
+ const view=render(<TradeHistoryDetailBlock {...props}/>);
+ expect(screen.queryByRole('note')).toBeNull();
+ const review={headings:{'what-if':'Scenario',advice:'Review'},text:'Demo duration'};
+ view.rerender(<TradeHistoryDetailBlock {...props} coaching={{...review,kind:'what-if'}}/>);
+ const row=screen.getByRole('note');
+ expect(row.textContent).toBe('Scenario Demo duration');
+ expect(row.previousElementSibling).toBe(screen.getByText('Partial record'));
+ expect(summaryRef.current?.contains(row)).toBe(false);
+ const resolveDisclaimer=vi.fn(()=> 'Simulation only.');
+ view.rerender(<TradeHistoryDetailBlock {...props} coaching={{...review,kind:'advice',disclaimerKey:'demo.notice',resolveDisclaimer}}/>);
+ expect(resolveDisclaimer).toHaveBeenCalledWith('demo.notice');
+ expect(screen.getByRole('note').querySelector('strong')?.textContent).toBe('Review');
+ expect(screen.getByText('Simulation only.').parentElement).toBe(screen.getByRole('note'));
+ expect(view.container.innerHTML).not.toContain('demo.notice');
+ view.rerender(<TradeHistoryDetailBlock {...props}/>);
+ expect(screen.queryByRole('note')).toBeNull();
+ expect(screen.getByText('Partial record')).toBeTruthy();
+});

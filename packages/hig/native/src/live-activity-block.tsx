@@ -11,6 +11,7 @@ import {
  LIVE_ACTIVITY_RING_RADIUS,
  LIVE_ACTIVITY_RING_SIZE,
  LIVE_ACTIVITY_RING_STROKE,
+ liveActivityExitText,
  liveActivityMark,
  liveActivityMinimalArcs,
  liveActivityRingArc,
@@ -19,6 +20,7 @@ import {
  liveActivityWarning,
  type LiveActivityMode,
  type LiveActivityPosition,
+ type LiveActivitySuggestedExit,
  type LiveActivitySummary,
  type LiveActivityTrend,
 } from '@bloxwap/hig/contracts/live-activity';
@@ -41,30 +43,33 @@ export {
  type LiveActivityMode,
  type LiveActivityPosition,
  type LiveActivitySide,
+ type LiveActivitySuggestedExit,
  type LiveActivitySummary,
  type LiveActivityTrend,
 } from '@bloxwap/hig/contracts/live-activity';
 
-/** One open position shown inside `LiveActivityBlock`, with an optional custom icon element for Lock Screen rings. */
+/** One open position shown inside `LiveActivityBlock`, with an optional custom icon element for the position rings. */
 export interface LiveActivityItem extends LiveActivityPosition {
- /** Optional icon drawn inside the Lock Screen ring centre. Falls back to `mark` or the first character of `symbol`. */
+ /** Optional icon drawn inside the ring centre. Falls back to `mark` or the first character of `symbol`. */
  icon?: React.ReactNode;
 }
 
 export interface LiveActivityBlockProps extends Omit<ViewProps, 'children'> {
- /** Presentation surface: `'lock-screen'`, `'compact'` (Dynamic Island compact pill), or `'minimal'` (Dynamic Island minimal circle). Defaults to `'lock-screen'`. */
+ /** Defaults to the Lock Screen. The Dynamic Island supports expanded, compact and minimal modes. */
  mode?: LiveActivityMode;
  /** Open positions to render (capped at `maxPositions`, default 5). */
  positions: readonly LiveActivityItem[];
- /** Lock Screen header title supplied by the host (for example `'Positions'`). */
+ /** Lock Screen and expanded header title supplied by the host (for example `'Positions'`). */
  title?: string;
  /** Accessible description of the live activity state for assistive technology. */
  label: string;
- /** Custom brand mark for the Lock Screen header and Compact leading slot. Defaults to the circular Bloxwap brand mark. */
+ /** Custom brand mark for the Lock Screen and expanded header and Compact leading slot. Defaults to the circular Bloxwap brand mark. */
  brand?: React.ReactNode;
  /** Maximum number of positions drawn (default 5). */
  maxPositions?: number;
- /** Explicit winning/losing counts in the Lock Screen header; defaults to counting all `positions`. */
+ /** One muted line below the rings. Hidden on compact and minimal islands. */
+ suggestedExit?: LiveActivitySuggestedExit;
+ /** Explicit winning/losing counts in the Lock Screen and expanded header; defaults to counting all `positions`. */
  summary?: LiveActivitySummary;
 }
 
@@ -90,10 +95,7 @@ function Triangle({up, size, color}: {up: boolean; size: number; color: string})
 
 const ringSize = 58;
 
-/**
- * Live positions widget in three iOS Live Activity presentations: Lock Screen rings, Dynamic Island Compact dots,
- * and Dynamic Island Minimal segmented ring.
- */
+/** Live positions for the Lock Screen and the expanded, compact and minimal Dynamic Island. */
 export function LiveActivityBlock({
  mode = 'lock-screen',
  positions,
@@ -101,6 +103,7 @@ export function LiveActivityBlock({
  label,
  brand,
  maxPositions = LIVE_ACTIVITY_MAX_POSITIONS,
+ suggestedExit,
  summary,
  style,
  testID,
@@ -148,9 +151,10 @@ export function LiveActivityBlock({
   );
  }
 
+ const exit = suggestedExit && liveActivityExitText(suggestedExit);
  const counts = summary ?? liveActivitySummary(positions);
  return (
-  <View {...rest} testID={testID} accessible accessibilityRole='summary' accessibilityLabel={label} style={[styles.lockScreen, {backgroundColor: colors.background}, style]}>
+  <View {...rest} testID={testID} accessible accessibilityRole='summary' accessibilityLabel={exit ? [label, exit].join('. ') : label} style={[styles.lockScreen, mode === 'expanded' && styles.expanded, {backgroundColor: colors.background}, style]}>
    <View style={styles.head}>
     <View style={styles.lead}>
      {brand ?? <BrandCircle size={24} space={space}/>}
@@ -176,7 +180,7 @@ export function LiveActivityBlock({
      return (
       <View key={position.id} testID={testID && `${testID}-item-${position.id}`} style={styles.item}>
        <View style={styles.ringBox}>
-        <Svg width={ringSize} height={ringSize} viewBox={`0 0 ${LIVE_ACTIVITY_RING_SIZE} ${LIVE_ACTIVITY_RING_SIZE}`} accessibilityElementsHidden importantForAccessibility='no-hide-descendants'>
+        <Svg width='100%' height='100%' viewBox={`0 0 ${LIVE_ACTIVITY_RING_SIZE} ${LIVE_ACTIVITY_RING_SIZE}`} accessibilityElementsHidden importantForAccessibility='no-hide-descendants'>
          <Circle cx={LIVE_ACTIVITY_RING_CENTER} cy={LIVE_ACTIVITY_RING_CENTER} r={LIVE_ACTIVITY_RING_RADIUS} fill='none' stroke={withAlpha(tone, .22)} strokeWidth={LIVE_ACTIVITY_RING_STROKE}/>
          {arc.full ? (
           <>
@@ -211,12 +215,15 @@ export function LiveActivityBlock({
      );
     })}
    </View>
+   {exit ? <Text style={[styles.exit, {color: colors.muted}]}>{exit}</Text> : null}
   </View>
  );
 }
 
 const styles = StyleSheet.create({
  lockScreen: {width: '100%', maxWidth: 420, paddingHorizontal: 18, paddingTop: 16, paddingBottom: 14, borderRadius: 28},
+ expanded: {maxWidth: 360, paddingHorizontal: 14, paddingTop: 12, paddingBottom: 12},
+ exit: {marginTop: 12, fontSize: 14, lineHeight: 21},
  head: {flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 14},
  lead: {flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1},
  title: {fontSize: 17, lineHeight: 20, fontWeight: '700'},
@@ -225,7 +232,7 @@ const styles = StyleSheet.create({
  countText: {fontSize: 16, lineHeight: 20, fontWeight: '700', fontVariant: ['tabular-nums']},
  grid: {flexDirection: 'row', justifyContent: 'space-between', gap: 6},
  item: {flex: 1, alignItems: 'center', minWidth: 0},
- ringBox: {width: ringSize, height: ringSize, alignItems: 'center', justifyContent: 'center'},
+ ringBox: {width: '100%', maxWidth: ringSize, aspectRatio: 1, alignItems: 'center', justifyContent: 'center'},
  center: {...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center'},
  centerText: {fontSize: 15, lineHeight: 18, fontWeight: '700'},
  symbol: {marginTop: 6, fontSize: 13, lineHeight: 16, fontWeight: '700'},

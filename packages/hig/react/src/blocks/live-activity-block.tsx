@@ -10,6 +10,7 @@ import {
  LIVE_ACTIVITY_RING_RADIUS,
  LIVE_ACTIVITY_RING_SIZE,
  LIVE_ACTIVITY_RING_STROKE,
+ liveActivityExitText,
  liveActivityMark,
  liveActivityMinimalArcs,
  liveActivityRingArc,
@@ -18,6 +19,7 @@ import {
  liveActivityWarning,
  type LiveActivityMode,
  type LiveActivityPosition,
+ type LiveActivitySuggestedExit,
  type LiveActivitySummary,
 } from '@bloxwap/hig/contracts/live-activity';
 import {formatLeverage, formatNumber} from '@bloxwap/hig/contracts/format';
@@ -37,30 +39,33 @@ export {
  type LiveActivityMode,
  type LiveActivityPosition,
  type LiveActivitySide,
+ type LiveActivitySuggestedExit,
  type LiveActivitySummary,
  type LiveActivityTrend,
 } from '@bloxwap/hig/contracts/live-activity';
 
-/** One open position shown inside `LiveActivityBlock`, with an optional custom icon element for Lock Screen rings. */
+/** One open position shown inside `LiveActivityBlock`, with an optional custom icon element for the position rings. */
 export interface LiveActivityItem extends LiveActivityPosition {
- /** Optional icon drawn inside the Lock Screen ring centre. Falls back to `mark` or the first character of `symbol`. */
+ /** Optional icon drawn inside the ring centre. Falls back to `mark` or the first character of `symbol`. */
  icon?: React.ReactNode;
 }
 
 export interface LiveActivityBlockProps extends Omit<React.HTMLAttributes<HTMLDivElement>, 'children' | 'title'> {
- /** Presentation surface: `'lock-screen'`, `'compact'` (Dynamic Island compact pill), or `'minimal'` (Dynamic Island minimal circle). Defaults to `'lock-screen'`. */
+ /** Defaults to the Lock Screen. The Dynamic Island supports expanded, compact and minimal modes. */
  mode?: LiveActivityMode;
  /** Open positions to render (capped at `maxPositions`, default 5). */
  positions: readonly LiveActivityItem[];
- /** Lock Screen header title supplied by the host (for example `'Positions'`). */
+ /** Lock Screen and expanded header title supplied by the host (for example `'Positions'`). */
  title?: string;
  /** Accessible description of the live activity state for assistive technology. */
  label: string;
- /** Custom brand mark for the Lock Screen header and Compact leading slot. Defaults to the circular Bloxwap brand mark. */
+ /** Custom brand mark for the Lock Screen and expanded header and Compact leading slot. Defaults to the circular Bloxwap brand mark. */
  brand?: React.ReactNode;
  /** Maximum number of positions drawn (default 5). */
  maxPositions?: number;
- /** Explicit winning/losing counts in the Lock Screen header; defaults to counting all `positions`. */
+ /** One muted line below the rings. Hidden on compact and minimal islands. */
+ suggestedExit?: LiveActivitySuggestedExit;
+ /** Explicit winning/losing counts in the Lock Screen and expanded header; defaults to counting all `positions`. */
  summary?: LiveActivitySummary;
 }
 
@@ -114,10 +119,7 @@ function PositionRing({position, locale}: {position: LiveActivityItem; locale: s
  );
 }
 
-/**
- * Live positions widget in three iOS Live Activity presentations: Lock Screen rings, Dynamic Island Compact dots,
- * and Dynamic Island Minimal segmented ring.
- */
+/** Live positions for the Lock Screen and the expanded, compact and minimal Dynamic Island. */
 export function LiveActivityBlock({
  mode = 'lock-screen',
  positions,
@@ -125,6 +127,7 @@ export function LiveActivityBlock({
  label,
  brand,
  maxPositions = LIVE_ACTIVITY_MAX_POSITIONS,
+ suggestedExit,
  summary,
  className,
  ...rest
@@ -161,9 +164,10 @@ export function LiveActivityBlock({
   );
  }
 
+ const exit = suggestedExit && liveActivityExitText(suggestedExit);
  const counts = summary ?? liveActivitySummary(positions);
  return (
-  <div {...rest} role='region' aria-label={label} className={classes} data-mode='lock-screen'>
+  <div {...rest} role='region' aria-label={label} className={classes} data-mode={mode}>
    <div className='hig-la-head'>
     <span className='hig-la-lead'>{brand ?? brandCircle(24)}{title && <span className='hig-la-title'>{title}</span>}</span>
     <span className='hig-la-counts'>
@@ -174,6 +178,7 @@ export function LiveActivityBlock({
    <ol className='hig-la-grid'>
     {visible.map(position => <PositionRing key={position.id} position={position} locale={locale}/>)}
    </ol>
+   {exit && <p className='hig-la-exit'>{exit}</p>}
   </div>
  );
 }

@@ -30,7 +30,7 @@ See the [installation guide](https://github.com/bloxwap/hig/blob/main/docs/insta
 
 ## Release status
 
-The current package version is `0.13.2`. HIG is pre-1.0, and breaking changes may ship in any release. See the [changelog](https://github.com/bloxwap/hig/blob/main/CHANGELOG.md) before upgrading.
+The current package version is `0.14.0`. HIG is pre-1.0, and breaking changes may ship in any release. See the [changelog](https://github.com/bloxwap/hig/blob/main/CHANGELOG.md) before upgrading.
 
 Release evidence distinguishes automated and simulator checks from owner-attested physical-device acceptance. Current exceptions and remaining adoption work are recorded in the [release gates](https://github.com/bloxwap/hig/blob/main/planning/release-blockers.json) and [release guide](https://github.com/bloxwap/hig/blob/main/docs/governance/release.md).
 

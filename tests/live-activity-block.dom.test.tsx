@@ -95,3 +95,23 @@ it('caps visible rings to maxPositions while counting summary across all positio
  );
  expect([...document.querySelectorAll('.hig-la-count')].map(n => n.textContent)).toEqual(['9', '1']);
 });
+
+it.each(['lock-screen', 'expanded', 'compact', 'minimal'] as const)('handles the optional exit in %s mode', mode => {
+ const props = {mode, positions, label: 'Positions'};
+ const view = render(<LiveActivityBlock {...props}/>);
+ const rings = mode === 'lock-screen' || mode === 'expanded';
+ const surface = screen.getByRole(rings ? 'region' : 'img', {name: props.label});
+ expect(surface.dataset.mode).toBe(mode);
+ expect(surface.querySelector('.hig-la-exit')).toBeNull();
+ const before = surface.outerHTML;
+ const timer = {ruleLabel: 'Timer', parameter: '30 min', plannedExitTime: '14:30'};
+ view.rerender(<LiveActivityBlock {...props} suggestedExit={timer}/>);
+ if (rings) expect(screen.getByText('Timer · 30 min · 14:30').parentElement).toBe(surface);
+ else expect(surface.outerHTML).toBe(before);
+ const trail = {ruleLabel: 'Trail', parameter: '2%', trailLevel: '$98'};
+ view.rerender(<LiveActivityBlock {...props} suggestedExit={trail}/>);
+ if (rings) expect(screen.getByText('Trail · 2% · $98').previousElementSibling).toBe(screen.getByRole('list'));
+ else expect(surface.outerHTML).toBe(before);
+ view.rerender(<LiveActivityBlock {...props}/>);
+ expect(surface.outerHTML).toBe(before);
+});

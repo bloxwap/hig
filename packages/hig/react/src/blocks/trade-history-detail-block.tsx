@@ -1,5 +1,6 @@
 "use client";
 import React from 'react';
+import {tradeHistoryCoachingCopy, type TradeHistoryCoaching} from '@bloxwap/hig/contracts/trade-history';
 import {formatNumber} from '@bloxwap/hig/contracts/format';
 import {useNumberLocale} from '../provider.js';
 import {Button} from '../button.js';
@@ -8,6 +9,7 @@ import {BarPnl} from '../bar-pnl.js';
 import type {AssetArtwork} from '../asset-balance-row.js';
 import {ScreenHeader} from './screen-header.js';
 import {SwapNumber} from './swap/shared.js';
+export type {TradeHistoryCoaching, TradeHistoryCoachingKind} from '@bloxwap/hig/contracts/trade-history';
 /** The words of the card. They are trading terms, so the host supplies them; HIG ships none. */
 export interface TradeHistoryDetailLabels {
  title:string;
@@ -51,6 +53,8 @@ export interface TradeHistoryDetailBlockProps extends Omit<React.HTMLAttributes<
  details:readonly TradeHistoryDetail[];
  /** One muted sentence under the details, such as that part of the record is missing. */
  note?:string;
+ /** Host-authored review below the details, outside the shareable result. */
+ coaching?:TradeHistoryCoaching;
  /** Short host text in a badge beside the title: Demo. */
  badge?:string;
  /** Actions in one row under the details, such as Save image and Share. */
@@ -69,8 +73,9 @@ export interface TradeHistoryDetailBlockProps extends Omit<React.HTMLAttributes<
 }
 const pnlFormat={style:'currency',currency:'USD',signDisplay:'exceptZero',maximumFractionDigits:4} as const,percentFormat={style:'percent',minimumFractionDigits:2,maximumFractionDigits:2,signDisplay:'exceptZero'} as const;
 /** The full record of one closed trade, drawn on the screen without cards because none of it is pressable: the asset with its side and leverage on one line, the net result as the headline figure, a bar from the entry price to the exit price, the other figures as a compact grid, and the host's actions. */
-export function TradeHistoryDetailBlock({labels,name,icon,symbol,side,leverage,leverageNote,pnl,pnlOptions=pnlFormat,pnlPercent,percentOptions=percentFormat,entry,exit,priceOptions,details,note,badge,actions=[],onBack,headerAction,summaryRef,summaryBackground,stickyHeader,headingId,className,...rest}:TradeHistoryDetailBlockProps){
+export function TradeHistoryDetailBlock({labels,name,icon,symbol,side,leverage,leverageNote,pnl,pnlOptions=pnlFormat,pnlPercent,percentOptions=percentFormat,entry,exit,priceOptions,details,note,coaching,badge,actions=[],onBack,headerAction,summaryRef,summaryBackground,stickyHeader,headingId,className,...rest}:TradeHistoryDetailBlockProps){
  const locale=useNumberLocale();const tone=pnl==null||pnl===0?undefined:pnl>0?'up':'down';
+ const review=coaching&&tradeHistoryCoachingCopy(coaching);
  const fill=summaryBackground===true?'var(--hig-background)':typeof summaryBackground==='string'&&summaryBackground?summaryBackground:undefined;
  return <section {...rest} className={`hig-trade-detail${className?` ${className}`:''}`}>
   <ScreenHeader title={labels.title} onBack={onBack} action={headerAction} badge={badge} headingId={headingId} stickyHeader={stickyHeader}/>
@@ -87,6 +92,10 @@ export function TradeHistoryDetailBlock({labels,name,icon,symbol,side,leverage,l
    {entry!=null&&exit!=null&&<BarPnl className='hig-trade-bar' surface={false} fit side={side} entry={entry} mark={exit} labels={{entry:labels.entry??'',mark:labels.exit??'',liquidation:''}} priceOptions={priceOptions}/>}
    {details.length>0&&<dl className='hig-trade-details'>{details.map(row=><div key={row.label}><dt>{row.label}</dt><dd>{typeof row.value==='number'?<SwapNumber value={row.value} options={row.options} prefix={row.prefix} suffix={row.suffix} formattedValue={row.formattedValue} animateFormatted={!!row.formattedValue}/>:row.value}</dd></div>)}</dl>}
    {note&&<p className='hig-trade-note'>{note}</p>}
+   {review&&<div role='note' className='hig-trade-note'>
+    <strong>{review.heading}</strong> {review.text}
+    {review.disclaimer&&<div>{review.disclaimer}</div>}
+   </div>}
   </div>
   {actions.length>0&&<div className='hig-trade-actions'>{actions.map(action=><Button key={action.id} fullWidth intent={action.intent??'secondary'} disabled={action.disabled} busy={action.busy} onClick={action.onSelect}>{action.label}</Button>)}</div>}
  </section>;

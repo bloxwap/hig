@@ -1,6 +1,6 @@
 {
   "name": "@bloxwap/hig",
-  "version": "0.13.2",
+  "version": "0.14.0",
   "description": "Bloxwap Human Interface Guidelines: tokens, contracts, React and React Native components, chart adapter, feedback and fonts in one package.",
   "type": "module",
   "license": "MIT",
@@ -45,6 +45,11 @@
       "types": "./contracts/dist/live-activity.d.ts",
       "import": "./contracts/dist/live-activity.js",
       "default": "./contracts/dist/live-activity.js"
+    },
+    "./contracts/trade-history": {
+      "types": "./contracts/dist/trade-history.d.ts",
+      "import": "./contracts/dist/trade-history.js",
+      "default": "./contracts/dist/trade-history.js"
     },
     "./contracts/live-stream": {
       "types": "./contracts/dist/live-stream.d.ts",

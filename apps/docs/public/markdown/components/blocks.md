@@ -21,7 +21,7 @@ All data and actions are supplied by the host application.
 | `TokenActionBlock` | One token and what can be done with it: where it is held, the chains it sits on, and the actions as equal full-width buttons. Details below. |
 | `ConfirmBlock` | The last look before a send: the amount as the headline, the destination address in full and the network as plain lines, a warning that the send cannot be taken back, then Cancel and Confirm side by side. Details below. |
 | `TradeHistoryListBlock` | A history of closed trades: a header, then one row per trade with the asset, its side and leverage, and the net result over its age. Details below. |
-| `TradeHistoryDetailBlock` | The full record of one closed trade: the asset, the net result as the headline figure, the trade's figures as rows, and the host's actions. Details below. |
+| `TradeHistoryDetailBlock` | Review the result and details of a closed trade with an optional coaching note and the host's actions. Details below. |
 | `LanguageBlock` | Choose the app's language: a header, a search field, and each language as a row with its flag and a check on the one in use. Details below. |
 | `PositionsBlock` | Open positions filtered by All, Wins or Losses. Each row shows direction, leverage, size and stacked P&L. Close All always counts the full list and delegates confirmation to the host. |
 | `ManagePositionBlock` | One open position: margin against notional as a `BarMark`, the liquidation, mark and entry prices as a `BarPnl`, the host's actions as rows, and the position underneath. Details below. |
@@ -35,7 +35,7 @@ All data and actions are supplied by the host application.
 | `SignalBlock` | Three converging signals as clockwise arcs around a green long arrow, pink short arrow, yellow exit X or empty grey no-position disc. Details below. |
 | `SignalsBlock` | The signals the viewer receives, in groups with a heading, a small help pill and switches. Details below. |
 | `NotificationsBlock` | The notifications the viewer receives: one card per kind with a switch, and a failure under its card. Details below. |
-| `LiveActivityBlock` | Live positions widget in three iOS Live Activity modes: Lock Screen activity rings, Dynamic Island Compact status dots, and Dynamic Island Minimal segmented ring. Details below. |
+| `LiveActivityBlock` | Open positions on the Lock Screen and Dynamic Island, with an optional exit rule under the rings. Details below. |
 | `FromPickerBlock` | Where assets come from: a connected wallet row (disconnect optional) or Connect wallet with a Generate address switch, above a searchable token list. Details below. |
 | `ToPickerBlock` | Where assets go: a destination address field with a scan button, on its own or above a searchable token list with or without the chain filter. Details below. |
 
@@ -426,8 +426,13 @@ import {FromPickerBlock, ToPickerBlock} from '@bloxwap/hig/react/blocks/pickers'
 
 `TradeHistoryDetailBlock` is the full record of one closed trade. Under the shared header it shows the asset with its side and leverage on one line, the net result as the headline figure with the return on margin under it, one bar from the entry price to the exit price, the trade's other figures as a compact grid, and the host's actions in one row. Nothing above the actions is pressable, so none of it is drawn as a card: it sits directly on the screen. It is available from `@bloxwap/hig/react/blocks/trade-history-detail-block`, `@bloxwap/hig/native/trade-history-detail-block` and the `blocks` aggregates.
 
+**Coaching.** Pass `coaching` to place a short review after the details and any existing `note`, outside the image captured from `summaryRef`. The `kind` selects the host's `what-if` or `advice` heading. Pair Legal's optional `disclaimerKey` with `resolveDisclaimer` to display the localized copy below the note. Omit `coaching` to leave the record unchanged. React and React Native share `TradeHistoryCoaching` from `@bloxwap/hig/contracts/trade-history`.
+
 ```tsx
-<TradeHistoryDetailBlock labels={t.trade} name="Amazon" icon={amzn} side="short" leverage={20}
+<TradeHistoryDetailBlock
+  coaching={{kind: 'what-if', headings: t.reviewHeadings, text: reviewText,
+    disclaimerKey: noticeKey, resolveDisclaimer: t.legal}}
+  labels={t.trade} name="Amazon" icon={amzn} side="short" leverage={20}
   pnl={1.418} pnlPercent={0.0284}
   entry={267.6} exit={267.18}
   details={[{label: t.size, value: 3.734, suffix: ' AMZN'}, {label: t.notional, value: 999.23, options: usd},
@@ -729,15 +734,19 @@ Every word is host text in `labels`, so the goal and the code read in the host's
 
 ## LiveActivityBlock
 
-`LiveActivityBlock` renders open positions across the three iOS Live Activity presentations: `lock-screen`, `compact` (Dynamic Island · Compact), and `minimal` (Dynamic Island · Minimal). Import it from `@bloxwap/hig/react/blocks/live-activity-block`, `@bloxwap/hig/native/live-activity-block`, or either `blocks` aggregate. Shared geometry and helpers live at `@bloxwap/hig/contracts/live-activity`.
+`LiveActivityBlock` renders open positions on the Lock Screen and in the expanded, compact and minimal Dynamic Island presentations. Import it from `@bloxwap/hig/react/blocks/live-activity-block`, `@bloxwap/hig/native/live-activity-block`, or either `blocks` aggregate. Shared geometry and helpers live at `@bloxwap/hig/contracts/live-activity`.
 
 ```tsx
 <LiveActivityBlock mode="lock-screen" title="Positions" label="Positions: 3 winning, 2 losing, 1 near liquidation" positions={positions}/>
+<LiveActivityBlock mode="expanded" title={t.positions} label={summaryLabel} positions={positions}
+  suggestedExit={{ruleLabel: t.timer, parameter: duration, plannedExitTime: localTime}}/>
 <LiveActivityBlock mode="compact" label="Positions: 3 winning, 2 losing, 1 warning" positions={positions}/>
 <LiveActivityBlock mode="minimal" label="Positions: 3 winning, 2 losing" positions={positions}/>
 ```
 
 - **Lock Screen (`mode="lock-screen"`).** Shows the circular brand mark and host `title` on the leading side, winning (`up`) and losing (`down`) counts on the trailing side, and up to `maxPositions` (default `5`) activity rings underneath. Each ring sweeps clockwise from 12 o'clock in the `up` role with a `→` start arrow for winning positions, or counter-clockwise in the `down` role with a `←` start arrow for losing positions. Values `progress >= 1` draw a full wrapped ring with a leading overlap highlight. The yellow `!` badge appears automatically at the top-right corner only when a losing position reaches at least 50% of the way to liquidation or stop loss (`trend === 'down'` and `progress >= 0.5`, via `liveActivityWarning` / `LIVE_ACTIVITY_WARNING_THRESHOLD`), unless overridden via `warning`. Beneath each ring sit the `symbol` and the `side` triangle (`▲` long, `▼` short) beside the formatted `leverage` (`formatLeverage`).
+- **Dynamic Island · Expanded (`mode="expanded"`).** Uses the same header and rings in a narrower layout.
+- **Suggested exit.** Pass `suggestedExit` with a localized `ruleLabel`, `parameter` and either `plannedExitTime` or `trailLevel`. Both ring views show these strings in one quiet row. Leave the exit out of the accessible `label` so it is read once. Compact and minimal modes ignore the row. Omit the prop to leave the layout unchanged.
 - **Dynamic Island · Compact (`mode="compact"`).** Draws a black capsule pill with the circular brand mark leading and one dot per visible position trailing, coloured by `trend`. Positions past the 50% liquidation/stop-loss threshold (`liveActivityWarning`) add a yellow outer ring separated by a dark gap.
 - **Dynamic Island · Minimal (`mode="minimal"`).** Draws a circular black badge containing one rounded arc segment per visible position, arranged clockwise and coloured by `trend`.
 - **Ownership & accessibility.** The host supplies all positions, `title`, and the required `label` describing the current summary for screen readers. Decorative SVGs, triangles, and status dots are hidden from assistive technology. Pass `summary` to display total up/down counts when `positions` is already truncated, or omit it to count directly from `positions`. Pass `icon` on an item for custom artwork inside the ring centre, or `mark` for a short glyph fallback.
