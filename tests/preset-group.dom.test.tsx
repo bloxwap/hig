@@ -65,8 +65,8 @@ it('renders its selection in server HTML',()=>{
 });
 
 it('lays the chips out as a grid of 44px targets in the interface face',()=>{
- expect(css).toMatch(/\.hig-preset-group \{ display:grid;grid-template-columns:repeat\(var\(--hig-preset-columns,1\),minmax\(0,1fr\)\);gap:8px;width:100%;min-width:0; \}/);
- expect(css).toMatch(/\.hig-preset-group > \.hig-button \{ min-height:44px;padding-inline:8px; \}/);
+ expect(css).toMatch(/\.hig-preset-group \{ display:grid;grid-template-columns:repeat\(auto-fill,minmax\([^;]*var\(--hig-preset-columns,1\)[^;]*;gap:8px;width:100%;min-width:0; \}/);
+ expect(css).toMatch(/\.hig-preset-group > \.hig-button \{ min-height:44px;padding-inline:8px;overflow-wrap:anywhere; \}/);
  // The chip is a HIG Button, whose label is the sans interface face, not the mono face.
  expect(css).toMatch(/\.hig-button \{[^}]*font:600 1rem\/1\.5 var\(--hig-font-sans/);
 });

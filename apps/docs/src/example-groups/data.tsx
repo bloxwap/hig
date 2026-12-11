@@ -3,7 +3,7 @@ import React from 'react';
 import {NumberReadout,Usd,Percent,Metric,Stat,List,Row,AddressLockup,Table} from '@bloxwap/hig/react/data';
 import {Text,Stack} from '@bloxwap/hig/react/surface';
 const components={Stack,Text,NumberReadout,Usd,Percent,Metric,Stat,List,Row,Table,AddressLockup};
-export function Example({name,state='default'}:{name:string;state?:string;previewDialog?:typeof import('@bloxwap/hig/react/overlay').Dialog}){const C=components;const rows=state==='empty'?[]:[{id:'btc',label:'Bitcoin (BTC)',value:67234.56}];
+export function Example({name,state='default'}:{name:string;state?:string;previewDialog?:typeof import('@bloxwap/hig/react/overlay').Dialog}){const C=components;const rows:{id:string;label:string;value:number}[]=state==='empty'?[]:[{id:'btc',label:'Bitcoin (BTC)',value:67234.56}];
 const empty=state==='empty';
 const error=state==='error'?'Data unavailable. Retry when connected.':undefined;
 function preview(){switch(name){case "NumberReadout":return <C.NumberReadout value={empty?null:67234.56} stale={!!error} options={{maximumFractionDigits:2}}/>;

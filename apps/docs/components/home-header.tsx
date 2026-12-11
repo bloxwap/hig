@@ -4,7 +4,7 @@ import {DocsLink} from './docs-link';
 import {githubUrl,SiteBrand,navigationLinks} from '../lib/site';
 
 function NavigationLinks(){
-  return navigationLinks.map(({url,text})=><DocsLink key={url} href={url} aria-current={url==='/'?'page':undefined}>{text}</DocsLink>);
+  return navigationLinks.map(({url,text})=>/^https?:/.test(url)?<a key={url} href={url}>{text}</a>:<DocsLink key={url} href={url}>{text}</DocsLink>);
 }
 
 function GitHubLink(){

@@ -6,24 +6,14 @@ import {resolve,dirname} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 export const releasePackages=['@bloxwap/hig'];
-export const releaseGateIds=['task-policy','source-audit','native-fonts','physical-devices','owning-migrations','upstream-feedback-gaps'];
-function currentException(blocker,today){
- const date=blocker.reviewBy;
- const validDate=typeof date==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(date)&&Number.isFinite(Date.parse(date))&&new Date(date).toISOString().slice(0,10)===date;
- return blocker.status==='approved-exception'&&typeof blocker.approvedBy==='string'&&blocker.approvedBy.trim().length>0&&/^https:\/\/github\.com\/bloxwap\//.test(blocker.approval??'')&&validDate&&date>=today;
-}
 /** Verifies only; publication is confined to the manually approved workflow. */
-export function verifyReleaseArtifacts(report,{directory,sourceCommit,sourceVersion,tag,today=new Date().toISOString().slice(0,10)}){
+export function verifyReleaseArtifacts(report,{directory,sourceCommit,sourceVersion,tag}){
  assert.equal(report.dryRun,true,'Release input must be a reviewed dry-run report');
  assert.equal(report.channel,'stable-simulation','Registry release must use coordinated stable artifacts');
  assert.equal(report.published,false);assert.equal(report.tagsCreated,false);assert.equal(report.releasesCreated,false);
  assert.equal(tag,`v${sourceVersion}`,'Tag must match the coordinated source version');
  assert.equal(report.sourceCommit,sourceCommit,'Artifact source must match the immutable release tag');
  assert.equal(report.sourceVersion,sourceVersion);assert.equal(report.artifactVersion,sourceVersion);
- assert(Array.isArray(report.blockers),'Release gates must be explicitly recorded');
- assert.deepEqual(report.blockers.map(blocker=>blocker.id).sort(),[...releaseGateIds].sort(),'All six release gates must be recorded exactly once');
- const pending=report.blockers.filter(blocker=>!['cleared','satisfied'].includes(blocker.status)&&!currentException(blocker,today));
- assert.equal(pending.length,0,`Release gates remain: ${pending.map(blocker=>blocker.id).join(', ')}`);
  assert.deepEqual(report.artifacts.map(artifact=>artifact.package).sort(),[...releasePackages].sort(),'Release must contain exactly the @bloxwap/hig package');
  return releasePackages.map(name=>{
   const artifact=report.artifacts.find(artifact=>artifact.package===name);

@@ -66,4 +66,4 @@ Breadcrumb is DOM-specific; native host routes plus BackButton are supported alt
 
 ## Validation and citation
 
-See `tests/components.dom.test.tsx`, `tests/native/components.test.cjs`, consumer fixtures and milestone evidence. Physical hardware, assistive-technology and baseline product comparisons are unperformed unless linked explicitly. Cite HIG 0.1.0 with this chapter anchor and a commit permalink, not a mutable preview branch. Preserve business behavior behind a host rollback flag during adoption.
+See `tests/components.dom.test.tsx`, `tests/native/components.test.cjs`, consumer fixtures and milestone evidence. Physical hardware, assistive-technology and baseline product comparisons are unperformed unless linked explicitly. Follow the [citation and upgrade guidance](https://bloxwap.github.io/hig/docs/guides/installation/#stable-citations-and-upgrades) for the version you use.

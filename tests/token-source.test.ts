@@ -1,38 +1,29 @@
 import {describe,it,expect} from 'vitest';
-import {mkdtempSync,mkdirSync,readFileSync,writeFileSync,copyFileSync,existsSync,rmSync} from 'node:fs';
-import {tmpdir} from 'node:os';
-import {resolve,join} from 'node:path';
-import {spawnSync} from 'node:child_process';
+import {readFileSync} from 'node:fs';
 import source from '../packages/hig/tokens/source.json';
+// @ts-expect-error Executable token generator tested through its pure validator.
+import {validateTokenSource} from '../scripts/generate.mjs';
 
 describe('token source validation (#187)',()=>{
- function generate(mutate:(tokens:{colors:Record<string,Record<string,unknown>>;density:Record<string,Record<string,number>>;motion:Record<string,unknown>;space:Record<string,unknown>;safeArea:Record<string,unknown>})=>void){
-  const cwd=mkdtempSync(join(tmpdir(),'hig-token-source-'));
-  try{
-   const dir=join(cwd,'packages/hig/tokens');
-   mkdirSync(dir,{recursive:true});
-   const tokens=structuredClone(source);mutate(tokens);
-   writeFileSync(join(dir,'source.json'),JSON.stringify(tokens));
-   copyFileSync('packages/hig/tokens/upstream-palette.json',join(dir,'upstream-palette.json'));
-   const result=spawnSync(process.execPath,[resolve('scripts/generate.mjs')],{cwd,encoding:'utf8'});
-   return {status:result.status,stderr:result.stderr,wroteOutput:existsSync(join(dir,'generated'))};
-  }finally{rmSync(cwd,{recursive:true,force:true});}
+ function validate(mutate:(tokens:{colors:Record<string,Record<string,unknown>>;density:Record<string,Record<string,number>>;motion:Record<string,unknown>;space:Record<string,unknown>;safeArea:Record<string,unknown>})=>void){
+  const tokens=structuredClone(source);mutate(tokens);
+  validateTokenSource(tokens);
  }
  it('accepts the current source, including srgb-only and oklch-only colours',()=>{
-  expect(generate(tokens=>{delete tokens.colors.background.srgb;})).toMatchObject({status:0,wroteOutput:true});
+  expect(()=>validate(tokens=>{delete tokens.colors.background.srgb;})).not.toThrow();
  });
  it.each([{}, {p3:[0,1,0]}, {srgb:'',oklch:' '}, {srgb:123}])('rejects colours without a fallback: %j',color=>{
-  expect(generate(tokens=>{tokens.colors.action=color;})).toMatchObject({status:1,stderr:expect.stringContaining('colors.action requires srgb or oklch'),wroteOutput:false});
+  expect(()=>validate(tokens=>{tokens.colors.action=color;})).toThrow('colors.action requires srgb or oklch');
  });
  it.each(['missing','extra','new mode'])('rejects mismatched density keys: %s',kind=>{
-  expect(generate(tokens=>{
+  expect(()=>validate(tokens=>{
    if(kind==='missing')delete tokens.density.compact.gap;
    else if(kind==='extra')tokens.density.compact.extra=4;
    else tokens.density.dense={control:24};
-  })).toMatchObject({status:1,stderr:expect.stringContaining('must have the same keys as density.comfortable'),wroteOutput:false});
+  })).toThrow('must have the same keys as density.comfortable');
  });
  for(const group of ['motion','space','safeArea'] as const)it.each([0,-1,'12',null])(`rejects non-positive/non-numeric ${group}: %j`,value=>{
-  expect(generate(tokens=>{tokens[group][Object.keys(tokens[group])[0]]=value;})).toMatchObject({status:1,stderr:expect.stringContaining('must be a positive finite number'),wroteOutput:false});
+  expect(()=>validate(tokens=>{tokens[group][Object.keys(tokens[group])[0]]=value;})).toThrow('must be a positive finite number');
  });
 });
 

@@ -18,7 +18,7 @@ defaults:
     shell: bash
 jobs:
   security:
-    # Independent release scan; publication waits for this gate.
+    # Independent release scan, parallel with prepare; publication waits for both.
     uses: bloxwap/.github/.github/workflows/security-scan.yml@feb5b214459108e01d572d2f93115a6fe3533f3f # v1.1.1
     permissions:
       contents: read
@@ -29,23 +29,27 @@ jobs:
     secrets:
       SLACK_WEBHOOK_URL: ${{ secrets.SLACK_SECURITY_WEBHOOK_URL }}
 
-  prerequisites:
-    # Only gh/git checks: no OIDC token, so it runs on the minis. publish alone needs a hosted runner.
+  prepare:
+    # Runs in parallel with security on self-hosted macOS ARM64; publish alone uses ubuntu-24.04 for OIDC.
     runs-on: [self-hosted, macOS, ARM64]
     timeout-minutes: 10
     permissions:
       contents: read
-      actions: read
       deployments: read
     outputs:
-      release-sha: ${{ steps.gates.outputs.release-sha }}
+      release-sha: ${{ steps.preflight.outputs.release-sha }}
+      artifact: ${{ steps.pack.outputs.artifact }}
+      tarball-file: ${{ steps.pack.outputs.tarball-file }}
+      tarball-sha256: ${{ steps.pack.outputs.tarball-sha256 }}
     env:
       RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.event.release.tag_name }}
-      GH_TOKEN: ${{ github.token }}
-      GH_REPO: ${{ github.repository }}
+      NEXT_TELEMETRY_DISABLED: '1'
     steps:
-      - name: Require configured maintainer approval and successful quality gates
-        id: gates
+      - name: Verify release tag, commit and environment reviewers
+        id: preflight
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
           [[ "$RELEASE_TAG" =~ ^v ]] || { echo 'Release tag must start with v' >&2; exit 1; }
@@ -59,165 +63,179 @@ jobs:
           [[ "$release_sha" =~ ^[0-9a-f]{40}$ ]]
           reviewers=$(gh api "repos/$GH_REPO/environments/npm-release" --jq '[.protection_rules[] | select(.type == "required_reviewers") | .reviewers[]] | length')
           test "$reviewers" -gt 0 || { echo 'Configure required reviewers on the npm-release environment first.' >&2; exit 1; }
-          runs=$(gh run list --workflow quality.yml --commit "$release_sha" --status success --limit 1 --json databaseId --jq length)
-          test "$runs" -gt 0 || { echo 'Run the candidate quality workflow successfully for this exact tag commit first.' >&2; exit 1; }
           echo "release-sha=$release_sha" >> "$GITHUB_OUTPUT"
-  validation:
-    needs: prerequisites
-    runs-on: [self-hosted, macOS, ARM64]
-    timeout-minutes: 40
-    strategy:
-      fail-fast: false
-      matrix:
-        task: [checks, unit-web, unit-native]
-    env:
-      HIG_QUALITY_TASK: ${{ matrix.task }}
-      NEXT_TELEMETRY_DISABLED: '1'
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          ref: ${{ needs.prerequisites.outputs.release-sha }}
-          persist-credentials: false
-          fetch-depth: 0
-      - uses: ./.github/actions/setup-release
-      - run: node scripts/ci-quality-tasks.mjs
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        if: failure()
-        with:
-          name: hig-release-validation-${{ matrix.task }}-${{ github.run_id }}-${{ github.run_attempt }}
-          path: evidence/
-          retention-days: 14
 
-  prepare:
-    needs: prerequisites
-    runs-on: [self-hosted, macOS, ARM64]
-    timeout-minutes: 40
-    outputs:
-      artifact: ${{ steps.bundle.outputs.artifact }}
-      report-sha256: ${{ steps.bundle.outputs.report-sha256 }}
-    env:
-      RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.event.release.tag_name }}
-      NEXT_TELEMETRY_DISABLED: '1'
-    steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          ref: ${{ needs.prerequisites.outputs.release-sha }}
+          ref: refs/tags/${{ env.RELEASE_TAG }}
+          fetch-depth: 1
           persist-credentials: false
-          fetch-depth: 0
-      - uses: ./.github/actions/setup-release
-      - run: npm run release:dry-run -- --channel stable-simulation
-      - name: Verify immutable source, gates and tarball hashes
-        run: node scripts/verify-release.mjs --report artifacts/release-stable-simulation/report.json --tag "$RELEASE_TAG" --output artifacts/verified-release.txt
-      - name: Bind artifact to this job's verified report
-        id: bundle
+
+      - name: Point temp dirs at $RUNNER_TEMP
+        run: echo "TMPDIR=$RUNNER_TEMP" >> "$GITHUB_ENV"
+
+      # setup-node v4 has no automatic package-manager cache and no cache input is set.
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4  # zizmor: ignore[cache-poisoning] (pinned v4 has no implicit cache)
+        with:
+          node-version: '24.22.1'
+
+      - name: Verify tagged commit and package version
+        env:
+          RELEASE_SHA: ${{ steps.preflight.outputs.release-sha }}
         run: |
-          echo "artifact=hig-release-input-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
-          node --input-type=module -e 'import{readFileSync,appendFileSync}from"node:fs";import{createHash}from"node:crypto";appendFileSync(process.env.GITHUB_OUTPUT,"report-sha256="+createHash("sha256").update(readFileSync("artifacts/release-stable-simulation/report.json")).digest("hex")+"\n");'
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$RELEASE_SHA"
+          node --input-type=module -e '
+            import assert from "node:assert/strict";
+            import { readFileSync } from "node:fs";
+            const root = JSON.parse(readFileSync("package.json", "utf8"));
+            const pkg = JSON.parse(readFileSync("packages/hig/package.json", "utf8"));
+            assert.equal(pkg.name, "@bloxwap/hig");
+            assert.equal(pkg.version, root.version, "packages/hig/package.json version must match root package.json");
+            assert.equal("v" + pkg.version, process.env.RELEASE_TAG, "Release tag must equal v<packages/hig/package.json.version>");
+          '
+
+      - uses: ./.github/actions/setup-bun
+
+      - name: Verify lockfile and install dependencies
+        run: node scripts/check-lockfiles.mjs && bun install --frozen-lockfile
+
+      - name: Native fonts (on-disk reuse, lazy Python on cache miss)
+        run: |
+          set -euo pipefail
+          if ! bash scripts/ci-native-fonts.sh; then
+            before_lines=$(wc -l < "$GITHUB_PATH" 2>/dev/null || echo 0)
+            bash scripts/ci-setup-python.sh
+            after_lines=$(wc -l < "$GITHUB_PATH" 2>/dev/null || echo 0)
+            if [ "$after_lines" -gt "$before_lines" ]; then
+              PATH="$(tail -n 1 "$GITHUB_PATH"):$PATH"
+              export PATH
+            fi
+            bash scripts/ci-native-fonts.sh
+          fi
+          node --input-type=module -e 'import { requireGeneratedFonts } from "./scripts/font-preflight.mjs"; requireGeneratedFonts("publish.yml prepare");'
+
+      - name: Build packages
+        run: bun run generate && node scripts/build.mjs
+
+      - name: Run lint, typecheck, unit tests and SSR smoke in parallel
+        run: |
+          set -euo pipefail
+          rc=0
+          (bun run lint) &
+          p1=$!
+          (node scripts/tsc.mjs --noEmit) &
+          p2=$!
+          (bun run test:web) &
+          p3=$!
+          (bun run test:native) &
+          p4=$!
+          (node fixtures/ssr/smoke.mjs) &
+          p5=$!
+          wait "$p1" || rc=1
+          wait "$p2" || rc=1
+          wait "$p3" || rc=1
+          wait "$p4" || rc=1
+          wait "$p5" || rc=1
+          exit "$rc"
+
+      - name: Pack @bloxwap/hig tarball and compute SHA-256
+        id: pack
+        run: |
+          set -euo pipefail
+          out_dir="$RUNNER_TEMP/release"
+          rm -rf "$out_dir"
+          mkdir -p "$out_dir"
+          tarball_file=$(npm pack ./packages/hig --ignore-scripts --pack-destination "$out_dir" | tail -n 1)
+          expected_file="bloxwap-hig-${RELEASE_TAG#v}.tgz"
+          test "$tarball_file" = "$expected_file" || { echo "Unexpected tarball name: $tarball_file (expected $expected_file)" >&2; exit 1; }
+          tarball_path="$out_dir/$tarball_file"
+          test -f "$tarball_path"
+          tarball_sha256=$(shasum -a 256 "$tarball_path" | awk '{print $1}')
+          [[ "$tarball_sha256" =~ ^[0-9a-f]{64}$ ]]
+          {
+            echo "artifact=hig-release-tarball-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+            echo "tarball-file=$tarball_file"
+            echo "tarball-sha256=$tarball_sha256"
+          } >> "$GITHUB_OUTPUT"
+
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: ${{ steps.bundle.outputs.artifact }}
-          path: |
-            artifacts/release-stable-simulation/report.json
-            artifacts/release-stable-simulation/*.tgz
+          name: ${{ steps.pack.outputs.artifact }}
+          path: ${{ runner.temp }}/release/${{ steps.pack.outputs.tarball-file }}
+          compression-level: 0
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 7
 
   publish:
     # Only the npm OIDC operation requires an ephemeral GitHub-hosted runner.
-    needs: [security, prerequisites, validation, prepare]
+    needs: [security, prepare]
     environment: npm-release
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    outputs:
-      receipt-id: ${{ steps.receipt.outputs.artifact-id }}
+    timeout-minutes: 10
     permissions:
       contents: read
       id-token: write
     env:
       RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.event.release.tag_name }}
-      RELEASE_SHA: ${{ needs.prerequisites.outputs.release-sha }}
-      REPORT_SHA256: ${{ needs.prepare.outputs.report-sha256 }}
+      RELEASE_SHA: ${{ needs.prepare.outputs.release-sha }}
+      TARBALL_FILE: ${{ needs.prepare.outputs.tarball-file }}
+      TARBALL_SHA256: ${{ needs.prepare.outputs.tarball-sha256 }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: refs/tags/${{ env.RELEASE_TAG }}
+          fetch-depth: 1
           persist-credentials: false
+
       - name: Require the approved tag commit
         run: test "$(git rev-parse HEAD)" = "$RELEASE_SHA"
+
       # setup-node v4 has no automatic package-manager cache and no cache input is set.
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4  # zizmor: ignore[cache-poisoning] (pinned v4 has no implicit cache)
         with:
           node-version: '24.22.1'
           registry-url: https://registry.npmjs.org
-      - name: Install the trusted publishing npm CLI
-        run: npm install --global npm@11.6.1
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        with:
-          name: ${{ needs.prepare.outputs.artifact }}
-          path: artifacts/release-stable-simulation
-      - name: Verify downloaded report and every tarball before publication
-        run: |
-          node --input-type=module -e 'import assert from"node:assert/strict";import{readFileSync}from"node:fs";import{createHash}from"node:crypto";assert.equal(createHash("sha256").update(readFileSync("artifacts/release-stable-simulation/report.json")).digest("hex"),process.env.REPORT_SHA256);'
-          node scripts/verify-release.mjs --report artifacts/release-stable-simulation/report.json --tag "$RELEASE_TAG" --output artifacts/verified-release.txt
-      - name: Publish the verified tarballs through npm trusted publishing
+
+      - name: Verify bundled npm supports OIDC trusted publishing
         run: |
           set -euo pipefail
-          : > artifacts/published-packages.txt
-          while IFS= read -r archive; do
-            name=$(tar -xOf "$archive" package/package.json | node -e 'let s="";process.stdin.on("data",d=>s+=d);process.stdin.on("end",()=>console.log(JSON.parse(s).name))')
-            version=$(tar -xOf "$archive" package/package.json | node -e 'let s="";process.stdin.on("data",d=>s+=d);process.stdin.on("end",()=>console.log(JSON.parse(s).version))')
-            if published=$(npm view "$name@$version" version) && [ "$published" = "$version" ]; then
-              echo "Skipping $name@$version: already published"
-            else
-              npm publish "$archive" --access public --provenance
-              echo "$name@$version" >> artifacts/published-packages.txt
-            fi
-          done < artifacts/verified-release.txt
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        id: receipt
-        if: always()
-        with:
-          name: hig-publish-${{ github.run_id }}-${{ github.run_attempt }}
-          path: |
-            artifacts/published-packages.txt
-            artifacts/verified-release.txt
-          retention-days: 14
+          npm_version=$(npm --version)
+          echo "Using bundled npm $npm_version"
+          node --input-type=module -e '
+            const [maj, min, pat] = process.argv[1].split(".").map(Number);
+            if (maj < 11 || (maj === 11 && (min < 5 || (min === 5 && pat < 1)))) {
+              throw new Error("npm >= 11.5.1 is required for OIDC trusted publishing (got " + process.argv[1] + ")");
+            }
+          ' "$npm_version"
 
-  registry:
-    needs: [prerequisites, prepare, publish]
-    runs-on: [self-hosted, macOS, ARM64]
-    timeout-minutes: 40
-    strategy:
-      fail-fast: false
-      matrix:
-        consumer: [web, next, rn-0.81, rn-0.83, rn-0.88]
-    env:
-      HIG_REGISTRY_CHECK: ${{ matrix.consumer }}
-      HIG_PROVENANCE_PACKAGES_FILE: artifacts/published-packages.txt
-      NEXT_TELEMETRY_DISABLED: '1'
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          ref: ${{ needs.prerequisites.outputs.release-sha }}
-          persist-credentials: false
-      - uses: ./.github/actions/setup-release
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: ${{ needs.prepare.outputs.artifact }}
-          path: artifacts/release-stable-simulation
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        with:
-          artifact-ids: ${{ needs.publish.outputs.receipt-id }}
-          merge-multiple: true
-          path: artifacts
-      - name: Install browser for the Next consumer
-        if: matrix.consumer == 'next'
-        run: npx playwright install chromium
-      # Every lane verifies registry bytes, signatures and provenance before its consumer.
-      - run: npm run smoke:registry
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        if: always()
-        with:
-          name: hig-registry-${{ matrix.consumer }}-${{ github.run_id }}-${{ github.run_attempt }}
-          path: evidence/
-          retention-days: 14
+          path: ${{ runner.temp }}/release
+
+      - name: Verify tarball SHA-256 and publish through npm trusted publishing
+        run: |
+          set -euo pipefail
+          expected_file="bloxwap-hig-${RELEASE_TAG#v}.tgz"
+          test "$TARBALL_FILE" = "$expected_file"
+          archive="$RUNNER_TEMP/release/$TARBALL_FILE"
+          test -f "$archive"
+          actual_sha256=$(sha256sum "$archive" | awk '{print $1}')
+          test "$actual_sha256" = "$TARBALL_SHA256" || { echo "Tarball SHA-256 mismatch: expected $TARBALL_SHA256 got $actual_sha256" >&2; exit 1; }
+          tar -xOf "$archive" package/package.json | node --input-type=module -e '
+            import assert from "node:assert/strict";
+            import { readFileSync } from "node:fs";
+            const packed = JSON.parse(readFileSync(0, "utf8"));
+            const source = JSON.parse(readFileSync("packages/hig/package.json", "utf8"));
+            assert.equal(packed.name, "@bloxwap/hig");
+            assert.equal(packed.version, source.version);
+            assert.equal("v" + packed.version, process.env.RELEASE_TAG);
+          '
+          name='@bloxwap/hig'
+          version="${RELEASE_TAG#v}"
+          if published=$(npm view "$name@$version" version 2>/dev/null) && [ "$published" = "$version" ]; then
+            echo "Skipping $name@$version: already published"
+          else
+            npm publish "$archive" --access public --provenance --ignore-scripts
+          fi

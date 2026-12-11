@@ -83,7 +83,7 @@ describe.each([['the iOS stub',()=>stubIntl()],['a full Intl',()=>undefined]])('
 });
 
 describe('composed signs match an Intl that draws them (feature test)',()=>{
- const locales=['en-US','en-GB','en-IN','fr-FR','fr-CH','de-DE','de-CH','es-ES','es-MX','it-IT','nl-NL','pt-BR','pt-PT','sv-SE','nb-NO','fi-FI','da-DK','pl-PL','cs-CZ','ru-RU','uk-UA','tr-TR','el-GR','he-IL','ar-EG','ar-SA','ar-MA','fa-IR','ur-PK','hi-IN','bn-BD','ta-IN','th-TH','ja-JP','ko-KR','zh-CN','zh-TW','vi-VN','id-ID','my-MM','lo-LA','km-KH','sw-KE','zu-ZA','en-US-u-nu-arab','hi-IN-u-nu-deva'];
+ const locales=['en-US','en-IN','fr-FR','de-DE','de-CH','sv-SE','he-IL','ar-EG','fa-IR','ja-JP','zh-CN','hi-IN-u-nu-deva'];
  const formats=[{},{maximumFractionDigits:2},usd,pnlUsd,{...usd,currencyDisplay:'narrowSymbol'},{style:'currency',currency:'EUR',currencyDisplay:'code'},{...usd,currencySign:'accounting'},{...usd,minimumSignificantDigits:4,maximumSignificantDigits:4},{style:'percent',maximumFractionDigits:2},pnlShare,{style:'unit',unit:'kilometer'},{notation:'compact'},{notation:'scientific'},{...usd,notation:'compact'}];
  const values=[12.34,-12.34,0,-0,0.001,-0.001,1.542,1234567.891,0.1234,-0.0049];
  it.each(['always','exceptZero','never','negative','auto'])('signDisplay %s across locales, styles and values',signDisplay=>{

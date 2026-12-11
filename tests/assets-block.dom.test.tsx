@@ -199,7 +199,7 @@ describe('AssetsBlock empty action, selected disc and keyboard',()=>{
   const {readFileSync}=await import('node:fs');
   const css=readFileSync('packages/hig/react/src/styles.css','utf8');
   // The heading and badge sit 8 in, as the row's padding (`.hig-assets-row { ...padding:8px }`), so they align with the icon and the disc.
-  expect(css).toContain('.hig-assets-section-header { display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:32px;padding-inline:8px; }');
+  expect(css).toContain('.hig-assets-section-header { display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;min-height:32px;padding-inline:8px; }');
   expect(css).toContain('.hig-assets-row { position:relative;min-height:64px;padding:8px; }');
   // The capsule row bleeds by --hig-filter-bleed (8 in AssetsBlock, the sheet content gutter) and insets its first and last capsule by as much.
   expect(css).toContain('.hig-assets-block { --hig-filter-bleed:8px; }');

@@ -200,14 +200,17 @@ describe('web gesture sheet engine',()=>{
    env.arrive(all.sheet);
    return {env,request,...all};
   }
-  it('leaves the sheet alone while its content is scrolled away from the top, and for the lock window after',async()=>{
-   const {sheet,scroller,row,request}=scrolling({backendProps:{scrollLockTimeout:40}});
-   drag(row,150,{duration:400,hold:200});
-   expect(sheet.style.transform).toBe('');expect(sheet.hasAttribute('data-hig-sheet-dragging')).toBe(false);expect(request).not.toHaveBeenCalled();
-   // Back at the top, the sheet still waits out the lock.
-   (scroller as HTMLElement).scrollTop=0;drag(row,150,{duration:400,hold:200});expect(sheet.style.transform).toBe('');expect(request).not.toHaveBeenCalled();
-   await new Promise(resolve=>setTimeout(resolve,60));
-   drag(row,150,{duration:400,hold:200});expect(request.mock.calls).toEqual([[false]]);expect(at(sheet)).toBe(150);
+  it('leaves the sheet alone while its content is scrolled away from the top, and for the lock window after',()=>{
+   vi.useFakeTimers();
+   try{
+    const {sheet,scroller,row,request}=scrolling({backendProps:{scrollLockTimeout:40}});
+    drag(row,150,{duration:400,hold:200});
+    expect(sheet.style.transform).toBe('');expect(sheet.hasAttribute('data-hig-sheet-dragging')).toBe(false);expect(request).not.toHaveBeenCalled();
+    // Back at the top, the sheet still waits out the lock.
+    (scroller as HTMLElement).scrollTop=0;drag(row,150,{duration:400,hold:200});expect(sheet.style.transform).toBe('');expect(request).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(60);
+    drag(row,150,{duration:400,hold:200});expect(request.mock.calls).toEqual([[false]]);expect(at(sheet)).toBe(150);
+   }finally{vi.useRealTimers();}
   });
   it('holds the lock after any scroll of the content',async()=>{
    const {sheet,scroller,row,handle}=scrolling({backendProps:{scrollLockTimeout:10000}},0);
@@ -216,19 +219,22 @@ describe('web gesture sheet engine',()=>{
    // The handle is never content: it drags the sheet whatever the content has done.
    const grip=pick(handle);pointer('pointermove',handle,grip.y+60,grip.time+16);expect(at(sheet)).toBe(60);
   });
-  it('does not read a drag that began as a scroll as a flick',async()=>{
-   const flick=async(scrolled:boolean)=>{
-    const {scroller,row,request}=scrolling({backendProps:{scrollLockTimeout:20}},scrolled?120:0);
-    pointer('pointerdown',row,500,1000);
-    // The content scrolls under the pointer first, reaches its top, and the pointer rests past the lock.
-    pointer('pointermove',row,520,1016);(scroller as HTMLElement).scrollTop=0;
-    await new Promise(resolve=>setTimeout(resolve,40));
-    pointer('pointermove',row,523,1100);pointer('pointermove',row,563,1140);pointer('pointerup',row,563,1140);
-    const asked=request.mock.calls.length;cleanup();for(const undo of restore.splice(0))undo();vi.restoreAllMocks();return asked;
-   };
-   // 40 pixels at 1000 px/s closes as a flick, but not when the gesture started by scrolling the content.
-   expect(releaseTarget(40,1000,[0],400,true,0,false,VIEWPORT)).toBe(-1);expect(releaseTarget(40,1000,[0],400,true,0,true,VIEWPORT)).toBe(0);
-   expect(await flick(false)).toBe(1);expect(await flick(true)).toBe(0);
+  it('does not read a drag that began as a scroll as a flick',()=>{
+   vi.useFakeTimers();
+   try{
+    const flick=(scrolled:boolean)=>{
+     const {scroller,row,request}=scrolling({backendProps:{scrollLockTimeout:20}},scrolled?120:0);
+     pointer('pointerdown',row,500,1000);
+     // The content scrolls under the pointer first, reaches its top, and the pointer rests past the lock.
+     pointer('pointermove',row,520,1016);(scroller as HTMLElement).scrollTop=0;
+     vi.advanceTimersByTime(40);
+     pointer('pointermove',row,523,1100);pointer('pointermove',row,563,1140);pointer('pointerup',row,563,1140);
+     const asked=request.mock.calls.length;cleanup();for(const undo of restore.splice(0))undo();vi.restoreAllMocks();return asked;
+    };
+    // 40 pixels at 1000 px/s closes as a flick, but not when the gesture started by scrolling the content.
+    expect(releaseTarget(40,1000,[0],400,true,0,false,VIEWPORT)).toBe(-1);expect(releaseTarget(40,1000,[0],400,true,0,true,VIEWPORT)).toBe(0);
+    expect(flick(false)).toBe(1);expect(flick(true)).toBe(0);
+   }finally{vi.useRealTimers();}
   });
   it('claims a touch on its first touch move when the sheet takes the drag, and leaves a scroll to the browser',()=>{
    const {sheet,scroller,row}=scrolling({backendProps:{scrollLockTimeout:0}},0);

@@ -1,13 +1,18 @@
+import {existsSync} from 'node:fs';
 import os from 'node:os';
 import {configDefaults,defineConfig} from 'vitest/config';
 
 const cores=os.availableParallelism?.()??os.cpus().length;
-// Two runners share each CI mini. Local runs can cap this with VITEST_MAX_WORKERS.
+// Local runs use cores - 1; shared CI minis can cap this with VITEST_MAX_WORKERS.
 const maxWorkers=process.env.VITEST_MAX_WORKERS===undefined
- ?Math.max(2,Math.floor(cores/2))
+ ?Math.max(2,cores-1)
  :Number(process.env.VITEST_MAX_WORKERS);
 if(!Number.isSafeInteger(maxWorkers)||maxWorkers<1){
  throw new Error('VITEST_MAX_WORKERS must be a positive integer');
+}
+const includeDocsConfig=process.env.HIG_TEST_DOCS_DIST==='1'||process.argv.some(arg=>arg.includes('docs-site-config'));
+if(process.env.HIG_TEST_DOCS_DIST===undefined&&process.argv.some(arg=>arg.includes('docs.test'))&&existsSync('apps/docs/dist/search.json')){
+ process.env.HIG_TEST_DOCS_DIST='1';
 }
 
 export default defineConfig({
@@ -30,7 +35,7 @@ export default defineConfig({
      name:'node',
      environment:'node',
      include:['tests/**/*.test.{ts,tsx}'],
-     exclude:[...configDefaults.exclude,'tests/**/*.dom.test.tsx'],
+     exclude:[...configDefaults.exclude,'tests/**/*.dom.test.tsx','tests/qr-model.exhaustive.test.ts',...(includeDocsConfig?[]:['tests/docs-site-config.test.ts'])],
     },
    },
    {

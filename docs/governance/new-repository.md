@@ -6,29 +6,27 @@ Issue #36. These steps adopt HIG in a new or existing Bloxwap repository without
 
 Add or update the repository's row in `planning/adoption.json` (a PR to bloxwap/hig) with one of these applicability values:
 
-| Applicability | Install | Never add |
+| Applicability | Entries to use | Avoid |
 | --- | --- | --- |
-| Product runtime UI (web) | `@bloxwap/hig/tokens`, `-contracts`, `-react`; `@bloxwap/font`; `-chart` with `@bloxwap/chart` only for `PriceChart` (#96) | Copied component folders or token CSS |
-| Product runtime UI (React Native) | `@bloxwap/hig/tokens`, `-contracts`, `-native`, `-native-fonts`; optional `-feedback` plus Expo peers | DOM renderer imports, font binaries outside the manifest |
-| Docs or marketing site | `@bloxwap/hig/tokens`, `-react` (CSS and the controls in use); `@bloxwap/font`; `-og-fonts` as a build-time dev dependency for OG cards only | A local `.btn` layer, a palette copy, `vendor/hig`, `-native-fonts` for OG cards |
-| Brand or content only | Nothing at runtime; follow the principles, content and brand chapters | React, RN or audio dependencies |
-| No UI | Nothing; README and content conventions only | Any HIG runtime dependency |
+| Product runtime UI (web) | `@bloxwap/hig/react/<component>`, token and component CSS, `@bloxwap/font` and the chart entry when needed | Copied component folders or token CSS |
+| Product runtime UI (React Native) | `@bloxwap/hig/native/<component>`, `@bloxwap/hig/native-fonts` and optional feedback with its Expo peers | DOM imports and fonts outside the manifest |
+| Docs or marketing site | Web entries and `@bloxwap/hig/og-fonts` for Open Graph cards | Duplicated buttons, palettes and vendored HIG sources |
+| Brand or content only | Follow the principles, content and brand chapters | Runtime dependencies |
+| No UI | Follow README and content conventions | Runtime dependencies |
 
 ## 2. Install versioned packages
 
-Install the required packages at the same exact published version. For a web consumer:
+HIG ships as one package. Install it with the required chart peer and pin the resolved versions in the host.
 
 ```sh
-npm install --save-exact @bloxwap/hig-contracts@0.1.2 @bloxwap/hig-tokens@0.1.2 @bloxwap/hig-react@0.1.2
+npm install --save-exact @bloxwap/hig @bloxwap/chart
 ```
 
-Native consumers install `@bloxwap/hig-native` and `@bloxwap/hig-native-fonts` instead of the DOM renderer; add feedback only where needed and satisfy the supported profile's peers. Keep all HIG dependencies and overrides aligned. Commit the lockfile and record the release, source commit and exact registry integrity values in the owning evidence manifest.
+Follow the [installation guide](../installation.md) for platform peers, icons, fonts and styles. Import the entries your app uses. Commit the lockfile and record the release, source commit and registry integrity values in the owning evidence manifest.
 
-Building candidates requires `npm run generate:fonts` with Python packages `fonttools[woff]==4.61.1` and `brotli==1.2.1`. Registry consumers use the packaged fonts without generating them.
+Published packages include the fonts. If you build a candidate from source, install `fonttools[woff]==4.61.1` and `brotli==1.2.1` before running `bun run generate:fonts`.
 
-For unpublished changes only, follow the [release dry-run procedure](release.md) and consume its exact packed candidate archives. Never copy `packages/*/src`, `dist` folders, token CSS, palettes, fonts or feedback engines. Replace candidate `file:` dependencies with registry versions and remove obsolete archives when adopting a published release. Retain provenance manifests and historical validation records.
-
-Then follow the installation chapter for your platform: import `@bloxwap/hig/tokens/css` and `@bloxwap/hig/react/css` once (add `@bloxwap/hig/react/css/base` first only when HIG owns the whole page), use per-component imports, load fonts through `@bloxwap/font`, and on native register fonts from the HIG font manifest.
+For unpublished changes, use the exact tarball from the [release dry run](release.md). Replace the candidate `file:` dependency with the registry version when you adopt a published release. Retain provenance and historical validation records.
 
 ## 3. Add the scoped drift check to CI
 

@@ -19,7 +19,7 @@ it('draws the newest lines over its parent without taking touches',()=>{
   expect(feed.props.pointerEvents).toBe('none');expect(feed.props.style.position).toBe('absolute');
   const avatars=root.root.findAllByType(AvatarFrame);
   expect(avatars.map(node=>node.props.name)).toEqual(['user2','user3','user4','user5','user6']);
-  expect(rows(root).map(row=>[row.props.message.id,row.props.opacity])).toEqual([['2',0],['3',.25],['4',.5],['5',.75],['6',1]]);
+  expect(rows(root).map(row=>[row.props.message.id,row.props.opacity])).toEqual([['2',0],['3',.7],['4',.8],['5',.9],['6',1]]);
   expect(root.root.findAll(node=>node.props.accessibilityElementsHidden===true&&node.props.importantForAccessibility==='no-hide-descendants').length).toBeGreaterThan(0);
   expect(feed.props.style.overflow).toBe('hidden');
   expect(avatars[4].props.source).toEqual({uri:'https://example.org/six.png'});
@@ -44,7 +44,7 @@ it('draws a named platform as a symbol on the photo, X in the text colour, and f
   expect(symbol('X').props.style).toMatchObject({backgroundColor:theme.text});
   expect(symbol('X').findByType(Path).props.fill).toBe(theme.background);
   expect(root.root.findAllByType(AvatarFrame).map(node=>node.props.size)).toEqual([40,40,40]);
-  expect(rows(root).map(row=>row.props.opacity)).toEqual([.333,.667,1]);
+  expect(rows(root).map(row=>row.props.opacity)).toEqual([.733,.867,1]);
  }finally{act(()=>root.unmount());}
 });
 it('cuts each message to one line',()=>{
@@ -65,11 +65,11 @@ it('fades a line out after twelve seconds and then drops it',()=>{
  try{
   act(()=>{jest.advanceTimersByTime(8000);});
   act(()=>root.update(block([one,two])));
-  expect(rows(root).map(row=>[row.props.message.id,row.props.opacity])).toEqual([['1',.5],['2',1]]);
+  expect(rows(root).map(row=>[row.props.message.id,row.props.opacity])).toEqual([['1',.8],['2',1]]);
   // The new line pushes the list up from one row lower, and fades in while the older line steps down.
   const push=requests.filter(request=>request.config.toValue===0&&request.config.duration===320);
   expect(push).toHaveLength(1);expect(push[0].config).toMatchObject({useNativeDriver:true,isInteraction:false});
-  expect(requests.filter(request=>request.config.duration===320).map(request=>request.config.toValue)).toEqual(expect.arrayContaining([1,.5]));
+  expect(requests.filter(request=>request.config.duration===320).map(request=>request.config.toValue)).toEqual(expect.arrayContaining([1,.8]));
   requests.length=0;
   act(()=>{jest.advanceTimersByTime(4000);});
   expect(requests.map(request=>[request.config.toValue,request.config.duration])).toEqual([[0,640]]);

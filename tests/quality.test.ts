@@ -1,5 +1,5 @@
 import {it,expect} from 'vitest';
-import {mkdtempSync,mkdirSync,writeFileSync,readFileSync,cpSync,rmSync,symlinkSync,readdirSync} from 'node:fs';
+import {mkdtempSync,mkdirSync,writeFileSync,readFileSync,readdirSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {spawnSync} from 'node:child_process';
 import {join,resolve} from 'node:path';
@@ -7,6 +7,9 @@ import {join,resolve} from 'node:path';
 import {checkExports,assertBudget,checkPlatformImports,checkChartBoundary,checkContractImports} from '../scripts/quality.mjs';
 // @ts-expect-error Executable anti-drift gate.
 import {driftViolations} from '../scripts/drift.mjs';
+import * as swapBlockModule from '../packages/hig/react/src/blocks/swap-block';
+import * as pickersModule from '../packages/hig/react/src/blocks/pickers';
+import * as blocksAggregateModule from '../packages/hig/react/src/blocks';
 it('fails invalid package exports',()=>{const directory=mkdtempSync(join(tmpdir(),'hig-invalid-export-'));writeFileSync(join(directory,'package.json'),JSON.stringify({name:'invalid',exports:{'.':'./missing.js'}}));expect(()=>checkExports(directory)).toThrow('Invalid export');});
 it('fails a deliberate budget regression',()=>{expect(()=>assertBudget('button',101,100)).toThrow('Budget regression');expect(()=>assertBudget('button',100,100)).not.toThrow();});
 it('fails cross-platform imports instead of silently skipping native checks',()=>{const directory=mkdtempSync(join(tmpdir(),'hig-invalid-platform-'));mkdirSync(join(directory,'dist'));writeFileSync(join(directory,'dist','button.js'),"import {View} from 'react-native';");expect(()=>checkPlatformImports(directory,'web')).toThrow('Invalid web platform import');});
@@ -35,67 +38,16 @@ it('the chart boundary gate rejects an optional or missing @bloxwap/chart peer a
  expect(()=>checkChartBoundary(leaked)).toThrow('react dist/chart.js imports @bloxwap/chart');
 });
 
-// Exercise the exact post-build CI gate in isolated repositories. Tiny public
-// declarations keep this independent of a prior package build.
-it.each(['chapter', 'examples'])('post-build drift gate rejects stale %s outputs (#172)', (source) => {
- const directory=mkdtempSync(join(tmpdir(),'hig-generated-drift-'));
- const run=(command:string,args:string[])=>spawnSync(command,args,{cwd:directory,encoding:'utf8'});
- const node=(script:string)=>run(process.execPath,[`scripts/${script}.mjs`]);
- try {
-  for(const path of ['scripts','docs','planning','package.json','.gitignore','apps/docs/src/component-groups.json','apps/docs/site-config.mjs']) {
-   const target=join(directory,path);mkdirSync(resolve(target,'..'),{recursive:true});cpSync(path,target,{recursive:true});
-  }
-  symlinkSync(resolve('node_modules'),join(directory,'node_modules'),'dir');
-  mkdirSync(join(directory,'packages/hig'),{recursive:true});
-  writeFileSync(join(directory,'packages/hig/package.json'),JSON.stringify({exports:{}}));
-  for(const platform of ['react','native','chart']) {
-   const dist=join(directory,`packages/hig/${platform}/dist`);mkdirSync(dist,{recursive:true});
-   writeFileSync(join(dist,'index.d.ts'),'export declare const Text: unknown;');
-  }
-  const generate=()=>{
-   for(const script of ['generate-examples','generate-docs']) {
-    const result=node(script);expect(result.stderr).toBe('');expect(result.status).toBe(0);
-   }
-  };
-  generate();
-  expect(run('git',['init']).status).toBe(0);
-  expect(run('git',['add','.']).status).toBe(0);
-  expect(run('git',['-c','user.name=Drift test','-c','user.email=drift@example.invalid','-c','commit.gpgsign=false','commit','-m','Generated baseline']).status).toBe(0);
-  expect(node('check-generated-drift').status).toBe(0);
-  if(source==='chapter') {
-   const chapter=join(directory,'docs/installation.md');
-   writeFileSync(chapter,readFileSync(chapter,'utf8')+'\nA deliberately changed chapter.\n');
-  } else {
-   const path=join(directory,'planning/examples.json');const manifest=JSON.parse(readFileSync(path,'utf8'));
-   manifest.examples[0].web='<C.Text>Deliberately changed example</C.Text>';
-   writeFileSync(path,JSON.stringify(manifest,null,2)+'\n');
-  }
-  generate(); // npm run check also overwrites the stale committed artifacts.
-  const stale=node('check-generated-drift');
-  expect(stale.status).toBe(1);expect(stale.stderr).toContain('Stale generated artifacts');
-  expect(stale.stderr).toContain(source==='chapter'?'apps/docs/public/markdown/installation.md':'apps/docs/src/example-groups/');
-  expect(run('git',['add','.']).status).toBe(0);
-  // Staging regenerated files alone must not hide a difference from the commit.
-  expect(node('check-generated-drift').status).toBe(1);
-  expect(run('git',['reset','--hard','HEAD']).status).toBe(0);
-  generate();expect(node('check-generated-drift').status).toBe(0);
-  const extra=join(directory,'apps/docs/public/markdown/new-chapter.md');
-  writeFileSync(extra,'New generated export');expect(node('check-generated-drift').status).toBe(1);
-  rmSync(extra);rmSync(join(directory,'apps/docs/public/catalog.json'));
-  expect(node('check-generated-drift').status).toBe(1);
- } finally {rmSync(directory,{recursive:true,force:true});}
-},30000);
 it('blocks entries exist for every block, and nothing is published under the earlier recipes name',()=>{
  const exportsMap=JSON.parse(readFileSync('packages/hig/package.json','utf8')).exports as Record<string,unknown>;
  expect(Object.keys(exportsMap).filter(key=>key.includes('/recipes'))).toEqual([]);
  for(const key of ['./react/blocks/account-block','./react/blocks/token-action-block','./react/blocks/manage-position-block','./react/blocks/trade-history-list-block','./react/blocks/trade-history-detail-block','./react/blocks/target-block','./native/target-block','./react/blocks/position-block','./native/position-block','./react/blocks/profile-block','./native/profile-block','./react/blocks/assets-block','./native/assets-block','./react/blocks/confirm-block','./native/confirm-block','./react/blocks/preset-picker-block','./native/preset-picker-block','./react/blocks/reward-block','./native/reward-block','./react/blocks/sound-haptics-block','./native/sound-haptics-block','./react/blocks/signals-block','./native/signals-block','./react/blocks/notifications-block','./native/notifications-block','./react/blocks/language-block','./native/language-block','./react/blocks/screen-header','./native/screen-header'])expect(exportsMap[key],key).toBeDefined();
 });
-it('publishes each renamed block under its one name and path: the superseded names and paths are gone',async()=>{
+it('publishes each renamed block under its one name and path: the superseded names and paths are gone',()=>{
  const manifest=JSON.parse(readFileSync('packages/hig/package.json','utf8'));const exportsMap=manifest.exports as Record<string,unknown>;
  for(const key of ['./react/blocks/swap-panel-block','./react/blocks/swap-panel','./native/gesture-sheet-next','./react/wallet-address-core'])expect(exportsMap[key],key).toBeUndefined();
  for(const key of ['./react/blocks/swap-block','./native/gesture-sheet','./react/wallet-address'])expect(exportsMap[key],key).toBeDefined();
- const web=await import('../packages/hig/react/src/blocks/swap-block'),pickers=await import('../packages/hig/react/src/blocks/pickers'),aggregate=await import('../packages/hig/react/src/blocks');
- for(const name of ['SwapPanelBlock','SwapPanel','FromPicker','ToPicker'])for(const entry of [web,pickers,aggregate])expect(name in entry,name).toBe(false);
+ for(const name of ['SwapPanelBlock','SwapPanel','FromPicker','ToPicker'])for(const entry of [swapBlockModule,pickersModule,blocksAggregateModule])expect(name in entry,name).toBe(false);
  // Nothing in the package is marked deprecated: a superseded name is removed, not carried.
  const sources=['react','native','chart','contracts','feedback','tokens'].flatMap(entry=>readdirSync(`packages/hig/${entry}/src`,{recursive:true}).map(String).filter(file=>/\.tsx?$/.test(file)).map(file=>`packages/hig/${entry}/src/${file}`));
  expect(sources.filter(file=>readFileSync(file,'utf8').includes('@deprecated'))).toEqual([]);

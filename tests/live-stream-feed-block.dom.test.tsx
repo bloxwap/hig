@@ -12,13 +12,13 @@ it('draws only the newest lines, oldest first and fading towards the top, each w
  const view=render(<LiveStreamFeedBlock label="Live chat" messages={many(6)}/>);
  const rows=()=>within(screen.getByRole('log',{name:'Live chat'})).getAllByRole('listitem');
  expect(rows().map(row=>row.textContent)).toEqual(['ususer3Twitchline 3','ususer4Kickline 4','ususer5Twitchline 5','ususer6Kickline 6']);
- expect(rows().map(row=>row.style.opacity)).toEqual(['0.25','0.5','0.75','1']);
+ expect(rows().map(row=>row.style.opacity)).toEqual(['0.7','0.8','0.9','1']);
  const pushed=view.container.querySelectorAll('li');
  expect(pushed).toHaveLength(5);expect([pushed[0].textContent,pushed[0].style.opacity,pushed[0].getAttribute('aria-hidden')]).toEqual(['ususer2Kickline 2','0','true']);
  expect(rows()[3].querySelector('.hig-live-feed-text')?.textContent).toBe('line 6');
  view.rerender(<LiveStreamFeedBlock label="Live chat" messages={many(7)} maxVisible={2}/>);
  expect(rows().map(row=>within(row).getByText(/^line/).textContent)).toEqual(['line 6','line 7']);
- expect(rows().map(row=>row.style.opacity)).toEqual(['0.5','1']);
+ expect(rows().map(row=>row.style.opacity)).toEqual(['0.8','1']);
  view.rerender(<LiveStreamFeedBlock label="Live chat" messages={[]}/>);
  expect(within(screen.getByRole('log')).queryAllByRole('listitem')).toHaveLength(0);
 });
@@ -30,6 +30,7 @@ it('keeps a usable line count and a visible oldest line',()=>{
  expect([feedLineOpacity(0,1),feedLineOpacity(0,0)]).toEqual([1,0]);
  for(const bad of [0,-1,1.5,Number.NaN,undefined])expect(feedLines(many(9),bad).length).toBe(4);
  expect(feedLines(many(2),5).length).toBe(2);
+ expect(feedLineOpacity(0,100)).toBeGreaterThan(.6);
 });
 it('fades a line out once it has been up for twelve seconds, then drops it, each line on its own clock',()=>{
  vi.useFakeTimers();
@@ -37,8 +38,8 @@ it('fades a line out once it has been up for twelve seconds, then drops it, each
  const items=()=>Array.from(view.container.querySelectorAll('li')).map(row=>[row.querySelector('.hig-live-feed-text')?.textContent,row.style.opacity]);
  act(()=>{vi.advanceTimersByTime(8000);});
  view.rerender(<LiveStreamFeedBlock label="Live chat" messages={[line(1),line(2)]}/>);
- expect(items()).toEqual([['line 1','0.5'],['line 2','1']]);
- act(()=>{vi.advanceTimersByTime(3999);});expect(items()).toEqual([['line 1','0.5'],['line 2','1']]);
+ expect(items()).toEqual([['line 1','0.8'],['line 2','1']]);
+ act(()=>{vi.advanceTimersByTime(3999);});expect(items()).toEqual([['line 1','0.8'],['line 2','1']]);
  act(()=>{vi.advanceTimersByTime(1);});expect(items()).toEqual([['line 1','0'],['line 2','1']]);
  expect(within(screen.getByRole('log')).getAllByRole('listitem')).toHaveLength(1);
  act(()=>{vi.advanceTimersByTime(640);});expect(items()).toEqual([['line 2','1']]);
@@ -74,11 +75,11 @@ it('pushes the list up from under the bottom edge by the height of a new line, a
 });
 it('works out the frame: live lines by strength, the pushed line at nothing, and when to look again',()=>{
  const seen=new Map<string,number>();
- expect(feedFrame(many(2),seen,1000)).toEqual({lines:[{message:line(1),opacity:.5},{message:line(2),opacity:1}],next:13000});
+ expect(feedFrame(many(2),seen,1000)).toEqual({lines:[{message:line(1),opacity:.8},{message:line(2),opacity:1}],next:13000});
  const later=feedFrame(many(6),seen,5000);
- expect(later.lines.map(row=>[row.message.id,row.opacity])).toEqual([['2',0],['3',.25],['4',.5],['5',.75],['6',1]]);
+ expect(later.lines.map(row=>[row.message.id,row.opacity])).toEqual([['2',0],['3',.7],['4',.8],['5',.9],['6',1]]);
  expect(later.next).toBe(13000);expect([...seen.keys()]).toEqual(['2','3','4','5','6']);
- expect(feedFrame(many(6),seen,13000).lines.map(row=>[row.message.id,row.opacity])).toEqual([['2',0],['3',.25],['4',.5],['5',.75],['6',1]]);
+ expect(feedFrame(many(6),seen,13000).lines.map(row=>[row.message.id,row.opacity])).toEqual([['2',0],['3',.7],['4',.8],['5',.9],['6',1]]);
  expect(feedFrame(many(6),seen,13640).lines.map(row=>row.message.id)).toEqual(['3','4','5','6']);
  expect(feedFrame(many(6),seen,17640)).toEqual({lines:[],next:undefined});
 });

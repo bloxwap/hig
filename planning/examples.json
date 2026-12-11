@@ -3,11 +3,12 @@
   "examples": [
     {
       "name": "Button",
+      "description": "Start an action with a clear verb. Show progress while it runs and prevent duplicate submissions.",
       "slug": "button",
       "entry": "button",
       "family": "actions-surfaces",
-      "web": "<C.Button busy={busy} disabled={disabled}>Review order</C.Button>",
-      "native": "<C.Button busy={busy} disabled={disabled}>Review order</C.Button>",
+      "web": "<C.Button onClick={()=>setMessage('Ready for review')} busy={busy} disabled={disabled}>Review order</C.Button>",
+      "native": "<C.Button onPress={()=>setMessage('Ready for review')} busy={busy} disabled={disabled}>Review order</C.Button>",
       "nativeSupport": "renderer",
       "states": [
         "default",
@@ -19,11 +20,12 @@
     },
     {
       "name": "IconButton",
+      "description": "Use a familiar icon for a frequent action and give it a name that describes what it does.",
       "slug": "icon-button",
       "entry": "button",
       "family": "actions-surfaces",
-      "web": "<C.IconButton label='Confirm selection' busy={busy} disabled={disabled}><C.CheckIcon/></C.IconButton>",
-      "native": "<C.IconButton label='Confirm selection' busy={busy} disabled={disabled}><C.CheckIcon/></C.IconButton>",
+      "web": "<C.IconButton onClick={()=>setMessage('Selection confirmed')} label='Confirm selection' busy={busy} disabled={disabled}><C.CheckIcon/></C.IconButton>",
+      "native": "<C.IconButton onPress={()=>setMessage('Selection confirmed')} label='Confirm selection' busy={busy} disabled={disabled}><C.CheckIcon/></C.IconButton>",
       "nativeSupport": "renderer",
       "states": [
         "default",
@@ -35,6 +37,7 @@
     },
     {
       "name": "Link",
+      "description": "Take people to another page or resource with text that names the destination.",
       "slug": "link",
       "entry": "button",
       "family": "actions-surfaces",
@@ -49,6 +52,7 @@
     },
     {
       "name": "Text",
+      "description": "Set body copy, supporting details and captions in the appropriate type style.",
       "slug": "text",
       "entry": "surface",
       "family": "actions-surfaces",
@@ -70,6 +74,7 @@
     },
     {
       "name": "Heading",
+      "description": "Introduce a page or section with a title that describes the content below it.",
       "slug": "heading",
       "entry": "surface",
       "family": "actions-surfaces",
@@ -84,6 +89,7 @@
     },
     {
       "name": "Stack",
+      "description": "Group related items vertically with spacing that follows the current density.",
       "slug": "stack",
       "entry": "surface",
       "family": "actions-surfaces",
@@ -98,6 +104,7 @@
     },
     {
       "name": "Inline",
+      "description": "Place related items side by side and let them wrap when space runs out.",
       "slug": "inline",
       "entry": "surface",
       "family": "actions-surfaces",
@@ -112,6 +119,7 @@
     },
     {
       "name": "Surface",
+      "description": "Separate a group of controls or content from the surrounding page with a background fill.",
       "slug": "surface",
       "entry": "surface",
       "family": "actions-surfaces",
@@ -126,6 +134,7 @@
     },
     {
       "name": "Card",
+      "description": "Present a self-contained item, such as a balance and its supporting details.",
       "slug": "card",
       "entry": "surface",
       "family": "actions-surfaces",
@@ -140,6 +149,7 @@
     },
     {
       "name": "Separator",
+      "description": "Mark a boundary between adjacent groups when spacing alone is ambiguous.",
       "slug": "separator",
       "entry": "surface",
       "family": "actions-surfaces",
@@ -154,6 +164,7 @@
     },
     {
       "name": "Field",
+      "description": "Keep a control, its visible label, help and validation message together.",
       "slug": "field",
       "entry": "field",
       "family": "fields",
@@ -169,6 +180,7 @@
     },
     {
       "name": "Label",
+      "description": "Give a form control a persistent name that stays visible as people type.",
       "slug": "label",
       "entry": "field",
       "family": "fields",
@@ -183,11 +195,12 @@
     },
     {
       "name": "Input",
+      "description": "Collect a single line of text. Choose an input mode that suits the expected value.",
       "slug": "input",
       "entry": "field",
       "family": "fields",
-      "web": "<C.Field label='Asset search' error={error}><C.Input value={amount} onChange={e=>setAmount(e.target.value)} disabled={disabled}/></C.Field>",
-      "native": "<C.Field label='Asset search' error={error}><C.Input value={amount} onChangeText={setAmount} editable={!disabled}/></C.Field>",
+      "web": "<C.Field label='Asset search' error={error}><C.Input value={query} onChange={e=>setQuery(e.target.value)} disabled={disabled}/></C.Field>",
+      "native": "<C.Field label='Asset search' error={error}><C.Input value={query} onChangeText={setQuery} editable={!disabled}/></C.Field>",
       "nativeSupport": "renderer",
       "states": [
         "default",
@@ -199,11 +212,12 @@
     },
     {
       "name": "TextArea",
+      "description": "Collect a note or other free-form text that may span several lines.",
       "slug": "text-area",
       "entry": "field",
       "family": "fields",
-      "web": "<C.Field label='Note' description='Optional, kept by the host'><C.TextArea value={amount} onChange={e=>setAmount(e.target.value)} disabled={disabled}/></C.Field>",
-      "native": "<C.Field label='Note' description='Optional, kept by the host'><C.TextArea value={amount} onChangeText={setAmount} editable={!disabled}/></C.Field>",
+      "web": "<C.Field label='Note' description='Optional'><C.TextArea value={note} onChange={e=>setNote(e.target.value)} disabled={disabled}/></C.Field>",
+      "native": "<C.Field label='Note' description='Optional'><C.TextArea value={note} onChangeText={setNote} editable={!disabled}/></C.Field>",
       "nativeSupport": "renderer",
       "states": [
         "default",
@@ -214,11 +228,12 @@
     },
     {
       "name": "SearchInput",
+      "description": "Let people enter and clear a search query without leaving the current view.",
       "slug": "search-input",
       "entry": "field",
       "family": "fields",
-      "web": "<C.Field label='Search markets'><C.SearchInput value={amount} onChange={e=>setAmount(e.target.value)} disabled={disabled}/></C.Field>",
-      "native": "<C.Field label='Search markets'><C.SearchInput value={amount} onChangeText={setAmount} editable={!disabled}/></C.Field>",
+      "web": "<C.Field label='Search markets'><C.SearchInput value={query} onChange={e=>setQuery(e.target.value)} disabled={disabled}/></C.Field>",
+      "native": "<C.Field label='Search markets'><C.SearchInput value={query} onChangeText={setQuery} editable={!disabled}/></C.Field>",
       "nativeSupport": "renderer",
       "states": [
         "default",
@@ -229,13 +244,14 @@
       "feedback": "accepted intent only; outcomes supplied by host; live updates silent",
       "variants": {
         "clear": {
-          "web": "<C.Field label='Search markets'><C.SearchInput value={amount} onChange={e=>setAmount(e.target.value)} onClear={()=>setAmount('')}/></C.Field>",
-          "native": "<C.Field label='Search markets'><C.SearchInput value={amount} onChangeText={setAmount} onClear={()=>setAmount('')}/></C.Field>"
+          "web": "<C.Field label='Search markets'><C.SearchInput value={query} onChange={e=>setQuery(e.target.value)} onClear={()=>setQuery('')}/></C.Field>",
+          "native": "<C.Field label='Search markets'><C.SearchInput value={query} onChangeText={setQuery} onClear={()=>setQuery('')}/></C.Field>"
         }
       }
     },
     {
       "name": "Checkbox",
+      "description": "Let people opt into an independent choice or select several items from a set.",
       "slug": "checkbox",
       "entry": "selection",
       "family": "selection",
@@ -251,6 +267,7 @@
     },
     {
       "name": "Switch",
+      "description": "Turn a setting on or off immediately and keep its label stable in both states.",
       "slug": "switch",
       "entry": "selection",
       "family": "selection",
@@ -266,6 +283,7 @@
     },
     {
       "name": "RadioGroup",
+      "description": "Show mutually exclusive choices together, with room for longer labels and descriptions.",
       "slug": "radio-group",
       "entry": "selection",
       "family": "selection",
@@ -281,6 +299,7 @@
     },
     {
       "name": "SegmentedControl",
+      "description": "Switch between a few closely related options with short labels.",
       "slug": "segmented-control",
       "entry": "selection",
       "family": "selection",
@@ -303,6 +322,7 @@
     },
     {
       "name": "Filter",
+      "description": "Narrow a list with selectable chips while keeping the active filter visible.",
       "slug": "filter",
       "entry": "selection",
       "family": "selection",
@@ -318,6 +338,7 @@
     },
     {
       "name": "PresetGroup",
+      "description": "Offer common amounts or settings as a grid of quick choices.",
       "slug": "preset-group",
       "entry": "selection",
       "family": "selection",
@@ -341,6 +362,7 @@
     },
     {
       "name": "Select",
+      "description": "Choose one value from a list when showing every option would take too much space.",
       "slug": "select",
       "entry": "selection",
       "family": "selection",
@@ -356,6 +378,7 @@
     },
     {
       "name": "Slider",
+      "description": "Adjust a value within a range. Provide a visible label and a way to change it without dragging.",
       "slug": "slider",
       "entry": "selection",
       "family": "selection",
@@ -371,6 +394,7 @@
     },
     {
       "name": "Dialog",
+      "description": "Pause the current task for a short decision and return focus to the opener on dismissal.",
       "slug": "dialog",
       "entry": "overlay",
       "family": "overlays",
@@ -385,6 +409,7 @@
     },
     {
       "name": "AlertDialog",
+      "description": "Ask for confirmation before an irreversible action. Name the consequence and offer a way to cancel.",
       "slug": "alert-dialog",
       "entry": "overlay",
       "family": "overlays",
@@ -399,6 +424,7 @@
     },
     {
       "name": "Sheet",
+      "description": "Show details or a short task over the current screen with a visible way to close it.",
       "slug": "sheet",
       "entry": "overlay",
       "family": "overlays",
@@ -413,6 +439,7 @@
     },
     {
       "name": "GestureSheet",
+      "description": "Let people drag a sheet between heights while keeping a button and keyboard path to dismiss it.",
       "added": "0.8.0",
       "slug": "gesture-sheet",
       "entry": "gesture-sheet",
@@ -435,6 +462,7 @@
     },
     {
       "name": "Menu",
+      "description": "Group actions for the current item behind a single labeled trigger.",
       "slug": "menu",
       "entry": "overlay",
       "family": "overlays",
@@ -449,6 +477,7 @@
     },
     {
       "name": "Popover",
+      "description": "Show brief contextual content next to its trigger. Keep essential instructions available on touch.",
       "slug": "popover",
       "entry": "overlay",
       "family": "overlays",
@@ -463,6 +492,7 @@
     },
     {
       "name": "Tooltip",
+      "description": "Explain a control on hover or focus. Keep the control understandable without the tooltip.",
       "slug": "tooltip",
       "entry": "overlay",
       "family": "overlays",
@@ -477,6 +507,7 @@
     },
     {
       "name": "Tabs",
+      "description": "Switch between related panels in place, with one active panel at a time.",
       "slug": "tabs",
       "entry": "navigation",
       "family": "navigation",
@@ -491,6 +522,7 @@
     },
     {
       "name": "Accordion",
+      "description": "Reveal optional details under a heading that describes what will open.",
       "slug": "accordion",
       "entry": "navigation",
       "family": "navigation",
@@ -505,6 +537,7 @@
     },
     {
       "name": "Breadcrumb",
+      "description": "Show the current location in a hierarchy and link back to parent pages.",
       "slug": "breadcrumb",
       "entry": "navigation",
       "family": "navigation",
@@ -519,6 +552,7 @@
     },
     {
       "name": "Navigation",
+      "description": "Connect related destinations and identify the current one.",
       "slug": "navigation",
       "entry": "navigation",
       "family": "navigation",
@@ -533,6 +567,7 @@
     },
     {
       "name": "Pagination",
+      "description": "Move through a long set of results one page at a time.",
       "slug": "pagination",
       "entry": "navigation",
       "family": "navigation",
@@ -547,11 +582,12 @@
     },
     {
       "name": "Search",
+      "description": "Pair an editable query with selectable results and a clear empty state.",
       "slug": "search",
       "entry": "navigation",
       "family": "navigation",
-      "web": "<C.Search query={amount} onQueryChange={setAmount} results={empty?[]:[{id:'btc',label:'Bitcoin (BTC)',onSelect:()=>setMessage('Bitcoin selected')}]} error={error}/>",
-      "native": "<C.Search query={amount} onQueryChange={setAmount} results={empty?[]:[{id:'btc',label:'Bitcoin (BTC)',onSelect:()=>setMessage('Bitcoin selected')}]} error={error}/>",
+      "web": "<C.Search query={query} onQueryChange={next=>{setQuery(next);setMessage('')}} results={empty?[]:[{id:'btc',label:'Bitcoin (BTC)',onSelect:()=>setMessage('Bitcoin selected')},{id:'eth',label:'Ethereum (ETH)',onSelect:()=>setMessage('Ethereum selected')}].filter(item=>item.label.toLowerCase().includes(query.trim().toLowerCase()))} error={error}/>",
+      "native": "<C.Search query={query} onQueryChange={next=>{setQuery(next);setMessage('')}} results={empty?[]:[{id:'btc',label:'Bitcoin (BTC)',onSelect:()=>setMessage('Bitcoin selected')},{id:'eth',label:'Ethereum (ETH)',onSelect:()=>setMessage('Ethereum selected')}].filter(item=>item.label.toLowerCase().includes(query.trim().toLowerCase()))} error={error}/>",
       "nativeSupport": "renderer",
       "states": [
         "default",
@@ -563,6 +599,7 @@
     },
     {
       "name": "ListGroup",
+      "description": "Group related rows under a shared heading, such as a section of settings.",
       "slug": "list-group",
       "entry": "list-group",
       "family": "navigation",
@@ -589,6 +626,7 @@
     },
     {
       "name": "ListRow",
+      "description": "Present a single item as information, a destination or a setting with one clear interaction.",
       "slug": "list-row",
       "entry": "list-group",
       "family": "navigation",
@@ -627,6 +665,7 @@
     },
     {
       "name": "Badge",
+      "description": "Mark a short status or category beside the item it describes.",
       "slug": "badge",
       "entry": "status",
       "family": "status",
@@ -641,11 +680,12 @@
     },
     {
       "name": "Alert",
+      "description": "Keep an important message and any recovery action visible in the current task.",
       "slug": "alert",
       "entry": "status",
       "family": "status",
-      "web": "<C.Alert title={error?'Data unavailable':'Sample status'} severity={error?'error':'info'} action={<C.Button intent='secondary' onClick={()=>setMessage('Retry requested')}>Retry</C.Button>}><C.Text>{error??'Essential state stays visible with feedback off.'}</C.Text></C.Alert>",
-      "native": "<C.Alert title={error?'Data unavailable':'Sample status'} severity={error?'error':'info'} action={<C.Button intent='secondary' onPress={()=>setMessage('Retry requested')}>Retry</C.Button>}><C.Text>{error??'Essential state stays visible with feedback off.'}</C.Text></C.Alert>",
+      "web": "<C.Alert title={error?'Prices unavailable':'Market prices'} severity={error?'error':'info'} action={error&&<C.Button intent='secondary' onClick={()=>setMessage('Retry requested')}>Retry</C.Button>}><C.Text>{error??'Prices update as new trades arrive.'}</C.Text></C.Alert>",
+      "native": "<C.Alert title={error?'Prices unavailable':'Market prices'} severity={error?'error':'info'} action={error&&<C.Button intent='secondary' onPress={()=>setMessage('Retry requested')}>Retry</C.Button>}><C.Text>{error??'Prices update as new trades arrive.'}</C.Text></C.Alert>",
       "nativeSupport": "renderer",
       "states": [
         "default",
@@ -656,6 +696,7 @@
     },
     {
       "name": "InlineNotice",
+      "description": "Explain a condition beside the content it affects, such as a transfer delay.",
       "added": "0.10.0",
       "slug": "inline-notice",
       "entry": "status",
@@ -688,6 +729,7 @@
     },
     {
       "name": "Callout",
+      "description": "Draw attention to a tip or warning within a longer explanation.",
       "slug": "callout",
       "entry": "status",
       "family": "status",
@@ -702,6 +744,7 @@
     },
     {
       "name": "Toast",
+      "description": "Display a set of dismissible notices when the host controls their contents and lifecycle.",
       "slug": "toast",
       "entry": "status",
       "family": "status",
@@ -716,6 +759,7 @@
     },
     {
       "name": "Toaster",
+      "description": "Mount a shared host for temporary notifications raised by the toast API.",
       "slug": "toaster",
       "entry": "toast",
       "family": "status",
@@ -737,6 +781,7 @@
     },
     {
       "name": "Progress",
+      "description": "Show how much work is complete, or an indeterminate state when the total is unknown.",
       "slug": "progress",
       "entry": "status",
       "family": "status",
@@ -752,6 +797,7 @@
     },
     {
       "name": "Spinner",
+      "description": "Indicate ongoing work with a short accessible label that names the task.",
       "slug": "spinner",
       "entry": "status",
       "family": "status",
@@ -766,6 +812,7 @@
     },
     {
       "name": "Skeleton",
+      "description": "Reserve the shape of content while it loads and describe what is coming.",
       "slug": "skeleton",
       "entry": "status",
       "family": "status",
@@ -780,6 +827,7 @@
     },
     {
       "name": "EmptyState",
+      "description": "Explain why a view has no items and what the person can do next.",
       "slug": "empty-state",
       "entry": "status",
       "family": "status",
@@ -794,6 +842,7 @@
     },
     {
       "name": "Avatar",
+      "description": "Identify a person, account or asset with an image and a recognizable fallback.",
       "slug": "avatar",
       "entry": "avatar",
       "family": "status",
@@ -820,6 +869,7 @@
     },
     {
       "name": "StatusIndicator",
+      "description": "Pair a compact visual signal with a readable description of the current status.",
       "slug": "status-indicator",
       "entry": "status",
       "family": "status",
@@ -835,6 +885,7 @@
     },
     {
       "name": "Confetti",
+      "description": "Celebrate a completed action while keeping the result readable with motion turned off.",
       "slug": "confetti",
       "entry": "confetti",
       "family": "status",
@@ -850,6 +901,7 @@
     },
     {
       "name": "NumberReadout",
+      "description": "Format a numeric value for the current locale and distinguish missing or stale data from zero.",
       "slug": "number-readout",
       "entry": "data",
       "family": "financial-data",
@@ -866,6 +918,7 @@
     },
     {
       "name": "NumberFlow",
+      "description": "Animate changed digits while keeping a single readable value for assistive technology.",
       "slug": "number-flow",
       "entry": "animated-number",
       "family": "financial-data",
@@ -900,6 +953,7 @@
     },
     {
       "name": "Usd",
+      "description": "Display a US dollar amount with localized currency formatting.",
       "slug": "usd",
       "entry": "data",
       "family": "financial-data",
@@ -916,6 +970,7 @@
     },
     {
       "name": "Percent",
+      "description": "Display a value in percentage points. Pass 2.5 to show 2.5%.",
       "slug": "percent",
       "entry": "data",
       "family": "financial-data",
@@ -931,6 +986,7 @@
     },
     {
       "name": "Metric",
+      "description": "Pair a value with a label that explains what it measures.",
       "slug": "metric",
       "entry": "data",
       "family": "financial-data",
@@ -945,6 +1001,7 @@
     },
     {
       "name": "Stat",
+      "description": "Highlight a summary figure such as the change in account value over a day.",
       "slug": "stat",
       "entry": "data",
       "family": "financial-data",
@@ -959,6 +1016,7 @@
     },
     {
       "name": "List",
+      "description": "Render a collection with stable item identities and a consistent row layout.",
       "slug": "list",
       "entry": "data",
       "family": "financial-data",
@@ -974,6 +1032,7 @@
     },
     {
       "name": "Row",
+      "description": "Align related details, such as an asset name and its current price.",
       "slug": "row",
       "entry": "data",
       "family": "financial-data",
@@ -988,6 +1047,7 @@
     },
     {
       "name": "Table",
+      "description": "Compare values across rows and columns with a caption and clear headers.",
       "slug": "table",
       "entry": "data",
       "family": "financial-data",
@@ -1003,6 +1063,7 @@
     },
     {
       "name": "WalletAddress",
+      "description": "Show a wallet address for verification and offer a way to copy the full value.",
       "slug": "wallet-address",
       "entry": "wallet-address",
       "family": "financial-data",
@@ -1049,6 +1110,7 @@
     },
     {
       "name": "QRCode",
+      "description": "Encode a value for scanning and provide an accessible label or a nearby text equivalent.",
       "slug": "qr-code",
       "entry": "qr-code",
       "family": "financial-data",
@@ -1076,6 +1138,7 @@
     },
     {
       "name": "BarMark",
+      "description": "Show how each item contributes to a total with a segmented bar and a readable legend.",
       "slug": "bar-mark",
       "entry": "bar-mark",
       "family": "financial-data",
@@ -1107,6 +1170,7 @@
     },
     {
       "name": "BarPnl",
+      "description": "Compare entry, mark and liquidation prices for a position with labeled values.",
       "slug": "bar-pnl",
       "entry": "bar-pnl",
       "family": "financial-data",
@@ -1143,6 +1207,7 @@
     },
     {
       "name": "AssetBalanceRow",
+      "description": "Show the identity, quantity and current value of one holding in a balance list.",
       "slug": "asset-balance-row",
       "entry": "asset-balance-row",
       "family": "financial-data",
@@ -1174,6 +1239,7 @@
     },
     {
       "name": "AddressLockup",
+      "description": "Lay out a full address for visual verification in a horizontal or vertical space.",
       "slug": "address-lockup",
       "entry": "data",
       "family": "financial-data",
@@ -1215,6 +1281,7 @@
     },
     {
       "name": "BrandMark",
+      "description": "Display the Bloxwap mark in its original colors and proportions.",
       "slug": "brand-mark",
       "entry": "brand",
       "family": "brand",
@@ -1229,11 +1296,12 @@
     },
     {
       "name": "CheckIcon",
+      "description": "Indicate a confirmed or selected state alongside a label that conveys the same meaning.",
       "slug": "check-icon",
       "entry": "brand",
       "family": "brand",
-      "web": "<C.IconButton label='Confirm selection'><C.CheckIcon/></C.IconButton>",
-      "native": "<C.IconButton label='Confirm selection'><C.CheckIcon/></C.IconButton>",
+      "web": "<C.IconButton onClick={()=>setMessage('Selection confirmed')} label='Confirm selection'><C.CheckIcon/></C.IconButton>",
+      "native": "<C.IconButton onPress={()=>setMessage('Selection confirmed')} label='Confirm selection'><C.CheckIcon/></C.IconButton>",
       "nativeSupport": "renderer",
       "states": [
         "default"
@@ -1243,6 +1311,7 @@
     },
     {
       "name": "HIGProvider",
+      "description": "Set shared defaults for density, locale, direction, color, motion and feedback within a component tree.",
       "slug": "h-i-g-provider",
       "entry": "provider",
       "family": "provider",
@@ -1257,6 +1326,7 @@
     },
     {
       "name": "MarketRow",
+      "description": "Show a market’s symbol, price and change together in a single row.",
       "slug": "market-row",
       "entry": "blocks",
       "family": "financial-data",
@@ -1284,6 +1354,7 @@
     },
     {
       "name": "AccountBlock",
+      "description": "Summarize an account balance and its holdings, with access to account actions.",
       "slug": "account-block",
       "entry": "blocks",
       "family": "blocks",
@@ -1320,6 +1391,7 @@
     },
     {
       "name": "ManagePositionBlock",
+      "description": "Review an open position and the actions available to manage it.",
       "slug": "manage-position-block",
       "entry": "blocks",
       "family": "blocks",
@@ -1356,6 +1428,7 @@
     },
     {
       "name": "TargetBlock",
+      "description": "Set a take-profit or stop-loss target and review the resulting price before submission.",
       "slug": "target-block",
       "entry": "blocks",
       "family": "blocks",
@@ -1382,6 +1455,7 @@
     },
     {
       "name": "PositionBlock",
+      "description": "Show the details and status of one position, with optional controls for managing it.",
       "slug": "position-block",
       "entry": "blocks",
       "family": "blocks",
@@ -1418,6 +1492,7 @@
     },
     {
       "name": "AssetsBlock",
+      "description": "Browse and filter available assets by category, market status or search term.",
       "slug": "assets-block",
       "entry": "blocks",
       "family": "blocks",
@@ -1441,6 +1516,7 @@
     },
     {
       "name": "ConfirmBlock",
+      "description": "Review a transfer’s amount, destination and fees before confirming or going back.",
       "slug": "confirm-block",
       "entry": "blocks",
       "family": "blocks",
@@ -1468,6 +1544,7 @@
     },
     {
       "name": "PresetPickerBlock",
+      "description": "Choose a preset amount or leverage level, with an optional custom value.",
       "slug": "preset-picker-block",
       "entry": "blocks",
       "family": "blocks",
@@ -1495,6 +1572,7 @@
     },
     {
       "name": "ProfileBlock",
+      "description": "Show account identity and the settings and actions available to the current user.",
       "slug": "profile-block",
       "entry": "blocks",
       "family": "blocks",
@@ -1526,6 +1604,7 @@
     },
     {
       "name": "ScreenHeader",
+      "description": "Give a screen or sheet a centered title, optional back navigation and a trailing action.",
       "slug": "screen-header",
       "entry": "blocks/screen-header",
       "family": "blocks",
@@ -1552,6 +1631,7 @@
     },
     {
       "name": "RewardBlock",
+      "description": "Present reward rules, leaderboard entries and the current participant’s standing.",
       "slug": "reward-block",
       "entry": "blocks",
       "family": "blocks",
@@ -1593,6 +1673,7 @@
     },
     {
       "name": "LiveStreamBlock",
+      "description": "Configure live streaming and related options such as chat.",
       "added": "0.11.0",
       "slug": "live-stream-block",
       "entry": "blocks",
@@ -1608,6 +1689,7 @@
     },
     {
       "name": "LiveStreamChatBlock",
+      "description": "Read messages from multiple streaming services in a single chat view.",
       "added": "0.11.0",
       "slug": "live-stream-chat-block",
       "entry": "blocks",
@@ -1623,12 +1705,13 @@
     },
     {
       "name": "LiveStreamFeedBlock",
+      "description": "Overlay a compact feed of recent messages on a live stream.",
       "added": "0.11.0",
       "slug": "live-stream-feed-block",
       "entry": "blocks",
       "family": "blocks",
-      "web": "<div style={{position:'relative',width:'100%',height:280}}><C.LiveStreamFeedBlock label='Live chat' messages={[{id:'1',username:'mira',source:'Twitch',platform:'twitch',text:'gm, what are we trading today?'},{id:'2',username:'okto',source:'Kick',platform:'kick',text:'Long or short on BTC? Funding just flipped negative and open interest keeps climbing, so someone is about to get squeezed.'},{id:'3',username:'sable',source:'YouTube',platform:'youtube',text:'First time here. This looks great.'},{id:'4',username:'vex',source:'𝕏',platform:'x',text:'That wick was wild'}]}/></div>",
-      "native": "<View style={{width:'100%',height:280}}><C.LiveStreamFeedBlock label='Live chat' messages={[{id:'1',username:'mira',source:'Twitch',platform:'twitch',text:'gm, what are we trading today?'},{id:'2',username:'okto',source:'Kick',platform:'kick',text:'Long or short on BTC? Funding just flipped negative and open interest keeps climbing, so someone is about to get squeezed.'},{id:'3',username:'sable',source:'YouTube',platform:'youtube',text:'First time here. This looks great.'},{id:'4',username:'vex',source:'𝕏',platform:'x',text:'That wick was wild'}]}/></View>",
+      "web": "<div style={{position:'relative',width:'100%',height:280}}><C.LiveStreamFeedBlock label='Live chat' lineDuration={Infinity} messages={[{id:'1',username:'mira',source:'Twitch',platform:'twitch',text:'gm, what are we trading today?'},{id:'2',username:'okto',source:'Kick',platform:'kick',text:'Long or short on BTC? Funding just flipped negative and open interest keeps climbing, so someone is about to get squeezed.'},{id:'3',username:'sable',source:'YouTube',platform:'youtube',text:'First time here. This looks great.'},{id:'4',username:'vex',source:'𝕏',platform:'x',text:'That wick was wild'}]}/></div>",
+      "native": "<View style={{width:'100%',height:280}}><C.LiveStreamFeedBlock label='Live chat' lineDuration={Infinity} messages={[{id:'1',username:'mira',source:'Twitch',platform:'twitch',text:'gm, what are we trading today?'},{id:'2',username:'okto',source:'Kick',platform:'kick',text:'Long or short on BTC? Funding just flipped negative and open interest keeps climbing, so someone is about to get squeezed.'},{id:'3',username:'sable',source:'YouTube',platform:'youtube',text:'First time here. This looks great.'},{id:'4',username:'vex',source:'𝕏',platform:'x',text:'That wick was wild'}]}/></View>",
       "nativeSupport": "renderer",
       "states": [
         "default"
@@ -1638,6 +1721,7 @@
     },
     {
       "name": "ReferralCodeBlock",
+      "description": "Show progress toward unlocking a referral code, then let people create and share it.",
       "added": "0.11.0",
       "slug": "referral-code-block",
       "entry": "blocks",
@@ -1675,6 +1759,7 @@
     },
     {
       "name": "SoundHapticsBlock",
+      "description": "Adjust sound and haptic preferences independently and preview the available feedback.",
       "slug": "sound-haptics-block",
       "entry": "blocks",
       "family": "blocks",
@@ -1701,6 +1786,7 @@
     },
     {
       "name": "ModalBlock",
+      "description": "Explore dialog compositions for onboarding, feature explanations and permission requests.",
       "slug": "modal-block",
       "entry": "overlay",
       "family": "blocks",
@@ -1767,6 +1853,7 @@
     },
     {
       "name": "FeedbackBlock",
+      "description": "Ask one optional question and let people respond with a single choice.",
       "slug": "feedback-block",
       "entry": "overlay",
       "family": "blocks",
@@ -1789,6 +1876,7 @@
     },
     {
       "name": "SignalBlock",
+      "description": "Summarize signal direction and agreement with a compact indicator and a text equivalent.",
       "added": "0.11.3",
       "slug": "signal-block",
       "entry": "blocks",
@@ -1826,6 +1914,7 @@
     },
     {
       "name": "SignalsBlock",
+      "description": "Explain and configure groups of signals, including options that are currently unavailable.",
       "slug": "signals-block",
       "entry": "blocks",
       "family": "blocks",
@@ -1847,6 +1936,7 @@
     },
     {
       "name": "NotificationsBlock",
+      "description": "Manage notification preferences and show which settings need attention.",
       "slug": "notifications-block",
       "entry": "blocks",
       "family": "blocks",
@@ -1873,6 +1963,7 @@
     },
     {
       "name": "TradeHistoryListBlock",
+      "description": "Browse completed trades and open a trade to inspect its result.",
       "slug": "trade-history-list-block",
       "entry": "blocks",
       "family": "blocks",
@@ -1909,6 +2000,7 @@
     },
     {
       "name": "TradeHistoryDetailBlock",
+      "description": "Review the prices, fees and outcome of a single completed trade.",
       "slug": "trade-history-detail-block",
       "entry": "blocks",
       "family": "blocks",
@@ -1935,6 +2027,7 @@
     },
     {
       "name": "TokenActionBlock",
+      "description": "Show a token balance and the actions available for that asset.",
       "slug": "token-action-block",
       "entry": "blocks",
       "family": "blocks",
@@ -1966,6 +2059,7 @@
     },
     {
       "name": "LoginBlock",
+      "description": "Choose a sign-in method, with quick access to the last method used.",
       "slug": "login-block",
       "entry": "blocks",
       "family": "blocks",
@@ -1981,6 +2075,7 @@
     },
     {
       "name": "DepositBlock",
+      "description": "Choose how to fund an account and open the relevant receiving details.",
       "slug": "deposit-block",
       "entry": "blocks",
       "family": "blocks",
@@ -1995,6 +2090,7 @@
     },
     {
       "name": "LanguageBlock",
+      "description": "Find and select a language using its local name and translation.",
       "slug": "language-block",
       "entry": "blocks",
       "family": "blocks",
@@ -2021,6 +2117,7 @@
     },
     {
       "name": "TradeEntry",
+      "description": "Enter an amount, check the available balance and continue to order review.",
       "slug": "trade-entry",
       "entry": "blocks",
       "family": "fields",
@@ -2037,6 +2134,7 @@
     },
     {
       "name": "SwapBlock",
+      "description": "Choose the source and destination of a transfer and review the quote and fees before continuing.",
       "slug": "swap-block",
       "entry": "blocks",
       "family": "blocks",
@@ -2098,6 +2196,7 @@
     },
     {
       "name": "FromPickerBlock",
+      "description": "Choose the wallet, network and asset to use as the source of a transfer.",
       "slug": "from-picker-block",
       "entry": "blocks",
       "family": "blocks",
@@ -2139,6 +2238,7 @@
     },
     {
       "name": "ToPickerBlock",
+      "description": "Choose a destination asset or enter the recipient’s address.",
       "slug": "to-picker-block",
       "entry": "blocks",
       "family": "blocks",
@@ -2170,11 +2270,12 @@
     },
     {
       "name": "InstallCommand",
+      "description": "Present a selectable installation command with a copy action and visible feedback.",
       "slug": "install-command",
       "entry": "blocks",
       "family": "actions-surfaces",
-      "web": "<C.InstallCommand command='npm install @bloxwap/hig@0.13.1' onCopy={()=>navigator.clipboard.writeText('npm install @bloxwap/hig@0.13.1')}/>",
-      "native": "<C.InstallCommand command='npm install @bloxwap/hig@0.13.1' onCopy={()=>{setMessage('Host clipboard adapter required');throw new Error('Host clipboard adapter required');}}/>",
+      "web": "<C.InstallCommand command='npm install @bloxwap/hig@0.13.2 @bloxwap/chart' onCopy={()=>navigator.clipboard.writeText('npm install @bloxwap/hig@0.13.2 @bloxwap/chart')}/>",
+      "native": "<C.InstallCommand command='npm install @bloxwap/hig@0.13.2 @bloxwap/chart' onCopy={()=>{setMessage('Host clipboard adapter required');throw new Error('Host clipboard adapter required');}}/>",
       "nativeSupport": "renderer",
       "states": [
         "default"
@@ -2184,6 +2285,7 @@
     },
     {
       "name": "MarketingHero",
+      "description": "Introduce a product or feature with one headline, a short description and a primary link.",
       "slug": "marketing-hero",
       "entry": "blocks",
       "family": "actions-surfaces",
@@ -2198,6 +2300,7 @@
     },
     {
       "name": "AltimeterChart",
+      "description": "Follow live price movement relative to a position and its targets. Include a text summary.",
       "slug": "altimeter-chart",
       "entry": "@bloxwap/hig/chart",
       "family": "chart",
@@ -2226,6 +2329,7 @@
     },
     {
       "name": "OutcomeChart",
+      "description": "Compare the changing likelihood of several outcomes and provide a readable summary.",
       "slug": "outcome-chart",
       "entry": "@bloxwap/hig/chart",
       "family": "chart",
@@ -2242,6 +2346,7 @@
     },
     {
       "name": "PositionsBlock",
+      "description": "Review open positions and filter them by result.",
       "slug": "positions-block",
       "entry": "blocks",
       "family": "blocks",
@@ -2264,6 +2369,7 @@
     },
     {
       "name": "ClaimRewardBlock",
+      "description": "Show whether a reward is available and track a claim through completion or recovery.",
       "slug": "claim-reward-block",
       "entry": "blocks",
       "family": "blocks",
@@ -2310,6 +2416,7 @@
     },
     {
       "name": "AdvancedBlock",
+      "description": "Group advanced account settings and explain their current status.",
       "added": "0.10.0",
       "slug": "advanced-block",
       "entry": "blocks",
@@ -2332,6 +2439,7 @@
     },
     {
       "name": "ReceiveBlock",
+      "description": "Show the receiving address and QR code for the selected network.",
       "added": "0.10.0",
       "slug": "receive-block",
       "entry": "blocks",
@@ -2359,6 +2467,7 @@
     },
     {
       "name": "LiveActivityBlock",
+      "description": "Preview position updates in the space available on a lock screen or compact activity display.",
       "added": "0.12.2",
       "slug": "live-activity-block",
       "entry": "blocks",

@@ -36,6 +36,7 @@ export function checkDocsLinks({dist='apps/docs/dist',base=siteBase,origin=siteO
   for(const href of read(file).hrefs){
    const url=new URL(href,pageUrl);
    if(url.origin!==pageUrl.origin||!['http:','https:'].includes(url.protocol))continue;
+   if(href===`${origin}/privacy/`)continue;
    const prefix=`${base}/`;
    if(!url.pathname.startsWith(prefix)){errors.push(`${pageUrl.pathname}: ${href} escapes site base ${base}`);continue;}
    if(url.pathname.endsWith('.md'))errors.push(`${pageUrl.pathname}: raw Markdown href ${href}`);

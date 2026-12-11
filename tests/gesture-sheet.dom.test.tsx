@@ -6,7 +6,7 @@ import {GestureSheet,type GestureSheetProps} from '../packages/hig/react/src/ges
 import {HIGProvider} from '../packages/hig/react/src/provider';
 // jsdom runs no transitions, so the sheet opens and closes at once; tests/gesture-sheet-engine.dom.test.tsx covers its motion.
 let restoreAnimation:(()=>void)|undefined;
-afterEach(()=>{cleanup();restoreAnimation?.();restoreAnimation=undefined;vi.unstubAllGlobals();vi.restoreAllMocks();});
+afterEach(()=>{vi.useRealTimers();cleanup();restoreAnimation?.();restoreAnimation=undefined;vi.unstubAllGlobals();vi.restoreAllMocks();});
 type MockAnimation={frames:Keyframe[];cancel:ReturnType<typeof vi.fn>;onfinish:(()=>void)|null;oncancel:(()=>void)|null};
 function dynamicEnvironment({waapi=true,observer=true}={}){
  const panelHeight=100;
@@ -57,13 +57,16 @@ describe('optional web gesture sheet',()=>{
   await userEvent.click(trigger);expect(screen.getByRole('dialog',{name:'Markets'})).toBeTruthy();expect(opened).toHaveBeenCalledTimes(2);
  });
  it('retains nondismissible backend policy and only reports accepted settled states',async()=>{
-  const attempts=vi.fn(),settled=vi.fn();
-  const view=render(<GestureSheet open onOpenChange={attempts} title='Signing' handle={false} closeButton={null} backendProps={{dismissible:false,onAnimationEnd:settled}}><p>Wait for signature</p></GestureSheet>);
-  expect(document.querySelector('[data-hig-sheet-handle]')).toBeNull();expect(screen.queryByRole('button',{name:'Close'})).toBeNull();
-  await userEvent.keyboard('{Escape}');expect(attempts).not.toHaveBeenCalled();
-  view.rerender(<GestureSheet open onOpenChange={attempts} title='Signing' backendProps={{onAnimationEnd:settled}}><p>Wait for signature</p></GestureSheet>);
-  await userEvent.keyboard('{Escape}');expect(attempts).toHaveBeenCalledWith(false);
-  await new Promise(resolve=>setTimeout(resolve,550));expect(settled).not.toHaveBeenCalled();
+  vi.useFakeTimers();
+  try{
+   const attempts=vi.fn(),settled=vi.fn();
+   const view=render(<GestureSheet open onOpenChange={attempts} title='Signing' handle={false} closeButton={null} backendProps={{dismissible:false,onAnimationEnd:settled}}><p>Wait for signature</p></GestureSheet>);
+   expect(document.querySelector('[data-hig-sheet-handle]')).toBeNull();expect(screen.queryByRole('button',{name:'Close'})).toBeNull();
+   fireEvent.keyDown(screen.getByRole('dialog'),{key:'Escape'});expect(attempts).not.toHaveBeenCalled();
+   view.rerender(<GestureSheet open onOpenChange={attempts} title='Signing' backendProps={{onAnimationEnd:settled}}><p>Wait for signature</p></GestureSheet>);
+   fireEvent.keyDown(screen.getByRole('dialog'),{key:'Escape'});expect(attempts).toHaveBeenCalledWith(false);
+   await act(async()=>{vi.advanceTimersByTime(550);});expect(settled).not.toHaveBeenCalled();
+  }finally{vi.useRealTimers();}
  });
  it('runs React callback ref cleanup when the backend content unmounts',async()=>{
   const release=vi.fn(),attach=vi.fn((element:HTMLDivElement|null)=>{if(element)return release;});

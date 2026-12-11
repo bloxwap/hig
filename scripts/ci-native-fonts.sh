@@ -61,7 +61,7 @@ prune_fonts() {
 }
 
 cache_ready=false
-if key=$(sha256 scripts/generate-native-fonts.py package-lock.json | sha256 | awk '{print $1}') &&
+if key=$(sha256 scripts/generate-native-fonts.py bun.lock | sha256 | awk '{print $1}') &&
   mkdir -p "$cache_root"; then
   cache_ready=true
   prune_fonts || echo 'Native font cache pruning failed; continuing.' >&2
@@ -72,6 +72,14 @@ if key=$(sha256 scripts/generate-native-fonts.py package-lock.json | sha256 | aw
 fi
 
 # Generator failures must still fail the job; only caching is best-effort.
+bash scripts/ci-setup-python.sh
+for pybin in "${RUNNER_TEMP:-${TMPDIR:-$(pwd)/.tmp}}/hig-python/cpython"/*/bin; do
+  if [ -x "$pybin/python3" ]; then
+    PATH="$pybin:$PATH"
+    export PATH
+    break
+  fi
+done
 bash scripts/ci-generate-fonts.sh
 if [ "$cache_ready" = true ]; then
   save_fonts || echo 'Native font cache save failed; using generated fonts.' >&2

@@ -1,27 +1,64 @@
-import {workspaceVersion} from './workspace-version.mjs';
-import {assertGeneratedFonts} from './font-preflight.mjs';
 import {execFileSync} from 'node:child_process';
-import {readFileSync,writeFileSync,mkdirSync,cpSync} from 'node:fs';
-import {join,resolve} from 'node:path';
-import {scratchDir} from './scratch.mjs';
-assertGeneratedFonts();
-const dir=scratchDir('hig-consumer-');
-mkdirSync('artifacts',{recursive:true});
-const manifest=JSON.parse(readFileSync('packages/hig/package.json','utf8'));
-const tarballs=[process.env.HIG_REGISTRY_VERSION?`${manifest.name}@${process.env.HIG_REGISTRY_VERSION}`:process.env.HIG_PACKED_TARBALL||resolve('artifacts',JSON.parse(execFileSync('npm',['pack','./packages/hig','--json','--ignore-scripts','--pack-destination',resolve('artifacts')],{encoding:'utf8'}))[0].filename)];
-writeFileSync(join(dir,'package.json'),JSON.stringify({private:true,type:'module',devDependencies:{vite:'6.4.1'},dependencies:{...JSON.parse(readFileSync('fixtures/web/package.json','utf8')).dependencies,'@bloxwap/haptic':'^0.2.0','@bloxwap/sfx':'^0.2.0','@bloxwap/font':'0.1.2','@bloxwap/chart':'0.3.0',react:'19.1.0','react-dom':'19.1.0'}},null,2));
-const consumerManifest=JSON.parse(readFileSync(join(dir,'package.json'),'utf8'));delete consumerManifest.dependencies['@bloxwap/hig'];writeFileSync(join(dir,'package.json'),JSON.stringify(consumerManifest));
-execFileSync('npm',['install','--ignore-scripts','--no-audit','--no-fund','@bloxwap/icons@^0.1.0',...tarballs],{cwd:dir,stdio:'pipe'});
-writeFileSync(join(dir,'smoke.mjs'),`import assert from 'node:assert/strict';
-import React from 'react'; import {renderToString} from 'react-dom/server';
-import {tokens,resolvePrimaryColor} from '@bloxwap/hig/tokens'; import {formatNumber,formatLeverage,formatTicker} from '@bloxwap/hig/contracts';
-assert.equal(tokens.colors.action.srgb,'#00ff3f'); assert.equal(formatNumber(null),'—'); assert.equal(formatLeverage(10),'10×'); assert.equal(formatTicker(1,'USDC'),'1\u00a0USDC');
-assert.deepEqual(resolvePrimaryColor('#f00'),{action:'#ff0000',focus:'#ff0000',onAction:'#000000'}); assert.equal(resolvePrimaryColor('#f00','display-p3').action,'#ea3323');
-const {Button}=await import('@bloxwap/hig/react/button'); const {HIGProvider}=await import('@bloxwap/hig/react/provider'); assert.match(renderToString(React.createElement(Button,null,'Review order')),/Review order/); assert.match(renderToString(React.createElement(HIGProvider,{primaryColor:'#f00'},React.createElement(Button,null,'Watch live'))),/--hig-action:#ff0000;--hig-focus:#ff0000;--hig-onAction:#000000/);\nconst {NumberFlow}=await import('@bloxwap/hig/react/animated-number'); const options={minimumFractionDigits:2,maximumFractionDigits:2}; const props={value:1234.5,options,stale:true,label:'Balance',duration:240,prefix:'$',suffix:' USD',trend:1}; const renderAnimated=()=>renderToString(React.createElement(HIGProvider,{locale:'de-DE'},React.createElement(NumberFlow,props))); const animated=renderAnimated(),formatted=new Intl.NumberFormat('de-DE',options).format(props.value); assert.equal(animated,renderAnimated()); assert.ok(animated.includes(formatted)); assert.equal((animated.match(/aria-label="Balance:/g)??[]).length,1); assert.doesNotMatch(animated,/aria-live=/); const text=animated.replace(/<!--[\\s\\S]*?-->/g,'').replace(/<[^>]*>/g,''); for(const expected of ['$',formatted,' USD','(stale)'])assert.ok(text.includes(expected));\nconst {GestureSheet}=await import('@bloxwap/hig/react/gesture-sheet'); const renderGesture=()=>renderToString(React.createElement(GestureSheet,{open:true,onOpenChange:()=>{},title:'Review details',enableDynamicSizing:true,maxDynamicContentSize:480,trigger:React.createElement('button',null,'Open details')},React.createElement('p',null,'Details'))); const gesture=renderGesture(); assert.equal(gesture,renderGesture()); assert.match(gesture,/Open details/); assert.match(gesture,/aria-expanded="true"/);
-const {PriceChart,chartTheme}=await import('@bloxwap/hig/chart'); assert.equal(chartTheme.series.upColor,tokens.colors.buy.srgb); assert.match(renderToString(React.createElement(PriceChart,{summary:'BTC up 1%',data:[]})),/<figcaption>BTC up 1%<\\/figcaption>/);
-console.log('Packed consumer: independent token/contracts imports and animated-number/gesture-sheet SSR renders passed');`);
-execFileSync(process.execPath,[join(dir,'smoke.mjs')],{cwd:dir,stdio:'inherit'});
-cpSync('fixtures/web',join(dir,'web'),{recursive:true,filter:s=>!s.includes('/node_modules')&&!s.includes('/dist')});
-execFileSync(join(dir,'node_modules/.bin/vite'),['build','web'],{cwd:dir,stdio:'inherit'});
-writeFileSync('evidence/packed-smoke.json',JSON.stringify({version:workspaceVersion,packages:[manifest.name],install:'clean temporary consumer from local tarballs',ssr:'passed',webBuild:'passed',native:'Metro smoke uses real RN peer workspace separately'},null,2)+'\n');
-console.log(`Packed artifacts: ${tarballs.length}; no publication performed`);
+import {accessSync,constants,mkdtempSync,readFileSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {delimiter,dirname,join} from 'node:path';
+import {gzipSync} from 'node:zlib';
+import {requireGeneratedFonts} from './font-preflight.mjs';
+import {checkChartBoundary,checkContractImports,checkCueHashes,checkExports,checkPlatformImports} from './quality.mjs';
+
+function resolveBin(name){
+ const names=process.platform==='win32'?[`${name}.cmd`,name]:[name];
+ for(const dir of [dirname(process.execPath),...(process.env.PATH??'').split(delimiter)]){
+  if(!dir)continue;
+  for(const candidate of names){const full=join(dir,candidate);try{accessSync(full,constants.X_OK);return full;}catch{/* skip unreadable PATH entry */}}
+ }
+ return name;
+}
+
+requireGeneratedFonts('check:pack');
+const root='packages/hig';
+const manifest=JSON.parse(readFileSync(`${root}/package.json`,'utf8'));
+checkExports(root);
+checkPlatformImports(`${root}/react`,'web');
+checkPlatformImports(`${root}/chart`,'web');
+checkPlatformImports(`${root}/native`,'native');
+checkContractImports(root);
+checkChartBoundary(root);
+checkCueHashes(`${root}/feedback/assets`);
+
+const npmBin=resolveBin('npm');
+const dir=mkdtempSync(join(tmpdir(),'hig-pack-check-'));
+try{
+ const [packed]=JSON.parse(execFileSync(npmBin,['pack','./packages/hig','--ignore-scripts','--json','--pack-destination',dir],{encoding:'utf8'}));
+ const files=packed.files.map(file=>file.path);
+ const fileSet=new Set(files);
+ const targets=[];
+ const collect=value=>{
+  if(typeof value==='string')targets.push(value);
+  else if(value&&typeof value==='object')Object.values(value).forEach(collect);
+ };
+ collect(manifest.exports);
+ for(const target of targets){
+  const normalized=target.replace(/^\.\//,'');
+  if(normalized.includes('*')){
+   const prefix=normalized.slice(0,normalized.indexOf('*'));
+   if(!files.some(file=>file.startsWith(prefix)))throw new Error(`Missing wildcard export target in tarball: ${target}`);
+  }else if(!fileSet.has(normalized)){
+   throw new Error(`Missing export target in tarball: ${target}`);
+  }
+ }
+ // Web consumers load fonts from @bloxwap/font; font binaries ship only under native-fonts/fonts/ and og-fonts/fonts/.
+ const fontFile=/\.(?:ttf|otf|woff2?)$/i;
+ const fontDirectories=['native-fonts/fonts/','og-fonts/fonts/'];
+ const strayFonts=files.filter(file=>fontFile.test(file)&&!fontDirectories.some(prefix=>file.startsWith(prefix)));
+ if(strayFonts.length)throw new Error(`Font binaries outside font entries: ${strayFonts.join(', ')}`);
+ const ogFontFiles=files.filter(file=>file.startsWith('og-fonts/'));
+ if(!ogFontFiles.length)throw new Error('Missing og-fonts/ in packed tarball');
+ const ogFontsLimit=1_000_000;
+ const ogFontsGzip=ogFontFiles.reduce((sum,file)=>sum+gzipSync(readFileSync(join(root,file)),{level:9}).length,0);
+ if(ogFontsGzip>=ogFontsLimit)throw new Error(`@bloxwap/hig/og-fonts compresses to ${ogFontsGzip} B, over the ${ogFontsLimit} B OG budget (#99)`);
+ execFileSync(process.execPath,['fixtures/ssr/smoke.mjs'],{stdio:'inherit'});
+ console.log(`Packed sanity passed: ${manifest.name}@${manifest.version} (${files.length} files, ${packed.size} B tarball, ${ogFontsGzip} B OG fonts gzip)`);
+}finally{
+ rmSync(dir,{recursive:true,force:true});
+}

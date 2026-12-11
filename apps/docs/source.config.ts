@@ -13,6 +13,7 @@ function normalizeStyle(style:string){
 
 // Share the common light/dark pairs across examples. Custom token styles stay inline.
 const tokenClasses=new Map([
+  ['--shiki-light:#6a737d;--shiki-dark:#6a737d','syntax-comment'],
   ['--shiki-light:#d73a49;--shiki-dark:#f97583','syntax-keyword'],
   ['--shiki-light:#6f42c1;--shiki-dark:#b392f0','syntax-property'],
   ['--shiki-light:#e36209;--shiki-dark:#ffab70','syntax-symbol'],
@@ -52,6 +53,13 @@ function staticGuideMarkup(){
   return (tree:Root,file:{path?:string})=>{
     const guide=/(?:^|[/\\])guides[/\\]/.test(file.path??'');
     visit(tree,'element',block=>{
+      // Markdown task lists emit a disabled checkbox followed by its unassociated text.
+      if(block.tagName==='li'){
+        const first=block.children[0];
+        if(first?.type==='element'&&first.tagName==='input'&&first.properties.type==='checkbox'&&first.properties.disabled){
+          block.children=[{type:'element',tagName:'label',properties:{},children:block.children}];
+        }
+      }
       if(block.tagName==='table'){
         for(const [index,section] of block.children.entries()){
           if(section.type!=='element'||section.tagName!=='tbody'||Object.keys(section.properties).length)continue;

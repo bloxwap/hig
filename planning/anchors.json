@@ -247,7 +247,7 @@
   ],
   "/docs/guides/installation/": [
     "moving-from-the-01-packages",
-    "shared-ui-icons-next-release",
+    "shared-ui-icons",
     "react--vite",
     "component-css-and-the-opt-in-base",
     "radix-overlay-peers-and-fumadocs",
@@ -260,7 +260,7 @@
     "open-graph-card-fonts",
     "expo--react-native",
     "tokens-only--plain-css--tailwind",
-    "optional-chart-sound-and-haptics",
+    "charts-sound-and-haptics",
     "stable-citations-and-upgrades"
   ],
   "/docs/guides/migration/native/": [

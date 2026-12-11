@@ -14,20 +14,20 @@ describe('HomeInstallCommand',()=>{
   expect(tabs[0].getAttribute('aria-selected')).toBe('true');
   expect(tabs[0].tabIndex).toBe(0);
   expect(tabs[1].tabIndex).toBe(-1);
-  expect(screen.getByRole('tabpanel').querySelector('code')?.textContent).toBe(`bun add ${PACKAGE}`);
+  expect(screen.getByRole('tabpanel').querySelector('code')?.textContent).toBe(`bun add ${PACKAGE} @bloxwap/chart`);
 
   fireEvent.click(tabs[1]);
   expect(tabs[1].getAttribute('aria-selected')).toBe('true');
-  expect(screen.getByRole('tabpanel').querySelector('code')?.textContent).toBe(`npm install ${PACKAGE}`);
+  expect(screen.getByRole('tabpanel').querySelector('code')?.textContent).toBe(`npm install ${PACKAGE} @bloxwap/chart`);
 
   fireEvent.keyDown(tabs[1],{key:'ArrowRight'});
   expect(tabs[2].getAttribute('aria-selected')).toBe('true');
   expect(document.activeElement).toBe(tabs[2]);
-  expect(screen.getByRole('tabpanel').querySelector('code')?.textContent).toBe(`pnpm add ${PACKAGE}`);
+  expect(screen.getByRole('tabpanel').querySelector('code')?.textContent).toBe(`pnpm add ${PACKAGE} @bloxwap/chart`);
 
   fireEvent.keyDown(tabs[2],{key:'End'});
   expect(tabs[3].getAttribute('aria-selected')).toBe('true');
-  expect(screen.getByRole('tabpanel').querySelector('code')?.textContent).toBe(`yarn add ${PACKAGE}`);
+  expect(screen.getByRole('tabpanel').querySelector('code')?.textContent).toBe(`yarn add ${PACKAGE} @bloxwap/chart`);
 
   fireEvent.keyDown(tabs[3],{key:'Home'});
   expect(tabs[0].getAttribute('aria-selected')).toBe('true');
@@ -43,14 +43,15 @@ describe('HomeInstallCommand',()=>{
   const button=screen.getByRole('button',{name:'Copy install command'});
   fireEvent.click(button);
   await waitFor(()=>expect(button.getAttribute('data-state')).toBe('ok'));
-  expect(writeText).toHaveBeenCalledWith(`bun add ${PACKAGE}`);
+  expect(writeText).toHaveBeenCalledWith(`bun add ${PACKAGE} @bloxwap/chart`);
   expect(screen.getByRole('status').textContent).toBe('Copied to clipboard.');
 
   fireEvent.click(screen.getByRole('tab',{name:'npm'}));
   expect(button.getAttribute('data-state')).toBe('idle');
   fireEvent.click(button);
   await waitFor(()=>expect(button.getAttribute('data-state')).toBe('failed'));
-  expect(writeText).toHaveBeenLastCalledWith(`npm install ${PACKAGE}`);
+  expect(writeText).toHaveBeenLastCalledWith(`npm install ${PACKAGE} @bloxwap/chart`);
+  expect(screen.getByRole('status').classList.contains('hig-sr-only')).toBe(false);
   expect(screen.getByRole('status').textContent).toBe('Could not copy. Select the command to copy it manually.');
  });
 });

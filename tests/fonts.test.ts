@@ -29,12 +29,6 @@ describe('generated font preflight (#98)',()=>{
   expect(result.stderr).toMatch(/^The release dry run needs the generated native and OG TTF faces\. 20 generated font file\(s\) are missing/);
   expectActionable(result.stderr);
  });
- it('quality and the packed native smoke fail the same way before touching the faces',()=>{
-  for(const [script,label] of [['scripts/quality.mjs','npm run quality'],['scripts/packed-native-smoke.mjs','smoke:packed-native'],['scripts/packed-og-smoke.mjs','smoke:packed-og']]){
-   const result=spawnSync(process.execPath,[resolve(script)],{cwd:checkoutWithoutFonts(),encoding:'utf8'});
-   expect(result.status,script).toBe(1);expect(result.stderr).toContain(`${label} needs the generated native and OG TTF faces`);expectActionable(result.stderr);
-  }
- });
  it('reports faces whose bytes no longer match the manifest',()=>{
   const root=checkoutWithoutFonts();writeFileSync(join(root,'packages/hig/og-fonts/fonts/BloxwapSans.ttf'),'stale');
   const status=generatedFontStatus(root);
@@ -50,9 +44,10 @@ describe('generated font preflight (#98)',()=>{
   expect(generator).toContain('"$venv/bin/pip" install --disable-pip-version-check "fonttools[woff]==4.61.1" "brotli==1.2.1"');
   expect(generator).toContain('npm run generate:fonts');
   expect(generator).toContain('RUNNER_TEMP');
-  expect(readFileSync('.github/workflows/quality.yml','utf8').match(/ci-native-fonts\.sh/g)?.length).toBe(4);
-  expect(readFileSync('scripts/ci-native-fonts.sh','utf8')).toContain('bash scripts/ci-generate-fonts.sh');
-  expect(readFileSync('.github/workflows/quality.yml','utf8').match(/ci-setup-python\.sh/g)?.length).toBe(4);
+  const fontCache=readFileSync('scripts/ci-native-fonts.sh','utf8');
+  expect(fontCache).toContain('bun.lock');
+  expect(fontCache).toContain('bash scripts/ci-setup-python.sh');
+  expect(fontCache).toContain('bash scripts/ci-generate-fonts.sh');
   expect(readFileSync('docs/governance/new-repository.md','utf8')).toContain('`fonttools[woff]==4.61.1` and `brotli==1.2.1`');
  });
 });

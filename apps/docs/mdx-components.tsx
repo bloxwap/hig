@@ -31,7 +31,7 @@ const renderers={
  a:GuideLink,
  img:({src,...props})=>src instanceof Blob?<img src={src} {...props} className={cn('rounded-lg',props.className)}/>:<Image src={src} sizes="(max-width: 768px) 100vw, (max-width: 1200px) 70vw, 900px" {...props} className={cn('rounded-lg',props.className)}/>,
  h1:heading('h1'),h2:heading('h2'),h3:heading('h3'),h4:heading('h4'),h5:heading('h5'),h6:heading('h6'),
- pre:(props:HTMLAttributes<HTMLPreElement>&{icon?:string})=><CodeBlock {...props} icon={props.title?props.icon:undefined}><pre tabIndex={0} className="min-w-full w-max *:flex *:flex-col">{props.children}</pre></CodeBlock>,
+ pre:(props:HTMLAttributes<HTMLPreElement>&{icon?:string})=><CodeBlock {...props} icon={props.title?props.icon:undefined}><pre className="min-w-full w-max *:flex *:flex-col">{props.children}</pre></CodeBlock>,
  table:props=><div className='docs-table-scroll prose-no-margin' role='region' aria-label='Scrollable table' tabIndex={0}><table {...props}/></div>,
 } satisfies typeof defaults;
 

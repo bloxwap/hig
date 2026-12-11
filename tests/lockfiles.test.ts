@@ -23,17 +23,6 @@ it('a direct dependency missing from bun.lock fails',()=>{
   delete state.bun.packages.esbuild;
   expect(run(state)).toEqual(['(root) esbuild: not resolved in bun.lock']);
 });
-it('the quality job checks bun.lock before installing',()=>{
-  const full=readFileSync('.github/workflows/quality.yml','utf8');
-  const start=full.indexOf('\n  quality:\n');
-  expect(start).toBeGreaterThan(-1);
-  const next=full.slice(start+1).search(/\n {2}[a-z][a-z-]*:\n/);
-  const workflow=next===-1?full.slice(start):full.slice(start,start+1+next);
-  expect(workflow.indexOf('node scripts/check-lockfiles.mjs')).toBeGreaterThan(-1);
-  expect(workflow.indexOf('node scripts/check-lockfiles.mjs --npm')).toBe(-1);
-  expect(workflow.indexOf('node scripts/check-lockfiles.mjs')).toBeLessThan(workflow.indexOf('bun install --frozen-lockfile'));
-  expect(JSON.parse(readFileSync('package.json','utf8')).scripts.lint).toContain('node scripts/check-lockfiles.mjs');
-});
 
 it('rejects a local tarball in bun.lock',()=>{
   const state=load();state.bun.packages['@bloxwap/icons']=['@bloxwap/icons@0.1.0','file:vendor/bloxwap-icons-0.1.0.tgz',{},'sha512-dead'];

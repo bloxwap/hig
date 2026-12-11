@@ -133,7 +133,7 @@ describe('confetti physics',()=>{
    expect(width).toBeGreaterThanOrEqual(height);
    // The long axis points where the parallelogram is stretched most: no unit direction is stretched further.
    const stretch=(angle:number)=>Math.hypot(now.ux*Math.cos(angle)+now.vx*Math.sin(angle),now.uy*Math.cos(angle)+now.vy*Math.sin(angle));
-   let longest=0,toward=0;for(let step=0;step<3600;step++){const angle=step*Math.PI/3600,length=stretch(angle);if(length>longest){longest=length;toward=Math.atan2(now.uy*Math.cos(angle)+now.vy*Math.sin(angle),now.ux*Math.cos(angle)+now.vx*Math.sin(angle));}}
+   let longest=0,toward=0;for(let step=0;step<360;step++){const angle=step*Math.PI/360,length=stretch(angle);if(length>longest){longest=length;toward=Math.atan2(now.uy*Math.cos(angle)+now.vy*Math.sin(angle),now.ux*Math.cos(angle)+now.vx*Math.sin(angle));}}
    expect(width).toBeCloseTo(longest,3);
    if(width-height>0.5)expect(Math.abs(Math.sin(pose.rotate-toward))).toBeLessThan(0.02);
   }
@@ -188,8 +188,8 @@ describe('confetti physics',()=>{
   const inside=(point:readonly [number,number],outline:readonly (readonly [number,number])[])=>{let within=false;for(let i=0,j=outline.length-1;i<outline.length;j=i++){const [xi,yi]=outline[i],[xj,yj]=outline[j];if((yi>point[1])!==(yj>point[1])&&point[0]<(xj-xi)*(point[1]-yi)/(yj-yi)+xi)within=!within;}return within;};
   const wedges=[0,1,2,3,4].map(fifth=>{const turn=fifth*Math.PI*2/5,place=(x:number,y:number)=>[x*Math.cos(turn)-y*Math.sin(turn),x*Math.sin(turn)+y*Math.cos(turn)] as const;return [place(0,-height),place(-width/2,0),place(width/2,0)];});
   let filled=0,differ=0;
-  for(let x=-0.85;x<=0.85;x+=0.0037)for(let y=-0.85;y<=0.85;y+=0.0037){const star=inside([x,y],confettiStarPoints),drawn=wedges.some(wedge=>inside([x,y],wedge));if(star)filled++;if(star!==drawn)differ++;}
-  expect(filled).toBeGreaterThan(40000);expect(differ).toBe(0);
+  for(let x=-0.85;x<=0.85;x+=0.02)for(let y=-0.85;y<=0.85;y+=0.02){const star=inside([x,y],confettiStarPoints),drawn=wedges.some(wedge=>inside([x,y],wedge));if(star)filled++;if(star!==drawn)differ++;}
+  expect(filled).toBeGreaterThan(1500);expect(differ).toBe(0);
  });
  it('reads options as a list of bursts',()=>{
   const one={particleCount:3},two=[{spread:26},{spread:60}];

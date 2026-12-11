@@ -6,8 +6,8 @@
 //
 // Zero dependencies (Node built-ins only), so an adopting repository can run it from a pinned HIG
 // checkout in CI without copying it. See docs/governance/new-repository.md.
-import {readFileSync,readdirSync,existsSync,statSync} from 'node:fs';
-import {resolve,relative,join,extname,sep} from 'node:path';
+import {accessSync,constants,readFileSync,readdirSync,existsSync,statSync} from 'node:fs';
+import {delimiter,dirname,resolve,relative,join,extname,sep} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {execFileSync} from 'node:child_process';
 
@@ -63,13 +63,25 @@ function walk(root,dir){
   return readdirSync(absolute,{withFileTypes:true}).flatMap(e=>SKIP.has(e.name)?[]:e.isDirectory()?walk(root,join(dir,e.name)):[posix(join(dir,e.name))]);
 }
 
+function resolveBin(name){
+ const names=process.platform==='win32'?[`${name}.exe`,`${name}.cmd`,name]:[name];
+ for(const dir of [dirname(process.execPath),...(process.env.PATH??'').split(delimiter)]){
+  if(!dir)continue;
+  for(const candidate of names){const full=join(dir,candidate);try{accessSync(full,constants.X_OK);return full;}catch{/* skip unreadable PATH entry */}}
+ }
+ return name;
+}
+
 /** Scans `config.paths` under `root`. Returns violations, expired exceptions and unused exceptions. */
 export function scan(root,config,now=new Date()){
   const exceptions=config.exceptions??[],canonical=config.canonical??[],obsoleteImports=config.obsoleteImports??[];
   const configErrors=validateExceptions(exceptions,now);
   // Drift is about committed copies: inside a git work tree only tracked files count (build output and ignored caches do not).
-  let tracked=null;try{tracked=new Set(execFileSync('git',['ls-files','-z','--cached'],{cwd:root,encoding:'utf8',stdio:['ignore','pipe','ignore']}).split('\0').filter(Boolean));}catch{tracked=null;}
-  const files=(config.paths??[]).flatMap(path=>walk(root,path)).filter(path=>!tracked||tracked.has(path));
+  let tracked=null;try{tracked=new Set(execFileSync(resolveBin('git'),['ls-files','-z','--cached'],{cwd:root,encoding:'utf8',stdio:['ignore','pipe','ignore']}).split('\0').filter(Boolean));}catch{tracked=null;}
+  const paths=(config.paths??[]).map(p=>posix(p).replace(/\/+$/,''));
+  const files=tracked
+    ?[...tracked].filter(file=>paths.some(p=>file===p||file.startsWith(`${p}/`))&&!file.split('/').some(seg=>SKIP.has(seg))&&existsSync(join(root,file)))
+    :paths.flatMap(path=>walk(root,path));
   const violations=[];
   for(const path of files){
     const owned=canonical.some(prefix=>path===prefix||path.startsWith(prefix));
