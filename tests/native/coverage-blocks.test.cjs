@@ -167,13 +167,14 @@ describe('LiveStreamChatBlock coverage',()=>{
   const messages=[{id:'1',platform:'twitch',username:'alice',text:'hi'}];
   const view=mount(h(LiveStreamChatBlock,{title:'Chat',messages,emptyLabel:'Empty'}));
   const list=view.findByType(FlatList);
-  act(()=>list.props.onLayout());
-  act(()=>list.props.onContentSizeChange());
+  act(()=>list.props.onLayout({nativeEvent:{layout:{height:200}}}));
+  act(()=>list.props.onContentSizeChange(0,1000));
+  act(()=>list.props.onScroll({nativeEvent:{contentSize:{height:1000},contentOffset:{y:800},layoutMeasurement:{height:200}}}));
   act(()=>list.props.onScrollBeginDrag());
-  act(()=>list.props.onContentSizeChange());
+  act(()=>list.props.onContentSizeChange(0,1000));
   act(()=>list.props.onScrollEndDrag({nativeEvent:{contentSize:{height:1000},contentOffset:{y:0},layoutMeasurement:{height:200}}}));
   act(()=>list.props.onMomentumScrollEnd({nativeEvent:{contentSize:{height:1000},contentOffset:{y:790},layoutMeasurement:{height:200}}}));
-  act(()=>list.props.onContentSizeChange());
+  act(()=>list.props.onContentSizeChange(0,1000));
   expect(list.props.data).toBe(messages);
  });
 });
