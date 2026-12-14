@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import {afterEach,beforeAll,describe,expect,it,vi} from 'vitest';
 import {act,cleanup,render,screen,waitFor} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import {Toaster,toast,dismissToast,ToastAction} from '../packages/hig/react/src/toast';
+import {Toaster,toast,dismissToast,ToastAction,PINNED_TOASTER} from '../packages/hig/react/src/toast';
 import {Toast} from '../packages/hig/react/src/status';
 import {Button} from '../packages/hig/react/src/button';
 import {HIGProvider} from '../packages/hig/react/src/provider';
@@ -201,4 +201,58 @@ it('runs onClose for the close control only, before onDismiss, and not for dismi
  await screen.findByRole('button',{name:'Dismiss Bridge'});
  act(()=>dismissToast('b'));
  expect(order).not.toContain('close b');
+});
+describe('web toasts: a pinned notice',()=>{
+ // jsdom lays nothing out, so Sonner would measure every notice as 0px high. Here each is as tall as its `data-height` says, 52px otherwise.
+ const measured=()=>vi.spyOn(Element.prototype,'getBoundingClientRect').mockImplementation(function(this:Element){const height=Number(this.querySelector<HTMLElement>('[data-height]')?.dataset.height??52);return {height,width:300,top:0,left:0,right:300,bottom:height,x:0,y:0,toJSON:()=>({})} as DOMRect;});
+ const lists=()=>[...document.querySelectorAll<HTMLElement>('[data-sonner-toaster]')];
+ const listOf=(name:string)=>screen.getByRole('button',{name}).closest<HTMLElement>('[data-sonner-toaster]')!;
+ it('holds it in a second host at the same edge, in full, and starts the stack past it',async()=>{
+  const rect=measured();
+  try{
+   render(<HIGProvider><Toaster position='top-center' offset={{top:60}} style={{zIndex:9}}/></HIGProvider>);
+   // Two regions with names of their own: only the stack answers the hotkey.
+   expect([...document.querySelectorAll('section')].map(section=>section.getAttribute('aria-label'))).toEqual(['Notifications alt+T','Notifications']);
+   act(()=>{toast('Signal in 1:48',{id:'clock',pinned:true,duration:Infinity});});
+   await screen.findByRole('button',{name:'Dismiss Signal in 1:48'});
+   act(()=>{toast.success('+$1.20',{id:'payout',accent:'up'});});
+   await screen.findByRole('button',{name:'Dismiss +$1.20'});
+   const stack=listOf('Dismiss +$1.20'),pinned=listOf('Dismiss Signal in 1:48');
+   expect(stack).not.toBe(pinned);expect(lists()).toEqual([stack,pinned]);
+   // Same edge, same offsets, same layer: the pinned host comes second in the document, so it is drawn over the stack.
+   expect(pinned.dataset.yPosition).toBe('top');expect(pinned.style.getPropertyValue('--offset-top')).toBe(stack.style.getPropertyValue('--offset-top'));expect(pinned.style.zIndex).toBe('9');expect(stack.style.zIndex).toBe('9');
+   // The stack starts one gap past the pinned notice (52 + 14) and moves there in the stack's own time; the pinned host does not move.
+   await waitFor(()=>expect(stack.style.translate).toBe('0 66px'));expect(stack.style.transition).toContain('translate 400ms ease');expect(pinned.style.translate??'').toBe('');
+   // Both are whole: front of their own host, visible, with their content.
+   for(const name of ['Dismiss +$1.20','Dismiss Signal in 1:48']){const item=screen.getByRole('button',{name}).closest<HTMLElement>('[data-sonner-toast]')!;expect(item.dataset.front).toBe('true');expect(item.dataset.visible).toBe('true');}
+   // The countdown ticks under its id: still one pinned notice, in the pinned host.
+   act(()=>{toast('Signal in 1:47',{id:'clock',pinned:true,duration:Infinity});});
+   await screen.findByRole('button',{name:'Dismiss Signal in 1:47'});
+   expect(pinned.querySelectorAll('.hig-toast-item')).toHaveLength(1);expect(stack.style.translate).toBe('0 66px');
+   // It goes: the stack closes up to the edge as the pinned notice starts to leave.
+   act(()=>dismissToast('clock'));
+   await waitFor(()=>expect(stack.style.translate).toBe('0 0px'));
+   expect(screen.getByRole('button',{name:'Dismiss +$1.20'})).toBeTruthy();
+  }finally{rect.mockRestore();}
+ });
+ it('shows one pinned notice at a time, hangs a bottom stack above it, and stands still under reduced motion',async()=>{
+  const rect=measured();
+  try{
+   render(<HIGProvider reducedMotion><Toaster/></HIGProvider>);
+   act(()=>{toast('Market opens in 1:59',{id:'open',pinned:true,duration:Infinity});toast('Saved',{duration:Infinity});});
+   await screen.findByRole('button',{name:'Dismiss Saved'});
+   const stack=listOf('Dismiss Saved');
+   await waitFor(()=>expect(stack.style.translate).toBe('0 -66px'));expect(stack.style.transition).toBe('none');
+   // A second pinned notice, taller: it takes the pin, the first waits behind it out of sight, and the stack follows the one in view.
+   act(()=>{toast.warning('Offline',{id:'offline',pinned:true,duration:Infinity,action:<span data-height='70'/>});});
+   const offline=(await screen.findByRole('button',{name:'Dismiss Offline'})).closest<HTMLElement>('[data-sonner-toast]')!,open=screen.getByRole('button',{name:'Dismiss Market opens in 1:59'}).closest<HTMLElement>('[data-sonner-toast]')!;
+   await waitFor(()=>expect(offline.dataset.front).toBe('true'));expect(open.dataset.front).toBe('false');expect(open.dataset.visible).toBe('false');
+   await waitFor(()=>expect(stack.style.translate).toBe('0 -84px'));
+   // The first comes back when the second leaves.
+   act(()=>dismissToast('offline'));
+   await waitFor(()=>expect(open.dataset.front).toBe('true'));expect(open.dataset.visible).toBe('true');
+   await waitFor(()=>expect(stack.style.translate).toBe('0 -66px'));
+  }finally{rect.mockRestore();}
+ });
+ it('names the pinned host for a caller that raises through Sonner itself',()=>{expect(PINNED_TOASTER).toBe('hig-pinned');});
 });

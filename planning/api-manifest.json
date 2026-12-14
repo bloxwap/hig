@@ -1238,9 +1238,13 @@
         "entry": "surface",
         "signature": "export declare function Separator(props: React.HTMLAttributes<HTMLHRElement>): React.JSX.Element;"
       },
+      "PINNED_TOASTER": {
+        "entry": "toast",
+        "signature": "export declare const PINNED_TOASTER = \"hig-pinned\";"
+      },
       "Toaster": {
         "entry": "toast",
-        "signature": "export declare function Toaster({ offset, mobileOffset, ...props }: ToasterProps): React.JSX.Element;"
+        "signature": "export declare function Toaster({ offset, mobileOffset, style, ...props }: ToasterProps): React.JSX.Element;"
       },
       "ToastOptions": {
         "entry": "toast",

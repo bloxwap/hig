@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Add `pinned` to `toast()` on web and native. A pinned notice stays whole at the edge of the screen while the other notices stack past it, so a countdown and a result can be read at the same time. One notice is pinned at a time: the newest holds the pin and an earlier one returns when it leaves.
+
 ## 0.15.0
 
 - `LiveStreamChatBlock` (web and native) shows a full-width secondary **Scroll to bottom** button under the log while the reader has scrolled back from the newest line. A press glides back to the newest line (a jump under reduced motion) and resumes following. New built-in message `scrollToBottom`.

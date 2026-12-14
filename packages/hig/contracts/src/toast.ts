@@ -33,6 +33,13 @@ export interface ToastBaseOptions {
  onPress?:()=>void;
  /** Accessible name of the `onPress` control when the message alone does not say what it does. */
  pressName?:string;
+ /**
+  * Pins the notice to the edge the stack hangs from. It stays there, drawn in full, until it is dismissed or its time runs
+  * out, and every other notice stacks beyond it instead of over it: for a status that has to stay in view while other
+  * notices come and go (a countdown, a connection that is down). One notice is pinned at a time: the newest holds the
+  * place, and an earlier one waits behind it and comes back when it leaves. Default `false`.
+  */
+ pinned?:boolean;
 }
 export type ToastAccent='up'|'down';
 export type ToastLayout='inline'|'stacked';
@@ -99,8 +106,8 @@ export function toastSwipeDirections(position:ToastPosition):ToastSwipeDirection
  return x==='center'?[y]:[y,x];
 }
 
-/** One notice in the store. `key` never changes and is never reused; `revision` counts in-place replacements. */
-export interface ToastEntry<T> {key:number;id:ToastId;revision:number;duration?:number;leaving:boolean;value:T}
+/** One notice in the store. `key` never changes and is never reused; `revision` counts in-place replacements. A `pinned` notice is not in the stack: it holds, or waits for, the pin. */
+export interface ToastEntry<T> {key:number;id:ToastId;revision:number;duration?:number;pinned?:boolean;leaving:boolean;value:T}
 function cap<T>(l:readonly ToastEntry<T>[],m:number,a?:ToastEntry<T>):readonly ToastEntry<T>[]{
  const n=l.length,z=a?-1:n-1;let v=a?1:0,t=0;
  for(let i=0;i<n;i++)if(!l[i]!.leaving){v++;if(i!==z&&l[i]!.duration!==Infinity)t++;}
@@ -112,10 +119,16 @@ function cap<T>(l:readonly ToastEntry<T>[],m:number,a?:ToastEntry<T>):readonly T
 }
 /** Keeps at most `limit` live notices: the oldest timed ones go first, then the oldest of any kind, and the newest is the last to go. Notices already leaving are not counted. */
 export function toastCap<T>(list:readonly ToastEntry<T>[],limit:number=TOAST_QUEUE_LIMIT):readonly ToastEntry<T>[]{return cap(list,limit);}
-/** Adds a notice as the newest, or replaces the live notice with the same id where it stands. A notice that is already leaving is not revived: the new one is added. */
-export function toastUpsert<T>(list:readonly ToastEntry<T>[],next:{key:number;id:ToastId;duration?:number;value:T},limit:number=TOAST_QUEUE_LIMIT):readonly ToastEntry<T>[]{
- for(let i=0;i<list.length;i++)if(!list[i]!.leaving&&list[i]!.id===next.id){const c=list.slice();c[i]={...list[i]!,duration:next.duration,value:next.value,revision:list[i]!.revision+1};return c;}
- return cap(list,limit,{...next,revision:0,leaving:false});
+/** Adds a notice as the newest, or replaces the live notice with the same id where it stands: its turn at the pin, or its place in the stack, is kept. A notice that is already leaving is not revived: the new one is added. */
+export function toastUpsert<T>(list:readonly ToastEntry<T>[],next:{key:number;id:ToastId;duration?:number;pinned?:boolean;value:T},limit:number=TOAST_QUEUE_LIMIT):readonly ToastEntry<T>[]{
+ for(let i=0;i<list.length;i++)if(!list[i]!.leaving&&list[i]!.id===next.id){
+  const c=list.slice(),e={...list[i]!,duration:next.duration,value:next.value,revision:list[i]!.revision+1};
+  if(next.pinned)e.pinned=true;else delete e.pinned;
+  c[i]=e;return c;
+ }
+ const e:ToastEntry<T>={key:next.key,id:next.id,duration:next.duration,value:next.value,revision:0,leaving:false};
+ if(next.pinned)e.pinned=true;
+ return cap(list,limit,e);
 }
 /** Marks the live notice with this id, or every live notice when the id is omitted, as leaving. Returns the same list when nothing changed. */
 export function toastLeave<T>(list:readonly ToastEntry<T>[],id?:ToastId):readonly ToastEntry<T>[]{
@@ -127,9 +140,18 @@ export function toastLeave<T>(list:readonly ToastEntry<T>[],id?:ToastId):readonl
 export function toastRemove<T>(list:readonly ToastEntry<T>[],key:number):readonly ToastEntry<T>[]{
  return list.some(e=>e.key===key)?list.filter(e=>e.key!==key):list;
 }
-/** The stack: live notices, newest (the front) first. */
+/** The stack: live notices that are not pinned, newest (the front) first. */
 export function toastOrder<T>(list:readonly ToastEntry<T>[]):ToastEntry<T>[]{
- const o:ToastEntry<T>[]=[];for(let i=list.length;i--;)if(!list[i]!.leaving)o.push(list[i]!);return o;
+ const o:ToastEntry<T>[]=[];for(let i=list.length;i--;)if(!list[i]!.leaving&&!list[i]!.pinned)o.push(list[i]!);return o;
+}
+/** The pinned notices that are live, newest first. The first holds the pin and is the only one drawn; the others wait behind it, as notices past the visible ones wait in the stack. */
+export function toastPins<T>(list:readonly ToastEntry<T>[]):ToastEntry<T>[]{
+ const o:ToastEntry<T>[]=[];for(let i=list.length;i--;)if(!list[i]!.leaving&&list[i]!.pinned)o.push(list[i]!);return o;
+}
+/** How far from its edge the stack starts while a notice is pinned there: the pinned notice's `height` and one `gap`. With nothing pinned, or before the pinned notice is laid out (`height` 0), the stack starts at the edge. */
+export function toastLead(height:number,gap:number):number{
+ 'worklet';
+ return height>0?height+gap:0;
 }
 
 /** Where a notice rests: a translation along the stack, its scale about its centre, its opacity and the opacity of what it holds. */
@@ -139,15 +161,16 @@ export interface ToastSlot {y:number;scaleX:number;scaleY:number;opacity:number;
  * the stack, front first. Expanded, notices sit one after another `gap` apart. Collapsed, each notice behind the front is
  * drawn at the front's height, a little smaller and `gap` further out, with its content hidden: only its far edge shows.
  * Every notice is anchored at the stack's edge and scales about its own centre, so the translation carries the difference
- * in height. A notice past `visible`, or not in the stack (`index` below 0), is transparent.
+ * in height. A notice past `visible`, or not in the stack (`index` below 0), is transparent. `lead` is how far from its
+ * edge the stack starts (`toastLead`, while a notice is pinned there): every place is that much further out.
  */
-export function toastSlot(index:number,heights:readonly number[],expanded:boolean,gap:number,visible:number,lift:1|-1):ToastSlot{
+export function toastSlot(index:number,heights:readonly number[],expanded:boolean,gap:number,visible:number,lift:1|-1,lead:number=0):ToastSlot{
  'worklet';
- const opacity=index>=0&&index<visible?1:0;
- if(index<=0)return {y:0,scaleX:1,scaleY:1,opacity,content:1};
- if(expanded){let b=0;for(let p=0;p<index&&p<heights.length;p++)b+=heights[p]!;return {y:lift*(b+index*gap),scaleX:1,scaleY:1,opacity,content:1};}
+ const opacity=index>=0&&index<visible?1:0,e=lead>0?lift*lead:0;
+ if(index<=0)return {y:e,scaleX:1,scaleY:1,opacity,content:1};
+ if(expanded){let b=0;for(let p=0;p<index&&p<heights.length;p++)b+=heights[p]!;return {y:e+lift*(b+index*gap),scaleX:1,scaleY:1,opacity,content:1};}
  const f=heights[0]??0,w=heights[index]??0,s=Math.max(0,1-index*TOAST_STACK_SCALE);
- return {y:lift*(index*gap+(f-w)/2),scaleX:s,scaleY:w>0&&f>0?s*f/w:s,opacity,content:0};
+ return {y:e+lift*(index*gap+(f-w)/2),scaleX:s,scaleY:w>0&&f>0?s*f/w:s,opacity,content:0};
 }
 /** Where a notice starts its entrance: its own height before its slot, on the side the stack hangs from. */
 export function toastEnterFrom(slotY:number,height:number,lift:1|-1):number{
