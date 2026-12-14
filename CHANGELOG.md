@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- `LiveStreamChatBlock` (web and native) shows a full-width secondary **Scroll to bottom** button under the log while the reader has scrolled back from the newest line. A press glides back to the newest line (a jump under reduced motion) and resumes following. New built-in message `scrollToBottom`.
+
 ## 0.14.0
 
 - Show an optional exit rule and either a planned time or a trail level on the Lock Screen and expanded Dynamic Island. Compact and minimal views stay unchanged.
