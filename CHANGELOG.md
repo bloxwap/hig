@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.15.0
 
 - `LiveStreamChatBlock` (web and native) shows a full-width secondary **Scroll to bottom** button under the log while the reader has scrolled back from the newest line. A press glides back to the newest line (a jump under reduced motion) and resumes following. New built-in message `scrollToBottom`.
 
