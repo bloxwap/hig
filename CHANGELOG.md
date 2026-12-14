@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.16.1
 
 - Native `LiveStreamChatBlock` lands on the real end of the chat when it opens and as lines arrive (FlatList's `scrollToEnd` aimed at an estimate that fell a row short while the newest rows were measuring in), and shows **Scroll to bottom** whenever the log is short of the newest line, not only after the reader's own drag.
 

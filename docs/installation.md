@@ -5,7 +5,7 @@ Install `@bloxwap/hig` and its required peer `@bloxwap/chart`. The same HIG pack
 Choose a setup for [React and Vite](#react--vite), [Next.js](#ssr-and-next-client-boundaries), [React Native and Expo](#expo--react-native) or [plain CSS](#tokens-only--plain-css--tailwind).
 
 ```sh
-npm install @bloxwap/hig@0.16.0 @bloxwap/chart
+npm install @bloxwap/hig@0.16.1 @bloxwap/chart
 ```
 
 | Entry | Use |
