@@ -51,7 +51,7 @@
   },
   "bundle @bloxwap/hig/contracts/toast gzip B": {
    "kind": "size",
-   "max": 1478
+   "max": 1595
   },
   "bundle @bloxwap/hig/feedback gzip B": {
    "kind": "size",
@@ -87,7 +87,7 @@
   },
   "bundle @bloxwap/hig/react/toast gzip B": {
    "kind": "size",
-   "max": 1779
+   "max": 2288
   },
   "bundle @bloxwap/hig/tokens gzip B": {
    "kind": "size",

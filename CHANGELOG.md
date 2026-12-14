@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.16.0
 
 - Add `pinned` to `toast()` on web and native. A pinned notice stays whole at the edge of the screen while the other notices stack past it, so a countdown and a result can be read at the same time. One notice is pinned at a time: the newest holds the pin and an earlier one returns when it leaves.
 
