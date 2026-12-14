@@ -27,15 +27,23 @@ const Gap=()=><View style={{height:12}}/>;
 export function LiveStreamChatBlock({title,messages,emptyLabel,onClose,headingId}:LiveStreamChatBlockProps){
  const colors=useColors(),t=useMessages(),reducedMotion=useReducedMotion();
  const list=useRef<FlatList<LiveStreamChatMessage>>(null),following=useRef(true);
- // Scrolled back from the newest line: Scroll to bottom shows across the foot of the block.
+ // The list's real content and viewport heights and its offset, as last reported.
+ const metrics=useRef({content:0,viewport:0,offset:0});
+ // Not at the newest line, for any reason: Scroll to bottom shows across the foot of the block.
  const [away,setAway]=useState(false);
+ const gap=()=>{const {content,viewport,offset}=metrics.current;return content-offset-viewport;};
+ const show=(next:boolean)=>setAway(current=>current===next?current:next);
+ // To the real end of the content. FlatList's own scrollToEnd aims at an estimate of the last
+ // row, which falls short while a long chat's newest rows are still measuring in.
+ const scrollEnd=(animated:boolean)=>{const {content,viewport}=metrics.current;list.current?.scrollToOffset({offset:Math.max(0,content-viewport),animated});};
  // Opening, new lines and the sheet settling to its height all land on the newest line, unless
  // the reader scrolled back to read earlier ones. Only the reader's own drag decides that: the
- // list's own jumps (and a long chat's rows measuring in under them) never stop the follow.
- const toEnd=()=>{if(following.current)list.current?.scrollToEnd({animated:false});};
- const settle=({nativeEvent:{contentSize,contentOffset,layoutMeasurement}}:NativeSyntheticEvent<NativeScrollEvent>)=>{following.current=contentSize.height-contentOffset.y-layoutMeasurement.height<=chatFollowSlack;setAway(!following.current);};
+ // list's own jumps (and rows measuring in under them) never stop the follow.
+ const land=()=>{if(following.current)scrollEnd(false);else show(gap()>chatFollowSlack);};
+ const settle=(event:NativeSyntheticEvent<NativeScrollEvent>)=>{track(event);following.current=gap()<=chatFollowSlack;show(!following.current);};
+ const track=({nativeEvent:{contentSize,contentOffset,layoutMeasurement}}:NativeSyntheticEvent<NativeScrollEvent>)=>{metrics.current={content:contentSize.height,viewport:layoutMeasurement.height,offset:contentOffset.y};};
  // Back to the newest line with a glide (a jump under reduced motion), following again from there.
- const toBottom=()=>{following.current=true;setAway(false);list.current?.scrollToEnd({animated:!reducedMotion});};
+ const toBottom=()=>{following.current=true;show(false);scrollEnd(!reducedMotion);};
  return <View style={{padding:16,gap:16,flexShrink:1}}>
   <ScreenHeader title={title} headingId={headingId} action={onClose&&<IconButton intent='ghost' label={t.close} onPress={onClose}><CloseIcon color={colors.text}/></IconButton>}/>
   <FlatList ref={list} data={messages} keyExtractor={lineKey} renderItem={renderLine} ItemSeparatorComponent={Gap}
@@ -43,8 +51,11 @@ export function LiveStreamChatBlock({title,messages,emptyLabel,onClose,headingId
    ListEmptyComponent={<Text style={{color:colors.muted}}>{emptyLabel}</Text>}
    // Hosts keep a bounded history (Bloxwap: 200 lines), so every row draws on open and the end is exact.
    initialNumToRender={Math.max(10,messages.length)}
+   // Any position short of the newest line shows the button, whoever moved the list there.
+   onScroll={event=>{track(event);show(gap()>chatFollowSlack);}}
    onScrollBeginDrag={()=>{following.current=false;}} onScrollEndDrag={settle} onMomentumScrollEnd={settle}
-   onContentSizeChange={toEnd} onLayout={toEnd}/>
+   onContentSizeChange={(_,height)=>{metrics.current.content=height;land();}}
+   onLayout={({nativeEvent:{layout}})=>{metrics.current.viewport=layout.height;land();}}/>
   {away&&messages.length>0?<Button intent='secondary' fullWidth onPress={toBottom}>{t.scrollToBottom}</Button>:null}
  </View>;
 }

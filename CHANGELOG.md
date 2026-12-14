@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Native `LiveStreamChatBlock` lands on the real end of the chat when it opens and as lines arrive (FlatList's `scrollToEnd` aimed at an estimate that fell a row short while the newest rows were measuring in), and shows **Scroll to bottom** whenever the log is short of the newest line, not only after the reader's own drag.
+
 ## 0.16.0
 
 - Add `pinned` to `toast()` on web and native. A pinned notice stays whole at the edge of the screen while the other notices stack past it, so a countdown and a result can be read at the same time. One notice is pinned at a time: the newest holds the pin and an earlier one returns when it leaves.
