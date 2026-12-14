@@ -33,3 +33,40 @@ it('draws a long message without a line limit',()=>{
   for(const node of nodes)expect(node.props.numberOfLines).toBeUndefined();
  }finally{act(()=>root.unmount());}
 });
+it('offers Scroll to bottom once the reader scrolls back, and glides to the newest line on press',()=>{
+ const {Button}=require('../../packages/hig/native/src/button');
+ const messages=[{id:'1',username:'a',source:'Twitch',text:'gm'},{id:'2',username:'b',source:'Kick',text:'gn'}];
+ const block=reducedMotion=>React.createElement(HIGProvider,{reducedMotion},React.createElement(LiveStreamChatBlock,{title:'Chat',emptyLabel:'None',messages}));
+ let root;
+ act(()=>{root=create(block(false));});
+ try{
+  const list=()=>root.root.findByType(FlatList);
+  const scrollToEnd=jest.fn();
+  list().instance.scrollToEnd=scrollToEnd;
+  const scrollTo=y=>({nativeEvent:{contentSize:{height:1000},contentOffset:{y},layoutMeasurement:{height:400}}});
+  const button=()=>root.root.findAllByType(Button);
+  expect(button()).toHaveLength(0);
+  act(()=>{list().props.onScrollBeginDrag();list().props.onScrollEndDrag(scrollTo(200));});
+  expect(button()).toHaveLength(1);
+  expect(button()[0].props.intent).toBe('secondary');
+  expect(button()[0].props.fullWidth).toBe(true);
+  expect(button()[0].props.children).toBe('Scroll to bottom');
+  act(()=>button()[0].props.onPress());
+  expect(scrollToEnd).toHaveBeenLastCalledWith({animated:true});
+  expect(button()).toHaveLength(0);
+  // Following again: new lines land on the newest one.
+  act(()=>list().props.onContentSizeChange());
+  expect(scrollToEnd).toHaveBeenLastCalledWith({animated:false});
+  // Back within the slack of the end hides it without a press.
+  act(()=>{list().props.onScrollBeginDrag();list().props.onScrollEndDrag(scrollTo(200));});
+  expect(button()).toHaveLength(1);
+  act(()=>list().props.onMomentumScrollEnd(scrollTo(590)));
+  expect(button()).toHaveLength(0);
+  // Under reduced motion the press jumps instead.
+  act(()=>root.update(block(true)));
+  list().instance.scrollToEnd=scrollToEnd;
+  act(()=>{list().props.onScrollBeginDrag();list().props.onScrollEndDrag(scrollTo(200));});
+  act(()=>button()[0].props.onPress());
+  expect(scrollToEnd).toHaveBeenLastCalledWith({animated:false});
+ }finally{act(()=>root.unmount());}
+});

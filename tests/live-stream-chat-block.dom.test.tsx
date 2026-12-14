@@ -2,6 +2,7 @@
 import React from 'react';
 import {afterEach,expect,it,vi} from 'vitest';
 import {cleanup,fireEvent,render,screen,within} from '@testing-library/react';
+import {HIGProvider} from '../packages/hig/react/src/provider';
 import {LiveStreamChatBlock,platformIcons,type LiveStreamChatMessage} from '../packages/hig/react/src/blocks/live-stream-chat-block';
 const lines:LiveStreamChatMessage[]=[
  {id:'1',username:'mira',source:'Twitch',text:'gm'},
@@ -52,4 +53,33 @@ it('draws a long message in full across lines, unlike the one-line feed',()=>{
  render(<LiveStreamChatBlock title="Chat" emptyLabel="None" messages={[{id:'1',username:'a',source:'Twitch',text}]}/>);
  const line=screen.getByText(text);
  expect(line.className).toBe('hig-live-chat-text');
+});
+it('offers Scroll to bottom once the reader scrolls back, glides to the newest line on press and follows again',()=>{
+ render(<LiveStreamChatBlock title="Chat" emptyLabel="Empty" messages={lines}/>);
+ const log=screen.getByRole('log');
+ Object.defineProperty(log,'scrollHeight',{configurable:true,value:1000});Object.defineProperty(log,'clientHeight',{configurable:true,value:400});
+ const scrollTo=vi.fn();log.scrollTo=scrollTo as typeof log.scrollTo;
+ expect(screen.queryByRole('button',{name:'Scroll to bottom'})).toBeNull();
+ log.scrollTop=200;fireEvent.scroll(log);
+ const button=screen.getByRole('button',{name:'Scroll to bottom'});
+ expect(button.dataset.intent).toBe('secondary');expect(button.dataset.full).toBe('true');
+ fireEvent.click(button);
+ expect(scrollTo).toHaveBeenCalledWith({top:1000,behavior:'smooth'});
+ expect(screen.queryByRole('button',{name:'Scroll to bottom'})).toBeNull();
+ // The glide's own scroll events on the way down neither stop the follow nor bring the button back.
+ log.scrollTop=400;fireEvent.scroll(log);
+ expect(screen.queryByRole('button',{name:'Scroll to bottom'})).toBeNull();
+ log.scrollTop=600;fireEvent.scroll(log);
+ // The reader's own wheel during a glide takes over again.
+ fireEvent.wheel(log);log.scrollTop=100;fireEvent.scroll(log);
+ expect(screen.getByRole('button',{name:'Scroll to bottom'})).toBeTruthy();
+});
+it('jumps instead of gliding under reduced motion and takes the host catalog label',()=>{
+ render(<HIGProvider reducedMotion messages={{scrollToBottom:'Ir al final'}}><LiveStreamChatBlock title="Chat" emptyLabel="Empty" messages={lines}/></HIGProvider>);
+ const log=screen.getByRole('log');
+ Object.defineProperty(log,'scrollHeight',{configurable:true,value:1000});Object.defineProperty(log,'clientHeight',{configurable:true,value:400});
+ const scrollTo=vi.fn();log.scrollTo=scrollTo as typeof log.scrollTo;
+ log.scrollTop=0;fireEvent.scroll(log);
+ fireEvent.click(screen.getByRole('button',{name:'Ir al final'}));
+ expect(scrollTo).toHaveBeenCalledWith({top:1000,behavior:'auto'});
 });
