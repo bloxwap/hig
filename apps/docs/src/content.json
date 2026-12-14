@@ -2845,7 +2845,7 @@
       "api": {
         "react": {
           "entry": "toast",
-          "signature": "export declare function Toaster({ offset, mobileOffset, ...props }: ToasterProps): React.JSX.Element;"
+          "signature": "export declare function Toaster({ offset, mobileOffset, style, ...props }: ToasterProps): React.JSX.Element;"
         },
         "native": {
           "entry": "toast",

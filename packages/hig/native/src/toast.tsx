@@ -5,7 +5,7 @@ import {Gesture,GestureDetector} from 'react-native-gesture-handler';
 import {SafeAreaInsetsContext} from 'react-native-safe-area-context';
 import * as en from '@bloxwap/hig/contracts/messages';
 import {notificationDelta} from '@bloxwap/hig/contracts/announcements';
-import {TOAST_DURATION,TOAST_EXIT,TOAST_GAP,TOAST_HOLD,TOAST_MOTION,TOAST_NARROW,TOAST_NARROW_OFFSET,TOAST_OFFSET,TOAST_REDUCED_FADE,TOAST_SPRING,TOAST_VISIBLE,TOAST_WIDTH,toastClockPause,toastClockRun,toastDrag,toastDuration,toastEdge,toastEnterFrom,toastExitTo,toastGrab,toastLeave,toastOrder,toastRemove,toastSlot,toastSwipeAxis,toastSwipeDirections,toastSwipeDismisses,toastSwipeOut,toastUpsert,type ToastBaseOptions,type ToastCall,type ToastClock,type ToastEntry,type ToastId,type ToastPosition,type ToastSeverity,type ToastSwipeDirection} from '@bloxwap/hig/contracts/toast';
+import {TOAST_DURATION,TOAST_EXIT,TOAST_GAP,TOAST_HOLD,TOAST_MOTION,TOAST_NARROW,TOAST_NARROW_OFFSET,TOAST_OFFSET,TOAST_REDUCED_FADE,TOAST_SPRING,TOAST_VISIBLE,TOAST_WIDTH,toastClockPause,toastClockRun,toastDrag,toastDuration,toastEdge,toastEnterFrom,toastExitTo,toastGrab,toastLead,toastLeave,toastOrder,toastPins,toastRemove,toastSlot,toastSwipeAxis,toastSwipeDirections,toastSwipeDismisses,toastSwipeOut,toastUpsert,type ToastBaseOptions,type ToastCall,type ToastClock,type ToastEntry,type ToastId,type ToastPosition,type ToastSeverity,type ToastSwipeDirection} from '@bloxwap/hig/contracts/toast';
 import {useColors,useHIG} from './provider.js';
 import {ToastNotice,toastFrame,type NotificationVariant} from './status.js';
 export {ToastAction} from './status.js';
@@ -55,10 +55,10 @@ function leave(key:number,expired:boolean):void{
 }
 function forget(key:number):void{entries=toastRemove(entries,key);emit();}
 function raise(message:string,options:ToastOptions={}):ToastId{
- const {variant,severity='info',description,action,secondaryAction,icon,accent,layout,onPress,pressName,dismissName,duration,id,onDismiss,onClose,onAutoClose}=options;
+ const {variant,severity='info',description,action,secondaryAction,icon,accent,layout,onPress,pressName,dismissName,duration,id,pinned,onDismiss,onClose,onAutoClose}=options;
  // As in Sonner, an empty string is not an id: the notice gets the next one.
  const key=++sequence,resolved=typeof id==='number'||(typeof id==='string'&&id.length>0)?id:key;
- entries=toastUpsert(entries,{key,id:resolved,duration:toastDuration(duration),value:{variant,message,description,severity,action,secondaryAction,icon,accent,layout,onPress,pressName,dismissName,onDismiss,onClose,onAutoClose}});emit();
+ entries=toastUpsert(entries,{key,id:resolved,duration:toastDuration(duration),pinned,value:{variant,message,description,severity,action,secondaryAction,icon,accent,layout,onPress,pressName,dismissName,onDismiss,onClose,onAutoClose}});emit();
  return resolved;
 }
 /** Dismisses one notice by id, or every notice when the id is omitted. */
@@ -82,11 +82,14 @@ const MOVE={duration:TOAST_MOTION.duration,easing:Easing.bezier(...TOAST_MOTION.
 const EXIT={duration:TOAST_EXIT.duration,easing:Easing.bezier(...TOAST_EXIT.curve),reduceMotion:ReduceMotion.Never};
 const FADE={duration:TOAST_REDUCED_FADE,easing:Easing.bezier(...TOAST_EXIT.curve),reduceMotion:ReduceMotion.Never};
 const NO_INSETS={top:0,right:0,bottom:0,left:0} as const;
-interface Stack {keys:number[];heights:number[]}
+/** What the UI thread lays out, measured notices only and newest first: the stack, and the pinned notices, whose first holds the pin. */
+interface Stack {keys:number[];heights:number[];pins:number[];pinHeights:number[]}
+const EMPTY:Stack={keys:[],heights:[],pins:[],pinHeights:[]};
+const same=(a:readonly number[],b:readonly number[])=>a.length===b.length&&a.every((value,index)=>value===b[index]);
 // A card renders again when its place in the stack changes how it takes touches; what it shows has not changed then, so the capsule is skipped.
 const Capsule=memo(ToastNotice);
 interface CardProps {
- entry:Entry;front:boolean;hidden:boolean;interactive:boolean;lift:1|-1;gap:number;visible:number;reduce:boolean;
+ entry:Entry;pinned:boolean;front:boolean;hidden:boolean;interactive:boolean;lift:1|-1;gap:number;visible:number;reduce:boolean;
  left:boolean;right:boolean;up:boolean;down:boolean;narrow:boolean;catalogWidth:number;testID?:string;
  stack:SharedValue<Stack>;expanded:SharedValue<boolean>;held:SharedValue<boolean>;
  report:(key:number,height:number)=>void;hold:(key:number,down:boolean)=>void;
@@ -95,8 +98,12 @@ interface CardProps {
  * One notice in the stack. React renders it when the store changes; everything that moves it runs on the UI thread. Its
  * slot comes from the shared stack, so a notice arriving, leaving or changing height restacks every card in one frame
  * without a render, and only transforms and opacity change while it moves.
+ *
+ * A pinned notice is not in that stack. The pinned notices are a stack of their own at the edge, one notice deep and never
+ * expanded: the newest holds the pin, drawn in full, and the next waits behind it. The stack of every other notice starts
+ * past the one that holds the pin (`toastLead`), so the two are never drawn over each other.
  */
-const Card=memo(function Card({entry,front,hidden,interactive,lift,gap,visible,reduce,left,right,up,down,narrow,catalogWidth,testID,stack,expanded,held,report,hold}:CardProps){
+const Card=memo(function Card({entry,pinned,front,hidden,interactive,lift,gap,visible,reduce,left,right,up,down,narrow,catalogWidth,testID,stack,expanded,held,report,hold}:CardProps){
  const id=entry.key,{leaving,value}=entry,colors=useColors();
  const y=useSharedValue(0),scaleX=useSharedValue(1),scaleY=useSharedValue(1),opacity=useSharedValue(0),content=useSharedValue(1),dragX=useSharedValue(0),dragY=useSharedValue(0);
  // 0: laid out but not placed yet. 1: in the stack. 2: leaving, so nothing may pull it back.
@@ -106,9 +113,9 @@ const Card=memo(function Card({entry,front,hidden,interactive,lift,gap,visible,r
  const axis=useSharedValue(0),origin=useSharedValue(0);
  useAnimatedReaction(()=>{
   'worklet';
-  const {keys,heights}=stack.value,index=keys.indexOf(id);
-  const slot=toastSlot(index,heights,expanded.value||held.value,gap,visible,lift);
-  return {index,height:index<0?0:heights[index],y:slot.y,scaleX:slot.scaleX,scaleY:slot.scaleY,opacity:slot.opacity,content:slot.content};
+  const {keys,heights,pins,pinHeights}=stack.value,sizes=pinned?pinHeights:heights,index=(pinned?pins:keys).indexOf(id);
+  const slot=pinned?toastSlot(index,sizes,false,gap,1,lift):toastSlot(index,sizes,expanded.value||held.value,gap,visible,lift,toastLead(pinHeights[0]??0,gap));
+  return {index,height:index<0?0:sizes[index],y:slot.y,scaleX:slot.scaleX,scaleY:slot.scaleY,opacity:slot.opacity,content:slot.content};
  },(next,previous)=>{
   'worklet';
   if(next.index<0||phase.value===2)return;
@@ -127,7 +134,7 @@ const Card=memo(function Card({entry,front,hidden,interactive,lift,gap,visible,r
   const fade=reduce?FADE:MOVE;
   if(was===null||next.opacity!==was.opacity)opacity.value=withTiming(next.opacity,fade);
   if(was===null||next.content!==was.content)content.value=withTiming(next.content,fade);
- },[id,gap,visible,lift,reduce]);
+ },[id,pinned,gap,visible,lift,reduce]);
  // The exit, unless a swipe has already sent the notice on its way.
  useAnimatedReaction(()=>{'worklet';return gone.value;},(now,before)=>{
   'worklet';
@@ -135,8 +142,8 @@ const Card=memo(function Card({entry,front,hidden,interactive,lift,gap,visible,r
   const placed=phase.value===1;phase.value=2;
   if(!placed)return;
   opacity.value=withTiming(0,reduce?FADE:EXIT);
-  if(!reduce)y.value=withTiming(toastExitTo(rest.value.y,rest.value.height,lift,rest.value.index===0||expanded.value||held.value),EXIT);
- },[lift,reduce]);
+  if(!reduce)y.value=withTiming(toastExitTo(rest.value.y,rest.value.height,lift,rest.value.index===0||(!pinned&&(expanded.value||held.value))),EXIT);
+ },[pinned,lift,reduce]);
  // The store drops the notice once the exit has had time to play. The exit itself never waits for this thread.
  useEffect(()=>{if(!leaving)return;gone.value=true;const timer=setTimeout(()=>forget(id),TOAST_EXIT.duration+50);return()=>clearTimeout(timer);},[leaving,id,gone]);
  const dismiss=useCallback(()=>leave(id,false),[id]);
@@ -191,7 +198,7 @@ const Card=memo(function Card({entry,front,hidden,interactive,lift,gap,visible,r
  const name=testID===undefined?undefined:`${testID}-toast`;
  // A notice behind a collapsed stack, or past the visible ones, shows no content: it takes no touches and assistive technology skips it.
  return <GestureDetector gesture={pan}>
-  <Reanimated.View testID={name} onLayout={onLayout} pointerEvents={interactive?'auto':'none'} accessibilityElementsHidden={hidden||(!front&&!interactive)} importantForAccessibility={hidden||(!front&&!interactive)?'no-hide-descendants':'auto'} style={[styles.card,lift===1?styles.top:styles.bottom,sizing,frame,cardStyle]}>
+  <Reanimated.View testID={name} onLayout={onLayout} pointerEvents={interactive?'auto':'none'} accessibilityElementsHidden={hidden||(!front&&!interactive)} importantForAccessibility={hidden||(!front&&!interactive)?'no-hide-descendants':'auto'} style={[styles.card,lift===1?styles.top:styles.bottom,pinned&&styles.pin,sizing,frame,cardStyle]}>
    <Reanimated.View style={contentStyle}><Capsule variant={value.variant} message={value.message} description={value.description} severity={value.severity} action={value.action} secondaryAction={value.secondaryAction} icon={value.icon} accent={value.accent} layout={value.layout} onPress={value.onPress} pressName={value.pressName} dismissName={value.dismissName} onDismiss={close} hug={pill||!value.variant} style={pill?[styles.bare,styles.pillContent]:styles.bare}/></Reanimated.View>
   </Reanimated.View>
  </GestureDetector>;
@@ -201,7 +208,8 @@ const Card=memo(function Card({entry,front,hidden,interactive,lift,gap,visible,r
  * The host for transient HIG notices on native. Mount it once, last inside the root view, within HIGProvider,
  * GestureHandlerRootView and SafeAreaProvider; `toast()` then works from anywhere. It draws the same capsule as `Toast`,
  * stacked the way Sonner stacks on web: the newest in front, up to three visible, each leaving after its time, by its
- * close control or by a swipe. A touch holds every notice's time and so does the app going to the background.
+ * close control or by a swipe. A touch holds every notice's time and so does the app going to the background. A `pinned`
+ * notice sits at the edge, in full, and the stack hangs past it: it is not one of the visible notices and never covered.
  *
  * Reanimated moves the notices and Gesture Handler reads the finger, both on the UI thread; only transforms and opacity
  * change while anything moves. With no notice showing it renders nothing.
@@ -215,39 +223,43 @@ export function Toaster({position='bottom-center',expand=false,visibleToasts=TOA
  const [reader,setReader]=useState(false);
  useEffect(()=>{let alive=true;void AccessibilityInfo.isScreenReaderEnabled().then(value=>{if(alive&&value)setReader(true);}).catch(()=>{});const subscription=AccessibilityInfo.addEventListener('screenReaderChanged',setReader);return()=>{alive=false;subscription.remove();};},[]);
  const open=expand||reader,visible=visibleToasts>=1?Math.floor(visibleToasts):1;
- const order=useMemo(()=>active?toastOrder(list):[],[active,list]);
- const stack=useSharedValue<Stack>({keys:[],heights:[]}),expanded=useSharedValue(open),held=useSharedValue(false);
+ const order=useMemo(()=>active?toastOrder(list):[],[active,list]),pins=useMemo(()=>active?toastPins(list):[],[active,list]);
+ const stack=useSharedValue<Stack>(EMPTY),expanded=useSharedValue(open),held=useSharedValue(false);
  useEffect(()=>{expanded.value=open;},[open,expanded]);
- const heights=useRef(new Map<number,number>()).current,published=useRef<Stack>({keys:[],heights:[]});
+ const heights=useRef(new Map<number,number>()).current,published=useRef<Stack>(EMPTY);
  const clocks=useRef(new Map<number,{clock:ToastClock;revision:number;timer:ReturnType<typeof setTimeout>|null}>()).current;
  const holds=useRef(new Set<number>()).current,awake=useRef(AppState.currentState!=='background'&&AppState.currentState!=='inactive');
  // The notices the last commit drew. One that leaves stays for its exit only if it is among them: a notice waiting behind the stack has nothing on screen to take away, so no card is mounted to play its exit.
  const drawn=useRef<ReadonlySet<number>>(new Set());
- const rank=new Map(order.map((entry,index)=>[entry.key,index]));
- // One notice past the visible ones stays mounted and transparent, so the notice the stack pushes out fades where it is and the one it uncovers is ready.
- const mounted=active?list.filter(entry=>entry.leaving?drawn.current.has(entry.key)&&heights.has(entry.key):rank.get(entry.key)!<=visible):[];
- const latest=useRef({order,visible,duration,mounted});latest.current={order,visible,duration,mounted};
+ const rank=new Map(order.map((entry,index)=>[entry.key,index])),turn=new Map(pins.map((entry,index)=>[entry.key,index]));
+ // One notice past the visible ones stays mounted and transparent, so the notice the stack pushes out fades where it is and the one it uncovers is ready. The pinned notice next in line is kept the same way behind the one that holds the pin.
+ const mounted=active?list.filter(entry=>entry.leaving?drawn.current.has(entry.key)&&heights.has(entry.key):entry.pinned?turn.get(entry.key)!<=1:rank.get(entry.key)!<=visible):[];
+ const latest=useRef({order,pins,visible,duration,mounted});latest.current={order,pins,visible,duration,mounted};
  // The stack the UI thread lays out: live notices that have been measured, front first. A new notice joins when its height is known, so nothing moves for it before it can be placed.
  const publish=useCallback(()=>{
-  const keys:number[]=[],sizes:number[]=[];
-  for(const entry of latest.current.order){const height=heights.get(entry.key);if(height===undefined)continue;keys.push(entry.key);sizes.push(height);}
+  const next:Stack={keys:[],heights:[],pins:[],pinHeights:[]};
+  for(const entry of latest.current.order){const height=heights.get(entry.key);if(height===undefined)continue;next.keys.push(entry.key);next.heights.push(height);}
+  // A pinned notice takes the pin once it is measured: until then the one before it keeps the place, and the stack does not move twice.
+  for(const entry of latest.current.pins){const height=heights.get(entry.key);if(height===undefined)continue;next.pins.push(entry.key);next.pinHeights.push(height);}
   const last=published.current;
-  if(last.keys.length===keys.length&&keys.every((key,index)=>key===last.keys[index]&&sizes[index]===last.heights[index]))return;
-  published.current={keys,heights:sizes};stack.value={keys,heights:sizes};
+  if(same(last.keys,next.keys)&&same(last.heights,next.heights)&&same(last.pins,next.pins)&&same(last.pinHeights,next.pinHeights))return;
+  published.current=next;stack.value=next;
  },[heights,stack]);
- // A notice's time runs only while it is one of the visible notices, nothing is held and the app is in front. Raising it again under the same id starts its time over.
+ // A notice's time runs only while it is in view (one of the visible notices, or the one that holds the pin), nothing is held and the app is in front. Raising it again under the same id starts its time over.
  const sync=useCallback(()=>{
   const now=Date.now(),paused=holds.size>0||!awake.current,live=new Set<number>();
-  latest.current.order.forEach((entry,index)=>{
+  const time=(entry:Entry,shown:boolean)=>{
    const total=entry.duration??toastDuration(latest.current.duration)??TOAST_DURATION;
    if(total===Infinity)return;
    let record=clocks.get(entry.key);
    if(!record||record.revision!==entry.revision){if(record?.timer!=null)clearTimeout(record.timer);record={clock:{remaining:total,startedAt:null},revision:entry.revision,timer:null};clocks.set(entry.key,record);}
    live.add(entry.key);
-   const runs=!paused&&index<latest.current.visible&&heights.has(entry.key);
+   const runs=!paused&&shown&&heights.has(entry.key);
    if(runs&&record.clock.startedAt===null){record.clock=toastClockRun(record.clock,now);record.timer=setTimeout(()=>leave(entry.key,true),record.clock.remaining);}
    else if(!runs&&record.clock.startedAt!==null){record.clock=toastClockPause(record.clock,now);clearTimeout(record.timer!);record.timer=null;}
-  });
+  };
+  latest.current.order.forEach((entry,index)=>time(entry,index<latest.current.visible));
+  latest.current.pins.forEach((entry,index)=>time(entry,index===0));
   for(const [key,record] of clocks)if(!live.has(key)){if(record.timer!=null)clearTimeout(record.timer);clocks.delete(key);}
  },[clocks,heights,holds]);
  const report=useCallback((key:number,height:number)=>{if(heights.get(key)===height)return;heights.set(key,height);publish();sync();},[heights,publish,sync]);
@@ -266,6 +278,7 @@ export function Toaster({position='bottom-center',expand=false,visibleToasts=TOA
   for(const key of [...heights.keys()])if(!known.has(key))heights.delete(key);
   // Only a notice that takes touches can be holding the time. One that is gone, leaving, or pushed out of reach may never report the finger lifting, and would hold every notice for good.
   const touchable=new Set<number>();latest.current.order.forEach((entry,index)=>{if(index<visible&&(index===0||open))touchable.add(entry.key);});
+  if(latest.current.pins.length>0)touchable.add(latest.current.pins[0]!.key);
   reach.current=touchable;
   for(const key of [...holds])if(!touchable.has(key))holds.delete(key);
   drawn.current=new Set(latest.current.mounted.map(entry=>entry.key));
@@ -279,9 +292,9 @@ export function Toaster({position='bottom-center',expand=false,visibleToasts=TOA
  const spoken=useRef<ReadonlyMap<string,string>>(new Map());
  useEffect(()=>{
   if(!active)return;
-  const delta=notificationDelta(spoken.current,[...order].reverse().map(entry=>({id:String(entry.key),message:[entry.value.message,entry.value.description].filter(Boolean).join('. '),severity:entry.value.severity})));
+  const delta=notificationDelta(spoken.current,list.filter(entry=>!entry.leaving).map(entry=>({id:String(entry.key),message:[entry.value.message,entry.value.description].filter(Boolean).join('. '),severity:entry.value.severity})));
   spoken.current=delta.next;if(delta.message)speak(delta.message,delta.severity);
- },[active,order]);
+ },[active,list]);
  const edge=toastEdge(position);
  const directions=useMemo(()=>swipeDirections??toastSwipeDirections(position),[swipeDirections,position]);
  if(mounted.length===0)return null;
@@ -293,8 +306,8 @@ export function Toaster({position='bottom-center',expand=false,visibleToasts=TOA
  // `left` and `right` are physical, as in Sonner. The layer always lays out left to right, so start and end on the rail are the physical left and right whatever the provider or the OS says (React Native swaps `left` and `right` themselves under an RTL OS). The capsule sets the provider's direction on its own row.
  return <View testID={testID} pointerEvents='box-none' style={[StyleSheet.absoluteFill,styles.layer]}>
   <View pointerEvents='box-none' accessibilityLabel={label} style={[styles.rail,{top:insets.top+distance('top'),bottom:insets.bottom+distance('bottom'),start:insets.left+distance('left'),end:insets.right+distance('right'),alignItems:edge.x==='center'?'center':edge.x==='left'?'flex-start':'flex-end'}]}>
-   {mounted.map(entry=>{const index=rank.get(entry.key)??-1,hidden=index<0||index>=visible;
-    return <Card key={entry.key} entry={entry} front={index===0} hidden={hidden} interactive={!hidden&&!entry.leaving&&(index===0||open)} lift={edge.lift} gap={gap} visible={visible} reduce={env.reducedMotion} left={directions.includes('left')} right={directions.includes('right')} up={directions.includes('top')} down={directions.includes('bottom')} narrow={narrow} catalogWidth={catalogWidth} testID={testID} stack={stack} expanded={expanded} held={held} report={report} hold={hold}/>;})}
+   {mounted.map(entry=>{const pinned=entry.pinned===true,index=(pinned?turn:rank).get(entry.key)??-1,hidden=index<0||index>=(pinned?1:visible);
+    return <Card key={entry.key} entry={entry} pinned={pinned} front={index===0} hidden={hidden} interactive={!hidden&&!entry.leaving&&(index===0||open)} lift={edge.lift} gap={gap} visible={visible} reduce={env.reducedMotion} left={directions.includes('left')} right={directions.includes('right')} up={directions.includes('top')} down={directions.includes('bottom')} narrow={narrow} catalogWidth={catalogWidth} testID={testID} stack={stack} expanded={expanded} held={held} report={report} hold={hold}/>;})}
   </View>
  </View>;
 }
@@ -306,6 +319,8 @@ const styles=StyleSheet.create({
  card:{position:'absolute'},
  top:{top:0},
  bottom:{bottom:0},
+ // Over the stack, so a notice arriving or leaving beside the pinned one passes behind it.
+ pin:{zIndex:1},
  narrow:{maxWidth:'100%'},
  wide:{maxWidth:TOAST_WIDTH},
  bare:{backgroundColor:'transparent',boxShadow:undefined,borderWidth:0},

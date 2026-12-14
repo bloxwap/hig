@@ -435,3 +435,88 @@ it('runs onClose for the close control only, then onDismiss; a swipe or dismissT
  act(()=>dismissToast(id));
  expect(order).toEqual(['close','dismiss','dismiss b']);
 });
+
+it('keeps a pinned notice at the edge in full and hangs the stack past it, so neither covers the other',()=>{
+ mount({position:'top-center'});
+ act(()=>{toast('Signal in 1:48',{id:'clock',pinned:true,duration:Infinity});});measure([52]);
+ expect(drawn(cards()[0])).toEqual({opacity:1,x:0,y:0,scaleX:1,scaleY:1});
+ // A payout arrives. It is the front of the stack, which starts one gap past the pinned notice: 52 + 14.
+ mockUI.animations.length=0;
+ act(()=>{toast.success('+$1.20',{accent:'up'});});measure([52,60]);
+ let [clock,payout]=cards();
+ expect(drawn(clock)).toEqual({opacity:1,x:0,y:0,scaleX:1,scaleY:1});expect(contentOpacity(clock)).toBe(1);
+ expect(drawn(payout)).toEqual({opacity:1,x:0,y:66,scaleX:1,scaleY:1});
+ // It came out from behind the pinned notice, which is drawn over the stack and did not move for it.
+ expect(mockUI.animations).toEqual(expect.arrayContaining([expect.objectContaining({from:6,to:66,kind:'timing'})]));expect(mockUI.animations.some(animation=>animation.from===0&&animation.to!==1)).toBe(false);
+ expect(Object.assign({},...flat(clock.props.style).filter(part=>!part.__style)).zIndex).toBe(1);expect(Object.assign({},...flat(payout.props.style).filter(part=>!part.__style)).zIndex).toBeUndefined();
+ // A newer notice goes in front of the payout as in any stack; the pinned notice is still whole above both.
+ act(()=>{toast('Copied');});measure([52,60,44]);
+ const copied=cards()[2];[clock,payout]=cards();
+ expect(drawn(copied)).toEqual({opacity:1,x:0,y:66,scaleX:1,scaleY:1});expect(drawn(payout)).toMatchObject({y:66+14+(44-60)/2,opacity:1});expect(drawn(payout).scaleX).toBeCloseTo(0.95);expect(contentOpacity(payout)).toBe(0);
+ expect(drawn(clock)).toEqual({opacity:1,x:0,y:0,scaleX:1,scaleY:1});expect(contentOpacity(clock)).toBe(1);
+ // The countdown ticks under its id: same card, new words, nothing moves.
+ mockUI.animations.length=0;
+ act(()=>{toast('Signal in 1:47',{id:'clock',pinned:true,duration:Infinity});});flush();
+ expect(cards()).toHaveLength(3);expect(texts()).toContain('Signal in 1:47');expect(texts()).not.toContain('Signal in 1:48');expect(mockUI.animations).toHaveLength(0);
+ // Every notice in view takes touches: the pinned one, and the front of the collapsed stack.
+ expect(cards().map(card=>card.props.pointerEvents)).toEqual(['auto','none','auto']);expect(gestures().map(gesture=>gesture.config.enabled)).toEqual([true,false,true]);
+ // The pinned notice goes: it leaves the way it came and the stack closes up to the edge.
+ mockUI.animations.length=0;
+ act(()=>{dismissToast('clock');});flush();
+ expect(mockUI.animations).toEqual(expect.arrayContaining([expect.objectContaining({from:0,to:-52,config:expect.objectContaining({duration:200})}),expect.objectContaining({from:66,to:0,kind:'timing'})]));
+ expect(drawn(cards()[2]).y).toBe(0);
+});
+
+it('hangs the stack above a pinned notice at the bottom edge',()=>{
+ mount();
+ act(()=>{toast('Offline',{pinned:true,duration:Infinity,severity:'warning'});toast('Saved');});measure([52,44]);
+ expect(drawn(cards()[0])).toEqual({opacity:1,x:0,y:0,scaleX:1,scaleY:1});expect(drawn(cards()[1])).toEqual({opacity:1,x:0,y:-66,scaleX:1,scaleY:1});
+});
+
+it('draws one pinned notice at a time: the newest holds the pin, the one before waits behind it and comes back',()=>{
+ mount({position:'top-center'});
+ act(()=>{toast('Market opens in 1:59',{id:'open',pinned:true,duration:Infinity});toast('Saved');});measure([52,44]);
+ expect(drawn(cards()[1]).y).toBe(66);
+ act(()=>{toast.warning('Offline',{id:'offline',pinned:true,duration:Infinity,description:'Reconnecting.'});});
+ // Until the new pinned notice is laid out the first keeps the place, so the stack moves once.
+ flush();expect(drawn(cards()[0])).toMatchObject({opacity:1,y:0});expect(drawn(cards()[1]).y).toBe(66);
+ measure([52,44,70]);
+ let [open,saved,offline]=cards();
+ expect(drawn(offline)).toEqual({opacity:1,x:0,y:0,scaleX:1,scaleY:1});expect(drawn(saved).y).toBe(84);
+ // The earlier one is behind it: transparent, out of reach of touch and of a screen reader.
+ expect(drawn(open).opacity).toBe(0);expect(open.props.pointerEvents).toBe('none');expect(open.props.accessibilityElementsHidden).toBe(true);expect(open.props.importantForAccessibility).toBe('no-hide-descendants');
+ expect(offline.props.pointerEvents).toBe('auto');expect(offline.props.accessibilityElementsHidden).toBe(false);
+ // A third pinned notice: only the one in view and the next in line are mounted.
+ act(()=>{toast('Maintenance at 9',{id:'maintenance',pinned:true,duration:Infinity});});measure([52,44,70,52]);
+ expect(cards()).toHaveLength(3);expect(texts()).not.toContain('Market opens in 1:59');expect(texts()).toEqual(expect.arrayContaining(['Offline','Maintenance at 9','Saved']));
+ act(()=>{dismissToast('maintenance');});flush();act(()=>{dismissToast('offline');});flush();
+ // Back to the first, in full, and the stack follows its height.
+ measure([52,44]);
+ [open,saved]=cards().filter(card=>card.props.pointerEvents==='auto');
+ expect(drawn(open)).toEqual({opacity:1,x:0,y:0,scaleX:1,scaleY:1});expect(drawn(saved).y).toBe(66);expect(texts()).toContain('Market opens in 1:59');
+});
+
+it('counts a pinned notice\'s time only while it holds the pin, and never against the visible notices',()=>{
+ jest.useFakeTimers();
+ mount({position:'top-center',visibleToasts:1,duration:1000});
+ const first=jest.fn(),second=jest.fn(),stacked=jest.fn();
+ act(()=>{toast('First pinned',{id:'first',pinned:true,onAutoClose:first});toast('Stacked',{onAutoClose:stacked});});measure([52,44]);
+ act(()=>{toast('Second pinned',{id:'second',pinned:true,duration:3000,onAutoClose:second});});measure([52,44,52]);
+ // The one visible notice of the stack runs out beside the pin; the pinned notice waiting behind does not.
+ act(()=>{jest.advanceTimersByTime(1000);});expect(stacked).toHaveBeenCalledTimes(1);expect(first).not.toHaveBeenCalled();
+ act(()=>{jest.advanceTimersByTime(250);});flush();
+ act(()=>{jest.advanceTimersByTime(1750);});expect(second).toHaveBeenCalledTimes(1);expect(first).not.toHaveBeenCalled();
+ act(()=>{jest.advanceTimersByTime(250);});flush();
+ // Its turn again, with the full second it had left: it started when the pin came back, 250ms ago.
+ act(()=>{jest.advanceTimersByTime(749);});expect(first).not.toHaveBeenCalled();
+ act(()=>{jest.advanceTimersByTime(1);});expect(first).toHaveBeenCalledTimes(1);
+ act(()=>{jest.advanceTimersByTime(250);});expect(root.toJSON()).toBeNull();
+});
+
+it('swipes a pinned notice away like any other, and tells its owner',()=>{
+ mount({position:'top-center'});const dismissed=jest.fn();
+ act(()=>{toast('Signal in 0:10',{pinned:true,duration:Infinity,onDismiss:dismissed});toast('Saved');});measure([52,44]);
+ const pan=gestures()[0];
+ act(()=>{pan.handlers.onBegin();pan.handlers.onStart({translationX:0,translationY:-9});pan.handlers.onChange({translationX:0,translationY:-60});pan.handlers.onEnd({velocityX:0,velocityY:-10},true);pan.handlers.onFinalize();});flush();
+ expect(dismissed).toHaveBeenCalledTimes(1);expect(drawn(cards()[1]).y).toBe(0);
+});

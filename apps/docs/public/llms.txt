@@ -2028,7 +2028,22 @@ dismissToast('transfer');         // or dismissToast() for every notice
 | `duration` | Milliseconds before the notice leaves; the Toaster's `duration` (4000) when omitted. `Infinity` keeps it. Only a positive number is a time: zero, a negative number or `NaN` takes the default, and a time longer than a timer can count (2^31 − 1 ms, about 24 days) keeps the notice instead of ending it at once. |
 | `id` | Raising a notice with the id of one that is showing replaces it in place and starts its time over. `toast()` returns the id. An empty string is not an id: the notice gets the next number. |
 | `dismissName` | Accessible name of the close control. Defaults to the provider's `dismissNotice` wording around the message, so it is translated. |
+| `pinned` | Keeps the notice whole at the edge the stack hangs from; every other notice stacks past it. See [Pinned notices](#pinned-notices). Default `false`. |
 | `onDismiss`, `onAutoClose` | Called once: `onDismiss` when the close control, a swipe or `dismissToast` ends the notice, `onAutoClose` when its time runs out. |
+
+### Pinned notices
+
+Pin a notice that has to stay readable while others come and go, such as a countdown or a connection that is down. Give it an `id` and usually `duration: Infinity`; raising the same `id` again updates it where it stands.
+
+```tsx
+toast('Signal in 1:48', {id: 'countdown', duration: Infinity, pinned: true});
+toast.success('+$1.20');   // lands under the countdown; neither covers the other
+```
+
+- **Place.** The pinned notice sits at the edge the `position` names, drawn in full. The stack starts one gap past it and moves back to the edge, with the stack's own 400ms motion, when the pinned notice leaves.
+- **One at a time.** The newest pinned notice holds the pin. An earlier one waits behind it, out of sight and out of reach, and returns when the newer one leaves. Its time does not run while it waits.
+- **Stack.** A pinned notice is not one of the `visibleToasts`, so three other notices still show.
+- **Dismissal.** A pinned notice has its close control and can be swiped away like any other. `dismissToast()` with no id ends it too.
 
 | `Toaster` prop | Behavior |
 | --- | --- |
@@ -2058,6 +2073,7 @@ The web `Toaster` also takes every other Sonner prop. The native one takes the p
 | --- | --- | --- |
 | Expanding a collapsed stack | Pointer over the stack, or a tap | A finger resting on a notice for 200ms; always expanded while a screen reader runs |
 | Time of a notice behind the visible ones | Runs | Waits until it is shown |
+| Pinned notice | A second Sonner host (`PINNED_TOASTER`) at the same position; the stack's host is moved past it with the CSS `translate` property | The same host: the pinned notice is drawn over the stack's edge, and the stack's notices enter and leave from behind it |
 | Fast swipe | Distance over the time since the pointer went down, above 0.11px/ms | Release velocity above 500 points/s, so a hold before the flick still dismisses |
 | Reduced motion | Cuts to the end state | Fades over 150ms |
 | Announcement | Sonner's polite live region for every severity | One announcement per burst: an error if there is one, otherwise the newest notice, the one in front. On iOS an error interrupts and anything else queues. Android's announcement cannot interrupt |

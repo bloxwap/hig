@@ -1,8 +1,8 @@
 import {describe,expect,it} from 'vitest';
 import {notificationDelta,type NotificationMessage} from '../packages/hig/contracts/src/announcements';
 import {readFileSync} from 'node:fs';
-import {TOAST_DURATION,TOAST_EXIT,TOAST_FLICK,TOAST_GAP,TOAST_HOLD,TOAST_MAX_DURATION,TOAST_MOTION,TOAST_NARROW_OFFSET,TOAST_OFFSET,TOAST_QUEUE_LIMIT,TOAST_SPRING,TOAST_STACK_SCALE,TOAST_SWIPE_THRESHOLD,TOAST_VISIBLE,TOAST_WIDTH,toastCap,toastClockPause,toastClockRun,toastDrag,toastDuration,toastEdge,toastEnterFrom,toastExitTo,toastGrab,toastLeave,toastOrder,toastRemove,toastSlot,toastSwipeAxis,toastSwipeDirections,toastSwipeDismisses,toastSwipeOut,toastUpsert,type ToastEntry} from '../packages/hig/contracts/src/toast';
-const add=(list:readonly ToastEntry<string>[],key:number,value:string,options:{id?:string|number;duration?:number}={},limit?:number)=>toastUpsert(list,{key,id:options.id??key,duration:options.duration,value},limit);
+import {TOAST_DURATION,TOAST_EXIT,TOAST_FLICK,TOAST_GAP,TOAST_HOLD,TOAST_MAX_DURATION,TOAST_MOTION,TOAST_NARROW_OFFSET,TOAST_OFFSET,TOAST_QUEUE_LIMIT,TOAST_SPRING,TOAST_STACK_SCALE,TOAST_SWIPE_THRESHOLD,TOAST_VISIBLE,TOAST_WIDTH,toastCap,toastClockPause,toastClockRun,toastDrag,toastDuration,toastEdge,toastEnterFrom,toastExitTo,toastGrab,toastLead,toastLeave,toastOrder,toastPins,toastRemove,toastSlot,toastSwipeAxis,toastSwipeDirections,toastSwipeDismisses,toastSwipeOut,toastUpsert,type ToastEntry} from '../packages/hig/contracts/src/toast';
+const add=(list:readonly ToastEntry<string>[],key:number,value:string,options:{id?:string|number;duration?:number;pinned?:boolean}={},limit?:number)=>toastUpsert(list,{key,id:options.id??key,duration:options.duration,pinned:options.pinned,value},limit);
 const keys=(list:readonly ToastEntry<string>[])=>list.map(entry=>entry.key);
 describe('toast contract',()=>{
  it('carries the figures of the Sonner version it was read from',()=>{
@@ -50,6 +50,22 @@ describe('toast store',()=>{
   list=add(list,7,'g',{duration:Infinity},3);expect(keys(list)).toEqual([5,6,7]);
   const leaving=toastLeave(list,5);expect(toastCap(leaving,2)).toBe(leaving);expect(keys(add(leaving,8,'h',{},2))).toEqual([5,7,8]);
  });
+ it('keeps a pinned notice out of the stack: the newest holds the pin, an earlier one waits and comes back',()=>{
+  let list=add(add(add(add([],1,'a'),2,'clock',{id:'clock',pinned:true,duration:Infinity}),3,'b'),4,'c');
+  // The stack is every other notice; the pinned one is not one of them, whenever it was raised.
+  expect(toastOrder(list).map(entry=>entry.value)).toEqual(['c','b','a']);expect(toastPins(list).map(entry=>entry.value)).toEqual(['clock']);
+  // Raised again under its id it keeps its turn and its key: a countdown ticks where it is.
+  list=add(list,5,'clock 0:59',{id:'clock',pinned:true,duration:Infinity});
+  expect(toastPins(list)).toMatchObject([{key:2,value:'clock 0:59',revision:1,pinned:true}]);expect(keys(list)).toEqual([1,2,3,4]);
+  // A second pinned notice takes the pin; the first waits behind it and holds it again when the second leaves.
+  list=add(list,6,'offline',{id:'offline',pinned:true,duration:Infinity});
+  expect(toastPins(list).map(entry=>entry.value)).toEqual(['offline','clock 0:59']);
+  list=add(list,7,'clock 0:58',{id:'clock',pinned:true,duration:Infinity});expect(toastPins(list).map(entry=>entry.value)).toEqual(['offline','clock 0:58']);
+  list=toastLeave(list,'offline');expect(toastPins(list).map(entry=>entry.value)).toEqual(['clock 0:58']);expect(toastOrder(list).map(entry=>entry.value)).toEqual(['c','b','a']);
+  // Raised without `pinned` it joins the stack where it stands, and an unpinned entry carries no flag at all.
+  list=add(list,8,'clock done',{id:'clock'});expect(toastPins(list)).toEqual([]);expect(toastOrder(list).map(entry=>entry.value)).toEqual(['c','b','clock done','a']);
+  expect('pinned' in list[1]).toBe(false);expect('pinned' in add([],1,'a')[0]).toBe(false);
+ });
 });
 describe('toast stack arithmetic',()=>{
  const heights=[44,62,44,44];
@@ -77,6 +93,18 @@ describe('toast stack arithmetic',()=>{
   expect(toastSlot(1,heights,false,14,3,-1).y).toBeCloseTo(-second.y);
   // Not in the stack yet: nothing to draw.
   expect(toastSlot(-1,heights,false,14,3,1)).toMatchObject({y:0,opacity:0});
+ });
+ it('starts the stack past a pinned notice: its height and one gap from the edge, on the side the stack hangs from',()=>{
+  // Nothing pinned, or not laid out yet: the stack starts at the edge.
+  expect(toastLead(0,14)).toBe(0);expect(toastLead(52,14)).toBe(66);
+  const lead=toastLead(52,14);
+  expect(toastSlot(0,heights,false,14,3,1,lead)).toEqual({y:66,scaleX:1,scaleY:1,opacity:1,content:1});
+  // Every place is that much further out, collapsed or expanded, and the scales do not change.
+  for(const expanded of [false,true])for(const index of [1,2,3]){const plain=toastSlot(index,heights,expanded,14,3,1),led=toastSlot(index,heights,expanded,14,3,1,lead);expect(led).toEqual({...plain,y:plain.y+66});}
+  // From the bottom the stack starts above the pinned notice.
+  expect(toastSlot(0,heights,false,14,3,-1,lead).y).toBe(-66);expect(toastSlot(1,heights,true,14,3,-1,lead).y).toBe(-(66+44+14));
+  // Without a lead the front rests at exactly 0 from either edge, not -0.
+  expect(Object.is(toastSlot(0,heights,false,14,3,-1).y,0)).toBe(true);expect(Object.is(toastSlot(0,heights,false,14,3,-1,0).y,0)).toBe(true);
  });
  it('enters from its own height towards the edge and leaves the same way, or fades in place from behind a collapsed stack',()=>{
   expect(toastEnterFrom(0,44,1)).toBe(-44);expect(toastEnterFrom(0,44,-1)).toBe(44);expect(toastEnterFrom(58,62,1)).toBe(-4);
