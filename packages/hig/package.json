@@ -1,6 +1,6 @@
 {
   "name": "@bloxwap/hig",
-  "version": "0.16.1",
+  "version": "0.17.0",
   "description": "Bloxwap Human Interface Guidelines: tokens, contracts, React and React Native components, chart adapter, feedback and fonts in one package.",
   "type": "module",
   "license": "MIT",
@@ -858,6 +858,11 @@
       "types": "./native/dist/receive-block.d.ts",
       "import": "./native/dist/receive-block.js",
       "default": "./native/dist/receive-block.js"
+    },
+    "./native/viewport": {
+      "types": "./native/dist/viewport.d.ts",
+      "import": "./native/dist/viewport.js",
+      "default": "./native/dist/viewport.js"
     }
   },
   "files": [
@@ -888,7 +893,25 @@
     "android/src",
     "native/android/build.gradle",
     "native/android/src",
-    "native/README.md"
+    "native/README.md",
+    "expo-module.config.json",
+    "viewport/ios",
+    "!viewport/ios/prebuilt",
+    "!viewport/ios/prebuilt/**",
+    "viewport/android",
+    "!viewport/android/prebuilt",
+    "!viewport/android/prebuilt/**",
+    "!viewport/android/build",
+    "!viewport/android/build/**",
+    "!viewport/android/.cxx",
+    "!viewport/android/.cxx/**",
+    "viewport/web",
+    "!viewport/web/pkg",
+    "!viewport/web/pkg/**",
+    "viewport/ensure-prebuilt.mjs",
+    "viewport/prebuilt-manifest.json",
+    "viewport/README.md",
+    "rust/hig-gpu/include"
   ],
   "sideEffects": [
     "**/*.css"

@@ -2284,8 +2284,8 @@
       "slug": "install-command",
       "entry": "blocks",
       "family": "actions-surfaces",
-      "web": "<C.InstallCommand command='npm install @bloxwap/hig@0.16.1 @bloxwap/chart' onCopy={()=>navigator.clipboard.writeText('npm install @bloxwap/hig@0.16.1 @bloxwap/chart')}/>",
-      "native": "<C.InstallCommand command='npm install @bloxwap/hig@0.16.1 @bloxwap/chart' onCopy={()=>{setMessage('Host clipboard adapter required');throw new Error('Host clipboard adapter required');}}/>",
+      "web": "<C.InstallCommand command='npm install @bloxwap/hig@0.17.0 @bloxwap/chart' onCopy={()=>navigator.clipboard.writeText('npm install @bloxwap/hig@0.17.0 @bloxwap/chart')}/>",
+      "native": "<C.InstallCommand command='npm install @bloxwap/hig@0.17.0 @bloxwap/chart' onCopy={()=>{setMessage('Host clipboard adapter required');throw new Error('Host clipboard adapter required');}}/>",
       "nativeSupport": "renderer",
       "states": [
         "default"

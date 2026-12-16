@@ -1,0 +1,36 @@
+[package]
+name = "hig-gpu"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+description = "Unified wgpu viewport renderer (iOS Metal, Android Vulkan/GLES SurfaceView, WebGPU/WebGL2 WASM)."
+
+[lib]
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[dependencies]
+bytemuck.workspace = true
+hig-scene = { path = "../hig-scene" }
+parking_lot.workspace = true
+raw-window-handle = "0.6"
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+hig-feed = { path = "../hig-feed" }
+pollster = "0.4"
+
+[target.'cfg(target_vendor = "apple")'.dependencies]
+wgpu = { version = "31.0", default-features = false, features = ["std", "wgsl", "metal"] }
+
+[target.'cfg(all(not(target_arch = "wasm32"), not(target_vendor = "apple")))'.dependencies]
+wgpu = { version = "31.0", default-features = false, features = ["std", "wgsl", "vulkan", "gles"] }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+js-sys = "0.3"
+wasm-bindgen = "0.2"
+wasm-bindgen-futures = "0.4"
+web-sys = { version = "0.3", features = ["HtmlCanvasElement", "OffscreenCanvas"] }
+wgpu = { version = "31.0", default-features = false, features = ["std", "wgsl", "webgpu", "webgl"] }
+
+[package.metadata.wasm-pack.profile.release]
+wasm-opt = ["-O3", "--enable-bulk-memory", "--enable-nontrapping-float-to-int", "--enable-sign-ext", "--enable-mutable-globals"]

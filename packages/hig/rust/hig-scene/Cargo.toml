@@ -1,0 +1,10 @@
+[package]
+name = "hig-scene"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+description = "Pure-Rust AltimeterChart physics, target layout, DEGEN bursts, and zero-allocation GPU draw-list generation."
+
+[dependencies]
+bytemuck.workspace = true

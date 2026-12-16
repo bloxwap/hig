@@ -1,0 +1,20 @@
+[workspace]
+resolver = "2"
+members = ["hig-scene", "hig-feed", "hig-gpu"]
+
+[workspace.package]
+version = "0.17.0"
+edition = "2021"
+license = "MIT"
+repository = "https://github.com/bloxwap/hig"
+homepage = "https://bloxwap.com"
+
+[workspace.dependencies]
+bytemuck = { version = "1.25", features = ["derive"] }
+parking_lot = "0.12"
+wgpu = "31.0"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
