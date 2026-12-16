@@ -93,20 +93,6 @@ jobs:
         if: github.event_name != 'pull_request' || steps.filter.outputs.code == 'true'
         run: bun run generate && node scripts/build.mjs
 
-      - name: Run Rust viewport workspace tests
-        if: github.event_name != 'pull_request' || steps.filter.outputs.code == 'true'
-        run: |
-          set -euo pipefail
-          if [ -d "$HOME/.cargo/bin" ]; then
-            PATH="$HOME/.cargo/bin:$PATH"
-            export PATH
-          fi
-          command -v cargo >/dev/null 2>&1 || { echo 'cargo is required on the self-hosted runner to verify packages/hig/rust' >&2; exit 1; }
-          cargo test --locked --manifest-path packages/hig/rust/Cargo.toml --workspace
-          if command -v rustup >/dev/null 2>&1 && rustup target list --installed | grep -qx 'wasm32-unknown-unknown'; then
-            cargo check --locked --manifest-path packages/hig/rust/Cargo.toml -p hig-gpu --target wasm32-unknown-unknown
-          fi
-
       - name: Run lint, typecheck, pack smoke and unit tests in parallel
         if: github.event_name != 'pull_request' || steps.filter.outputs.code == 'true'
         run: |
@@ -122,4 +108,58 @@ jobs:
           wait "$p2" || rc=1
           wait "$p3" || rc=1
           exit "$rc"
+
+  rust-viewport:
+    name: rust-viewport
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        if: github.event_name == 'pull_request'
+        id: filter
+        with:
+          filters: |
+            rust:
+              - 'packages/hig/rust/**'
+              - 'packages/hig/viewport/**'
+              - 'scripts/build-viewport.mjs'
+              - 'scripts/pack-viewport-native.mjs'
+              - '.github/workflows/quality.yml'
+
+      - name: Skip Rust checks when viewport files did not change
+        if: github.event_name == 'pull_request' && steps.filter.outputs.rust != 'true'
+        run: echo 'No Rust viewport inputs changed; skipping Rust checks.'
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        if: github.event_name != 'pull_request' || steps.filter.outputs.rust == 'true'
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Install Mesa software Vulkan ICD for headless wgpu tests
+        if: github.event_name != 'pull_request' || steps.filter.outputs.rust == 'true'
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers
+
+      - name: Ensure stable Rust toolchain and wasm32 target
+        if: github.event_name != 'pull_request' || steps.filter.outputs.rust == 'true'
+        run: |
+          set -euo pipefail
+          rustup update stable --no-self-update
+          rustup default stable
+          rustup target add wasm32-unknown-unknown
+          rustc --version
+          cargo --version
+
+      - name: Run Rust viewport workspace tests and wasm32 check
+        if: github.event_name != 'pull_request' || steps.filter.outputs.rust == 'true'
+        run: |
+          set -euo pipefail
+          cargo test --locked --manifest-path packages/hig/rust/Cargo.toml --workspace
+          cargo check --locked --manifest-path packages/hig/rust/Cargo.toml -p hig-gpu --target wasm32-unknown-unknown
 # No npm publish, git tag, release API, deployment or write permissions.

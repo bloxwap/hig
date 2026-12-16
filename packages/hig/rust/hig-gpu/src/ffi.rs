@@ -149,7 +149,20 @@ fn create_viewport_with_surface(
         force_fallback_adapter: false,
         apply_limit_buckets: false,
     }))
-    .ok()?;
+    .ok()
+    .or_else(|| {
+        if surface.is_none() {
+            pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
+                power_preference: wgpu::PowerPreference::LowPower,
+                compatible_surface: None,
+                force_fallback_adapter: true,
+                apply_limit_buckets: false,
+            }))
+            .ok()
+        } else {
+            None
+        }
+    })?;
 
     let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
         label: Some("hig-viewport-device"),

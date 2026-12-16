@@ -57,6 +57,7 @@ function installedTargets() {
 function resolveAndroidNdkToolchain() {
   const sdkRoot =
     process.env.ANDROID_NDK_HOME ??
+    process.env.ANDROID_NDK_LATEST_HOME ??
     process.env.ANDROID_NDK_ROOT ??
     (() => {
       const sdk = process.env.ANDROID_HOME ?? process.env.ANDROID_SDK_ROOT ?? path.join(homedir(), 'Library', 'Android', 'sdk');
