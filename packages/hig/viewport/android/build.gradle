@@ -1,0 +1,75 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'com.bloxwap.hig'
+version = '0.1.0'
+
+def localPrebuiltDir = file("${projectDir}/prebuilt")
+def binPkgPrebuiltDir = file("${projectDir}/../../../../@bloxwap/hig-native-bin/android")
+def hasLibsIn = { File dir ->
+  dir.exists() && fileTree(dir: dir, includes: ['**/libhig_gpu.a', '**/libhig_gpu.so']).files.size() > 0
+}
+
+if (!hasLibsIn(localPrebuiltDir) && !hasLibsIn(binPkgPrebuiltDir)) {
+  def ensureScript = file("${projectDir}/../ensure-prebuilt.mjs")
+  def manifestFile = file("${projectDir}/../prebuilt-manifest.json")
+  if (ensureScript.exists() && (manifestFile.exists() || System.getenv('HIG_VIEWPORT_PREBUILT_DIR'))) {
+    def nodeBin = System.getenv('NODE_BINARY')
+    if (!nodeBin) {
+      nodeBin = ['/opt/homebrew/bin/node', '/usr/local/bin/node'].find { new File(it).canExecute() } ?: 'node'
+    }
+    def proc = new ProcessBuilder(nodeBin, ensureScript.absolutePath, '--platform', 'android')
+      .inheritIO()
+      .start()
+    def exitCode = proc.waitFor()
+    if (exitCode != 0) {
+      throw new GradleException("[HigViewport] Failed to fetch/verify prebuilt Android staticlib (exit ${exitCode}). Set HIG_VIEWPORT_SKIP_DOWNLOAD=1 to build without Rust.")
+    }
+  }
+}
+
+def prebuiltDir = hasLibsIn(localPrebuiltDir)
+  ? localPrebuiltDir
+  : (hasLibsIn(binPkgPrebuiltDir) ? binPkgPrebuiltDir : localPrebuiltDir)
+
+def hasRustStaticLib = prebuiltDir.exists() &&
+  fileTree(dir: prebuiltDir, includes: ['**/libhig_gpu.a']).files.size() > 0
+def hasRustSharedLib = prebuiltDir.exists() &&
+  fileTree(dir: prebuiltDir, includes: ['**/libhig_gpu.so']).files.size() > 0
+def hasRustPrebuilt = hasRustStaticLib || hasRustSharedLib
+
+android {
+  namespace "com.bloxwap.hig.viewport"
+  defaultConfig {
+    versionCode 1
+    versionName '0.1.0'
+    minSdkVersion 28
+    if (hasRustPrebuilt) {
+      externalNativeBuild {
+        cmake {
+          cppFlags "-O3 -std=c++17"
+          arguments "-DHIG_PREBUILT_DIR=${prebuiltDir.absolutePath}",
+                    "-DHIG_RUST_INCLUDE_DIR=${file("${projectDir}/../../rust/hig-gpu/include").absolutePath}"
+        }
+      }
+    }
+  }
+
+  if (hasRustSharedLib && !hasRustStaticLib) {
+    sourceSets {
+      main {
+        jniLibs.srcDirs += [prebuiltDir.absolutePath]
+      }
+    }
+  }
+
+  if (hasRustPrebuilt) {
+    externalNativeBuild {
+      cmake {
+        path "src/main/cpp/CMakeLists.txt"
+      }
+    }
+  }
+}

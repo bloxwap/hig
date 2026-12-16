@@ -57,6 +57,19 @@ try{
  const ogFontsLimit=1_000_000;
  const ogFontsGzip=ogFontFiles.reduce((sum,file)=>sum+gzipSync(readFileSync(join(root,file)),{level:9}).length,0);
  if(ogFontsGzip>=ogFontsLimit)throw new Error(`@bloxwap/hig/og-fonts compresses to ${ogFontsGzip} B, over the ${ogFontsLimit} B OG budget (#99)`);
+ // Viewport native module files must ship in @bloxwap/hig while compiled staticlibs/target dirs stay excluded.
+ const requiredViewportFiles=[
+  'expo-module.config.json',
+  'viewport/ensure-prebuilt.mjs',
+  'viewport/ios/HigViewport.podspec',
+  'viewport/android/build.gradle',
+  'rust/hig-gpu/include/hig_viewport.h',
+ ];
+ for(const req of requiredViewportFiles){
+  if(!fileSet.has(req))throw new Error(`Missing viewport native integration file in tarball: ${req}`);
+ }
+ const leakedBinaries=files.filter(file=>/\.(?:a|so|dylib|wasm)$/i.test(file)||file.startsWith('rust/target/'));
+ if(leakedBinaries.length)throw new Error(`Compiled native/Rust binaries must not ship inside @bloxwap/hig tarball: ${leakedBinaries.join(', ')}`);
  execFileSync(process.execPath,['fixtures/ssr/smoke.mjs'],{stdio:'inherit'});
  console.log(`Packed sanity passed: ${manifest.name}@${manifest.version} (${files.length} files, ${packed.size} B tarball, ${ogFontsGzip} B OG fonts gzip)`);
 }finally{

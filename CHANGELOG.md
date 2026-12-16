@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.17.0
+
+- Add `@bloxwap/hig/native/viewport`, a unified 120 Hz Rust + `wgpu` trading viewport (`Metal` Display P3 on iOS, `Vulkan`/`GLES3` `SurfaceView` on Android, and `WebGPU`/`WebGL2` `OffscreenCanvas` worker target on Web) backed by three workspace crates under `packages/hig/rust/` (`hig-scene`, `hig-feed`, `hig-gpu`).
+- Add native GPU-rendered Altimeter parity: baked `BloxwapMono-SemiBold` SDF numeric atlas, GPU `NumberFlow` rolling reels for price and PnL/ROE pills, 7-locale `NumberFormatSpec` formatting (`en`, `ko`, `zh-CN`, `ja`, `fr`, `es`, `pt-BR`), 120 Hz Rust-evaluated linear perp PnL/ROE, dynamic pill width and muted `—` awaiting-fill states, linear-light blended grid `+` marks, shutter motion blur, and DEGEN crossing bursts.
+- Add `HigFeed` (`hig-feed`), a single authoritative native mobile market-data engine backed by `bloxwap-hyperliquid` (`WebSocketTransport` + `SubscriptionClient`) with direct `AtomicPriceSlot` delivery into `hig-scene`, multi-coin watched `bbo` quotes (up to 12 coins), 5-level `l2Book` depth, HIP-3 multi-dex `allMids`, and native network reachability integration (`NWPathMonitor` on iOS, `ConnectivityManager` on Android).
+- Ship SHA-256-verified prebuilt mobile staticlib distribution (`hig-viewport-native-v<version>.tar.gz` uploaded to immutable GitHub Releases and fetched/cached automatically by `viewport/ensure-prebuilt.mjs` during `pod install` and Gradle builds) so the published `@bloxwap/hig` npm tarball stays free of raw native binaries, with `HIG_VIEWPORT_SKIP_DOWNLOAD=1` fallback support (`isRustLinked() === false`).
+
 ## 0.16.1
 
 - Native `LiveStreamChatBlock` lands on the real end of the chat when it opens and as lines arrive (FlatList's `scrollToEnd` aimed at an estimate that fell a row short while the newest rows were measuring in), and shows **Scroll to bottom** whenever the log is short of the newest line, not only after the reader's own drag.

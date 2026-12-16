@@ -30,7 +30,7 @@ See the [installation guide](https://github.com/bloxwap/hig/blob/main/docs/insta
 
 ## Release status
 
-The current package version is `0.16.1`. HIG is pre-1.0, and breaking changes may ship in any release. See the [changelog](https://github.com/bloxwap/hig/blob/main/CHANGELOG.md) before upgrading.
+The current package version is `0.17.0`. HIG is pre-1.0, and breaking changes may ship in any release. See the [changelog](https://github.com/bloxwap/hig/blob/main/CHANGELOG.md) before upgrading.
 
 Release evidence distinguishes automated and simulator checks from owner-attested physical-device acceptance. Current exceptions and remaining adoption work are recorded in the [release gates](https://github.com/bloxwap/hig/blob/main/planning/release-blockers.json) and [release guide](https://github.com/bloxwap/hig/blob/main/docs/governance/release.md).
 
@@ -61,6 +61,7 @@ export function Save() {
 | `@bloxwap/hig/native/<component>` | React Native components ([README](https://github.com/bloxwap/hig/blob/main/packages/hig/native/README.md)) |
 | `@bloxwap/hig/chart` | `AltimeterChart` live price chart, `OutcomeChart`, `PriceChart`, and `chartTheme` for `@bloxwap/chart` ([README](https://github.com/bloxwap/hig/blob/main/packages/hig/chart/README.md)) |
 | `@bloxwap/hig/native/chart` | React Native SVG altimeter with live prices, open positions, and target crossings |
+| `@bloxwap/hig/native/viewport` | 120 Hz Rust + `wgpu` Metal/Vulkan altimeter viewport and native `HigFeed` Hyperliquid engine ([README](https://github.com/bloxwap/hig/blob/main/packages/hig/viewport/README.md)) |
 | `@bloxwap/hig/feedback`, `@bloxwap/hig/feedback/<adapter>` | Opt-in web and native sound and haptic feedback adapters ([README](https://github.com/bloxwap/hig/blob/main/packages/hig/feedback/README.md)) |
 | `@bloxwap/hig/native-fonts` | Static TTFs for React Native and Expo ([README](https://github.com/bloxwap/hig/blob/main/packages/hig/native-fonts/README.md)) |
 | `@bloxwap/hig/og-fonts`, `@bloxwap/hig/og-fonts/node` | Satori and `next/og` faces and the Node loader ([README](https://github.com/bloxwap/hig/blob/main/packages/hig/og-fonts/README.md)) |

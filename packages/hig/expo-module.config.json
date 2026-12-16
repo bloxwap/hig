@@ -1,0 +1,12 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": {
+    "podspecPath": "viewport/ios/HigViewport.podspec",
+    "modules": ["HigViewportModule"]
+  },
+  "android": {
+    "name": "hig-viewport",
+    "path": "viewport/android",
+    "modules": ["com.bloxwap.hig.viewport.HigViewportModule"]
+  }
+}

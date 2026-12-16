@@ -5,7 +5,7 @@ Install `@bloxwap/hig` and its required peer `@bloxwap/chart`. The same HIG pack
 Choose a setup for [React and Vite](#react--vite), [Next.js](#ssr-and-next-client-boundaries), [React Native and Expo](#expo--react-native) or [plain CSS](#tokens-only--plain-css--tailwind).
 
 ```sh
-npm install @bloxwap/hig@0.16.1 @bloxwap/chart
+npm install @bloxwap/hig@0.17.0 @bloxwap/chart
 ```
 
 | Entry | Use |
@@ -16,6 +16,7 @@ npm install @bloxwap/hig@0.16.1 @bloxwap/chart
 | `@bloxwap/hig/native/<component>` | React Native components |
 | `@bloxwap/hig/chart` | `AltimeterChart` live price chart and `OutcomeChart`; `PriceChart` and `chartTheme` for `@bloxwap/chart` |
 | `@bloxwap/hig/native/chart` | React Native SVG altimeter with live prices, open positions and target crossings |
+| `@bloxwap/hig/native/viewport` | 120 Hz Rust + `wgpu` Metal/Vulkan altimeter viewport and native `HigFeed` Hyperliquid engine |
 | `@bloxwap/hig/feedback`, `@bloxwap/hig/feedback/<adapter>` | Optional sound and haptic feedback |
 | `@bloxwap/hig/native-fonts` | Static native TTFs and their manifest |
 | `@bloxwap/hig/og-fonts`, `@bloxwap/hig/og-fonts/node` | Satori / `next/og` card faces |

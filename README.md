@@ -28,7 +28,7 @@ See the [installation guide](docs/installation.md) for platform setup, optional 
 
 ## Release status
 
-The current source and package version is `0.16.1`; see [`@bloxwap/hig` on npm](https://www.npmjs.com/package/@bloxwap/hig) for the latest published release. HIG is pre-1.0, and breaking changes may ship in any release. See the [changelog](CHANGELOG.md) before upgrading.
+The current source and package version is `0.17.0`; see [`@bloxwap/hig` on npm](https://www.npmjs.com/package/@bloxwap/hig) for the latest published release. HIG is pre-1.0, and breaking changes may ship in any release. See the [changelog](CHANGELOG.md) before upgrading.
 
 Release evidence distinguishes automated and simulator checks from owner-attested physical-device acceptance. Current exceptions and remaining adoption work are recorded in the [release gates](planning/release-blockers.json) and [release guide](docs/governance/release.md).
 
@@ -59,6 +59,7 @@ export function Save() {
 | `@bloxwap/hig/native/<component>` | React Native components |
 | `@bloxwap/hig/chart` | `AltimeterChart`, `OutcomeChart`, `PriceChart`, and `chartTheme` |
 | `@bloxwap/hig/native/chart` | React Native SVG altimeter with live prices, open positions, and target crossings |
+| `@bloxwap/hig/native/viewport` | 120 Hz Rust + `wgpu` Metal/Vulkan altimeter viewport and native `HigFeed` Hyperliquid engine |
 | `@bloxwap/hig/feedback`, `@bloxwap/hig/feedback/<adapter>` | Optional sound and haptic feedback |
 | `@bloxwap/hig/native-fonts` | Static TTFs for React Native and Expo |
 | `@bloxwap/hig/og-fonts`, `@bloxwap/hig/og-fonts/node` | Satori and `next/og` faces and the Node loader |

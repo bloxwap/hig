@@ -1,5 +1,5 @@
 {
-  "version": "0.16.1",
+  "version": "0.17.0",
   "api": {
     "react": {
       "AnimatedNumberTrend": {
@@ -3035,6 +3035,90 @@
       "TradeHistoryListRender": {
         "entry": "trade-history-list-block",
         "signature": "export interface TradeHistoryListRender {\n    trades: readonly TradeHistoryItem[];\n    /** Draws one row; the signature matches FlatList's `renderItem`. */\n    renderItem: (info: {\n        item: TradeHistoryItem;\n    }) => React.ReactElement;\n    keyExtractor: (trade: TradeHistoryItem) => string;\n    /** The 8dp gap between rows, for `ItemSeparatorComponent`. */\n    ItemSeparatorComponent: React.ComponentType;\n    /** With `listChrome`: the header (unless it is pinned with `stickyHeader`) and the `notice`, 16dp above the first row. `null` when there is neither. */\n    ListHeaderComponent?: React.ReactElement | null;\n    /** With `listChrome`: the `footer`, 16dp under the last row. `null` without one. */\n    ListFooterComponent?: React.ReactElement | null;\n    /** With `listChrome`: the block's 16dp inset around the rows, header and footer. */\n    contentContainerStyle?: ViewStyle;\n    /** With `listChrome` and `stickyHeader`: keeps the scroll indicator below the overlaid pinned header. */\n    scrollIndicatorInsets?: ScrollViewProps['scrollIndicatorInsets'];\n    /** With `stickyHeader`: reports the list's offset so the pinned header fills once rows scroll under it. */\n    onScroll?: (event: NativeSyntheticEvent<NativeScrollEvent>) => void;\n    scrollEventThrottle?: number;\n}"
+      },
+      "HigFeedConnectionState": {
+        "entry": "viewport",
+        "signature": "export type HigFeedConnectionState = 'disconnected' | 'connecting' | 'connected' | 'reconnecting';"
+      },
+      "HigFeedQuoteSource": {
+        "entry": "viewport",
+        "signature": "export type HigFeedQuoteSource = 'allMids' | 'bbo' | 'l2Book';"
+      },
+      "HigViewportDashStyle": {
+        "entry": "viewport",
+        "signature": "export type HigViewportDashStyle = 'fine' | 'medium' | 'barrier';"
+      },
+      "HigViewportCapsuleMode": {
+        "entry": "viewport",
+        "signature": "export type HigViewportCapsuleMode = 'price' | 'pnl' | 'percent';"
+      },
+      "HigFeedQuote": {
+        "entry": "viewport",
+        "signature": "export interface HigFeedQuote {\n    mid: number;\n    microprice: number;\n    bid: number | null;\n    ask: number | null;\n    bidSz: number | null;\n    askSz: number | null;\n    bookTimeMs: number;\n    updatedAtMs: number;\n    source: HigFeedQuoteSource;\n}"
+      },
+      "HigFeedDepth": {
+        "entry": "viewport",
+        "signature": "export interface HigFeedDepth {\n    /** Bids descending `[px, sz]`, up to 5 levels. */\n    bids: readonly (readonly [number, number])[];\n    /** Asks ascending `[px, sz]`, up to 5 levels. */\n    asks: readonly (readonly [number, number])[];\n    timeMs: number;\n    receivedAtMs: number;\n}"
+      },
+      "HigFeedGenerations": {
+        "entry": "viewport",
+        "signature": "export interface HigFeedGenerations {\n    quotes: number;\n    mids: number;\n    depth: number;\n}"
+      },
+      "HigViewportTarget": {
+        "entry": "viewport",
+        "signature": "export interface HigViewportTarget {\n    /** Stable non-zero unsigned 32-bit target ID. */\n    targetId: number;\n    price: number;\n    /** Hex `#RGB`, `#RRGGBB`, `#RRGGBBAA`, or packed RGBA8 uint32. */\n    color: string | number;\n    dashStyle?: HigViewportDashStyle;\n    label?: string;\n}"
+      },
+      "HigViewportPosition": {
+        "entry": "viewport",
+        "signature": "export interface HigViewportPosition {\n    active: boolean;\n    isShort?: boolean;\n    breakEvenPx?: number | null;\n    pnlUsd?: number | null;\n    returnRatio?: number | null;\n    capsuleMode?: HigViewportCapsuleMode;\n    /**\n     * Optional 120 Hz Rust-evaluated linear perp PnL/ROE coefficients:\n     *   `netUsd = mark * pnlSlope + pnlOffset`\n     *   `returnRatio = netUsd / (mark * marginPerPrice)`\n     * When all three are finite, Rust evaluates live PnL & ROE directly from the\n     * lock-free `AtomicPriceSlot` every GPU frame with zero JS prop commits.\n     */\n    pnlSlope?: number | null;\n    pnlOffset?: number | null;\n    marginPerPrice?: number | null;\n}"
+      },
+      "HigViewportInsets": {
+        "entry": "viewport",
+        "signature": "export interface HigViewportInsets {\n    left?: number;\n    right?: number;\n    topLabel?: number | null;\n    bottomLabel?: number | null;\n    pillWidth?: number;\n}"
+      },
+      "HigViewportTheme": {
+        "entry": "viewport",
+        "signature": "export interface HigViewportTheme {\n    background: string | number;\n    nested: string | number;\n    action: string | number;\n    positive: string | number;\n    negative: string | number;\n    muted: string | number;\n    foreground: string | number;\n}"
+      },
+      "HigViewportNumberFormat": {
+        "entry": "viewport",
+        "signature": "export interface HigViewportNumberFormat {\n    group: string;\n    decimal: string;\n    currencyPrefix: string;\n    currencySuffix: string;\n    percentSuffix: string;\n}"
+      },
+      "HigTargetCrossEvent": {
+        "entry": "viewport",
+        "signature": "export interface HigTargetCrossEvent {\n    targetId: number;\n    direction: 'up' | 'down';\n}"
+      },
+      "HigFirstFrameEvent": {
+        "entry": "viewport",
+        "signature": "export interface HigFirstFrameEvent {\n    timestampMs: number;\n}"
+      },
+      "HigViewportRef": {
+        "entry": "viewport",
+        "signature": "export interface HigViewportRef {\n    /** Push a market price tick directly into the Rust viewport. Omit `timestampMs` to use the native monotonic clock. */\n    pushPrice(price: number, snap?: boolean, timestampMs?: number | null): Promise<void>;\n    /** Clear trail history and optionally seed a fresh coin price. */\n    resetCoin(initialPrice?: number | null, timestampMs?: number | null): Promise<void>;\n}"
+      },
+      "HigViewportProps": {
+        "entry": "viewport",
+        "signature": "export interface HigViewportProps extends Omit<ViewProps, 'children'> {\n    paused?: boolean;\n    degen?: boolean;\n    reducedMotion?: boolean;\n    motionBlur?: boolean;\n    outcomeMode?: boolean;\n    /** Bind this viewport directly to the shared Rust `HigFeed` lock-free atomic price slot (default `true`). */\n    bindSharedFeed?: boolean;\n    position?: HigViewportPosition | null;\n    targets?: readonly HigViewportTarget[];\n    insets?: HigViewportInsets | null;\n    theme?: Partial<HigViewportTheme>;\n    numberFormat?: HigViewportNumberFormat | null;\n    onTargetCross?: (event: HigTargetCrossEvent) => void;\n    onFirstFramePainted?: (event: HigFirstFrameEvent) => void;\n}"
+      },
+      "colorToRgba8": {
+        "entry": "viewport",
+        "signature": "export declare function colorToRgba8(color: string | number, fallback?: number): number;"
+      },
+      "isHigViewportAvailable": {
+        "entry": "viewport",
+        "signature": "export declare function isHigViewportAvailable(): boolean;"
+      },
+      "isHigViewportRustLinked": {
+        "entry": "viewport",
+        "signature": "export declare function isHigViewportRustLinked(): boolean;"
+      },
+      "HigFeed": {
+        "entry": "viewport",
+        "signature": "export declare const HigFeed: {\n    isAvailable(): boolean;\n    start(options?: {\n        wsUrl?: string | null;\n        isTestnet?: boolean | null;\n    }): boolean;\n    stop(): void;\n    setActiveCoin(coin: string, preferMicroprice?: boolean): void;\n    setDepthCoin(coin: string | null): void;\n    setHip3Dexes(dexes: readonly string[]): void;\n    setWatchedCoins(coins: readonly string[]): void;\n    setAppActive(active: boolean): void;\n    getMid(coin: string): number | null;\n    getMicroprice(coin: string): number | null;\n    getQuote(coin: string): HigFeedQuote | null;\n    getDepth(coin: string): HigFeedDepth | null;\n    getGenerations(): HigFeedGenerations;\n    getAllMids(): Record<string, number>;\n    getConnectionState(): HigFeedConnectionState;\n};"
+      },
+      "HigViewport": {
+        "entry": "viewport",
+        "signature": "export declare const HigViewport: React.ForwardRefExoticComponent<HigViewportProps & React.RefAttributes<HigViewportRef>>;"
       },
       "WalletAddressCoreProps": {
         "entry": "wallet-address-core",

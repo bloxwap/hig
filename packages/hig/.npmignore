@@ -1,0 +1,7 @@
+# Prebuilt native staticlibs and compiled WASM packages are distributed separately
+# via @bloxwap/hig-native-bin (or built locally via scripts/build-viewport.mjs).
+viewport/ios/prebuilt/
+viewport/android/prebuilt/
+viewport/android/build/
+viewport/android/.cxx/
+viewport/web/pkg/

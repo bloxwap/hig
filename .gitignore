@@ -21,3 +21,9 @@ packages/hig/og-fonts/fonts/*.ttf
 .validation-tmp/
 *.log
 packages/hig/android/build/
+packages/hig/rust/target/
+packages/hig/viewport/ios/prebuilt/
+packages/hig/viewport/android/prebuilt/
+packages/hig/viewport/android/build/
+packages/hig/viewport/web/pkg/
+packages/hig/viewport/prebuilt-manifest.json

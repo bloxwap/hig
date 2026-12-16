@@ -22,7 +22,9 @@
     ".local/**",
     "artifacts/**",
     "evidence/**",
-    ".validation-tmp/**"
+    ".validation-tmp/**",
+    "packages/hig/rust/target/**",
+    "packages/hig/viewport/web/pkg/**"
   ],
   "rules": {
     "eslint/no-case-declarations": "error",

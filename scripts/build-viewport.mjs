@@ -1,0 +1,175 @@
+import { spawnSync } from 'node:child_process';
+import { copyFileSync, existsSync, mkdirSync, readdirSync } from 'node:fs';
+import { homedir } from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
+const REPO_ROOT = path.resolve(SCRIPT_DIR, '..');
+const HIG_ROOT = path.join(REPO_ROOT, 'packages', 'hig');
+const RUST_DIR = path.join(HIG_ROOT, 'rust');
+const CARGO_MANIFEST = path.join(RUST_DIR, 'Cargo.toml');
+const TARGET_DIR = path.join(RUST_DIR, 'target');
+const VIEWPORT_ROOT = path.join(HIG_ROOT, 'viewport');
+
+const WASM_TARGET = 'wasm32-unknown-unknown';
+const MOBILE_TARGETS = [
+  {
+    triple: 'aarch64-apple-ios',
+    platform: 'ios',
+    outSubdir: 'aarch64-apple-ios',
+    artifact: 'libhig_gpu.a',
+  },
+  {
+    triple: 'aarch64-apple-ios-sim',
+    platform: 'ios',
+    outSubdir: 'aarch64-apple-ios-sim',
+    artifact: 'libhig_gpu.a',
+  },
+  {
+    triple: 'aarch64-linux-android',
+    platform: 'android',
+    outSubdir: 'arm64-v8a',
+    artifact: 'libhig_gpu.a',
+  },
+];
+
+function run(cmd, args, opts = {}) {
+  return spawnSync(cmd, args, {
+    cwd: opts.cwd ?? RUST_DIR,
+    env: opts.env ?? process.env,
+    encoding: 'utf8',
+    stdio: opts.stdio ?? 'inherit',
+  });
+}
+
+function installedTargets() {
+  const probe = spawnSync('rustup', ['target', 'list', '--installed'], { encoding: 'utf8' });
+  if (probe.error || probe.status !== 0) return new Set();
+  return new Set(
+    (probe.stdout ?? '')
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter(Boolean),
+  );
+}
+
+function resolveAndroidNdkToolchain() {
+  const sdkRoot =
+    process.env.ANDROID_NDK_HOME ??
+    process.env.ANDROID_NDK_ROOT ??
+    (() => {
+      const sdk = process.env.ANDROID_HOME ?? process.env.ANDROID_SDK_ROOT ?? path.join(homedir(), 'Library', 'Android', 'sdk');
+      const ndkBase = path.join(sdk, 'ndk');
+      if (!existsSync(ndkBase)) return null;
+      const versions = readdirSync(ndkBase).sort().reverse();
+      return versions.length ? path.join(ndkBase, versions[0]) : null;
+    })();
+  if (!sdkRoot) return null;
+  const hostTag = process.platform === 'darwin' ? 'darwin-x86_64' : 'linux-x86_64';
+  const binDir = path.join(sdkRoot, 'toolchains', 'llvm', 'prebuilt', hostTag, 'bin');
+  const cc = path.join(binDir, 'aarch64-linux-android28-clang');
+  const cxx = path.join(binDir, 'aarch64-linux-android28-clang++');
+  const ar = path.join(binDir, 'llvm-ar');
+  const ranlib = path.join(binDir, 'llvm-ranlib');
+  if (!existsSync(cc) || !existsSync(ar)) return null;
+  return { cc, cxx, ar, ranlib };
+}
+
+function buildWasm(targets) {
+  if (!targets.has(WASM_TARGET)) {
+    throw new Error(`Rust target ${WASM_TARGET} is not installed (run: rustup target add ${WASM_TARGET})`);
+  }
+  const hasWasmPack = spawnSync('wasm-pack', ['--version'], { encoding: 'utf8' }).status === 0;
+  const outDir = path.join(VIEWPORT_ROOT, 'web', 'pkg');
+  mkdirSync(outDir, { recursive: true });
+  if (hasWasmPack) {
+    const res = run('wasm-pack', [
+      'build',
+      path.join(RUST_DIR, 'hig-gpu'),
+      '--target',
+      'web',
+      '--release',
+      '--out-dir',
+      outDir,
+    ]);
+    if (res.status !== 0) process.exit(res.status ?? 1);
+    return;
+  }
+  const res = run('cargo', [
+    'build',
+    '--release',
+    '--manifest-path',
+    CARGO_MANIFEST,
+    '-p',
+    'hig-gpu',
+    '--target',
+    WASM_TARGET,
+  ]);
+  if (res.status !== 0) process.exit(res.status ?? 1);
+}
+
+function buildNativeHost() {
+  const res = run('cargo', ['build', '--release', '--manifest-path', CARGO_MANIFEST, '-p', 'hig-gpu']);
+  if (res.status !== 0) process.exit(res.status ?? 1);
+}
+
+function buildMobile(targets, { requireAll = false, locked = false } = {}) {
+  for (const spec of MOBILE_TARGETS) {
+    if (!targets.has(spec.triple)) {
+      const msg = `Rust target ${spec.triple} is not installed (run: rustup target add ${spec.triple})`;
+      if (requireAll) throw new Error(msg);
+      process.stdout.write(`Skipping ${spec.triple} (${msg})\n`);
+      continue;
+    }
+    const env = { ...process.env };
+    if (spec.platform === 'ios') {
+      env.IPHONEOS_DEPLOYMENT_TARGET = env.IPHONEOS_DEPLOYMENT_TARGET ?? '17.0';
+    }
+    if (spec.platform === 'android') {
+      const ndk = resolveAndroidNdkToolchain();
+      if (!ndk) {
+        const msg = `Android NDK clang toolchain not found for ${spec.triple} (set ANDROID_NDK_HOME or ANDROID_HOME)`;
+        if (requireAll) throw new Error(msg);
+        process.stdout.write(`Skipping ${spec.triple} (${msg})\n`);
+        continue;
+      }
+      env.CC_aarch64_linux_android = ndk.cc;
+      env.CXX_aarch64_linux_android = ndk.cxx;
+      env.AR_aarch64_linux_android = ndk.ar;
+      env.RANLIB_aarch64_linux_android = ndk.ranlib;
+      env.CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER = ndk.cc;
+    }
+    process.stdout.write(`Building hig-gpu (${spec.triple})...\n`);
+    const cargoArgs = [
+      'rustc',
+      '--release',
+      ...(locked ? ['--locked'] : []),
+      '--manifest-path',
+      CARGO_MANIFEST,
+      '-p',
+      'hig-gpu',
+      '--target',
+      spec.triple,
+      '--lib',
+      '--crate-type=staticlib',
+    ];
+    const res = run('cargo', cargoArgs, { env });
+    if (res.status !== 0) process.exit(res.status ?? 1);
+
+    const src = path.join(TARGET_DIR, spec.triple, 'release', spec.artifact);
+    const destDir = path.join(VIEWPORT_ROOT, spec.platform, 'prebuilt', spec.outSubdir);
+    mkdirSync(destDir, { recursive: true });
+    copyFileSync(src, path.join(destDir, spec.artifact));
+    process.stdout.write(`Copied ${path.relative(REPO_ROOT, path.join(destDir, spec.artifact))}\n`);
+  }
+}
+
+const flags = new Set(process.argv.slice(2));
+const targets = installedTargets();
+const requireAll = flags.has('--require-all');
+const locked = flags.has('--locked');
+
+if (flags.size === 0 || flags.has('--wasm')) buildWasm(targets);
+if (flags.has('--native-host')) buildNativeHost();
+if (flags.has('--mobile')) buildMobile(targets, { requireAll, locked });
