@@ -25,8 +25,8 @@ export default function Page() {
   return <div id="nd-home-layout"><HomeHeader/>
     <main id="main-content" tabIndex={-1}>
       <section className="home-intro">
-        <h1>Bloxwap HIG</h1>
-        <p>Human interface guidelines and components for building trading and wallet apps in React and React Native.</p>
+        <h1>Bloxwap <span>HIG</span></h1>
+        <p>Human Interface Guidelines for trading apps and wallets. Try the React and React Native components below.</p>
         <div className="home-intro-actions">
           <a className="hig-button" href={`${basePath}/docs/guides/installation/`}>Get started</a>
           <a id="explore-components" className="hig-button" data-intent="secondary" href={`${basePath}/docs/catalog/`}>View components</a>

@@ -17,6 +17,14 @@
 
 .token-flow-account .hig-account-summary > .hig-button { min-height:48px; min-width:108px; font-size:1rem; }
 
+.home-intro { position: relative; isolation: isolate; }
+.home-intro::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(circle, color-mix(in srgb, var(--hig-info) 28%, transparent) 1px, transparent 1.4px) center / 1.5rem 1.5rem,
+    radial-gradient(ellipse at 50% 42%, color-mix(in srgb, var(--hig-info) 16%, transparent), transparent 60%);
+  mask-image: radial-gradient(ellipse 32% 50% at 50% 42%, currentColor 20%, transparent);
+}
 .home-intro {
   margin-inline:auto;
   max-width:44rem;
@@ -24,7 +32,8 @@
   text-align:center;
   overflow-wrap:anywhere;
 }
-.home-intro h1 { margin:0;font-size:clamp(2.5rem,5vw,4.5rem);font-weight:var(--hig-type-display-weight);line-height:1.05;letter-spacing:-.04em; }
+.home-intro h1 { margin:0;font-size:clamp(2.5rem,5vw,4.5rem);font-weight:760;line-height:1.05;letter-spacing:-.02em; }
+.home-intro h1 span { color:var(--hig-action); }
 .home-intro > p { max-width:35rem;margin:1rem auto 0;color:var(--hig-muted);font-size:clamp(1rem,1.35vw,1.2rem);line-height:1.55;text-wrap:balance; }
 .home-intro-actions { display:flex;justify-content:center;flex-wrap:wrap;gap:var(--hig-action-gap);margin-top:var(--hig-space-xxl); }
 .home-intro-actions .hig-button { font-size:var(--hig-type-label-size); }
