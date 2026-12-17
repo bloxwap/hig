@@ -9,7 +9,7 @@ const REPO_ROOT = path.resolve(SCRIPT_DIR, '..');
 const HIG_ROOT = path.join(REPO_ROOT, 'packages', 'hig');
 const RUST_DIR = path.join(HIG_ROOT, 'rust');
 const CARGO_MANIFEST = path.join(RUST_DIR, 'Cargo.toml');
-const TARGET_DIR = path.join(RUST_DIR, 'target');
+const TARGET_DIR = process.env.CARGO_TARGET_DIR || path.join(RUST_DIR, 'target');
 const VIEWPORT_ROOT = path.join(HIG_ROOT, 'viewport');
 
 const WASM_TARGET = 'wasm32-unknown-unknown';
@@ -115,8 +115,12 @@ function buildNativeHost() {
   if (res.status !== 0) process.exit(res.status ?? 1);
 }
 
-function buildMobile(targets, { requireAll = false, locked = false } = {}) {
-  for (const spec of MOBILE_TARGETS) {
+function buildMobile(targets, { requireAll = false, locked = false, targetFilter = null } = {}) {
+  const selected = targetFilter ? MOBILE_TARGETS.filter((spec) => spec.triple === targetFilter) : MOBILE_TARGETS;
+  if (targetFilter && selected.length === 0) {
+    throw new Error(`Unknown mobile Rust target: ${targetFilter}`);
+  }
+  for (const spec of selected) {
     if (!targets.has(spec.triple)) {
       const msg = `Rust target ${spec.triple} is not installed (run: rustup target add ${spec.triple})`;
       if (requireAll) throw new Error(msg);
@@ -166,11 +170,14 @@ function buildMobile(targets, { requireAll = false, locked = false } = {}) {
   }
 }
 
-const flags = new Set(process.argv.slice(2));
+const argv = process.argv.slice(2);
+const flags = new Set(argv);
+const targetIdx = argv.indexOf('--target');
+const targetFilter = targetIdx !== -1 ? argv[targetIdx + 1] ?? null : null;
 const targets = installedTargets();
 const requireAll = flags.has('--require-all');
 const locked = flags.has('--locked');
 
 if (flags.size === 0 || flags.has('--wasm')) buildWasm(targets);
 if (flags.has('--native-host')) buildNativeHost();
-if (flags.has('--mobile')) buildMobile(targets, { requireAll, locked });
+if (flags.has('--mobile')) buildMobile(targets, { requireAll, locked, targetFilter });
