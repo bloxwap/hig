@@ -87,19 +87,6 @@ jobs:
         with:
           node-version: '24.22.1'
 
-      - name: Cache Cargo registry and target (GitHub-hosted)
-        if: runner.environment == 'github-hosted'
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
-        with:
-          path: |
-            ~/.cargo/registry/index/
-            ~/.cargo/registry/cache/
-            ~/.cargo/git/db/
-            packages/hig/rust/target
-          key: hig-rust-${{ matrix.id }}-${{ runner.os }}-${{ hashFiles('packages/hig/rust/Cargo.lock') }}
-          restore-keys: |
-            hig-rust-${{ matrix.id }}-${{ runner.os }}-
-
       - name: Ensure Rust toolchain, persistent cache, and target
         env:
           TARGET_TRIPLE: ${{ matrix.triple }}
