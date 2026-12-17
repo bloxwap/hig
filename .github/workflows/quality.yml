@@ -54,6 +54,16 @@ jobs:
         with:
           fetch-depth: 1
           persist-credentials: false
+          clean: false
+
+      - name: Selective clean (preserve node_modules and generated fonts)
+        if: github.event_name != 'pull_request' || steps.filter.outputs.code == 'true'
+        run: |
+          git clean -ffdx \
+            -e node_modules \
+            -e '**/node_modules' \
+            -e packages/hig/native-fonts/dist \
+            -e packages/hig/og-fonts/dist
 
       - name: Point temp dirs at $RUNNER_TEMP
         if: github.event_name != 'pull_request' || steps.filter.outputs.code == 'true'
@@ -146,12 +156,23 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers
 
+      - name: Cache Cargo registry and target
+        if: github.event_name != 'pull_request' || steps.filter.outputs.rust == 'true'
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            ~/.cargo/git/db/
+            packages/hig/rust/target
+          key: hig-rust-quality-${{ runner.os }}-${{ hashFiles('packages/hig/rust/Cargo.lock') }}
+          restore-keys: |
+            hig-rust-quality-${{ runner.os }}-
+
       - name: Ensure stable Rust toolchain and wasm32 target
         if: github.event_name != 'pull_request' || steps.filter.outputs.rust == 'true'
         run: |
           set -euo pipefail
-          rustup update stable --no-self-update
-          rustup default stable
           rustup target add wasm32-unknown-unknown
           rustc --version
           cargo --version

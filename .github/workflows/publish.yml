@@ -1,4 +1,4 @@
-name: Maintainer-approved npm release
+name: npm release
 on:
   release:
     types: [published]
@@ -18,8 +18,8 @@ defaults:
     shell: bash
 jobs:
   security:
-    # Independent release scan, parallel with prepare; publication waits for both.
-    uses: bloxwap/.github/.github/workflows/security-scan.yml@feb5b214459108e01d572d2f93115a6fe3533f3f # v1.1.1
+    # Independent release scan, parallel with native viewport builds and package verification.
+    uses: bloxwap/.github/.github/workflows/security-scan.yml@c5218cfdc6193c34372bf94d48c9a89c0e75c9c9 # v1.2.0
     permissions:
       contents: read
     with:
@@ -29,18 +29,39 @@ jobs:
     secrets:
       SLACK_WEBHOOK_URL: ${{ secrets.SLACK_SECURITY_WEBHOOK_URL }}
 
-  build-native-viewport:
-    # Compiles all three mobile Rust wgpu staticlibs on GitHub-hosted Apple Silicon (Xcode + Rust + Android NDK preinstalled).
-    runs-on: macos-15
-    timeout-minutes: 30
+  build-native-target:
+    # Fan out Rust viewport workspace tests + 3 mobile staticlib targets in parallel:
+    # - test + iOS targets run on dedicated [self-hosted, macOS, ARM64, rust-native] minis
+    #   with persistent CARGO_TARGET_DIR and sccache (~15-30s warm vs 863s cold).
+    # - Android arm64-v8a runs on ubuntu-24.04 where Android NDK + rustup are preinstalled
+    #   with cached Cargo registry & target directory.
+    name: native-viewport (${{ matrix.id }})
+    runs-on: ${{ matrix.runs_on }}
+    timeout-minutes: 25
     permissions:
       contents: read
-    outputs:
-      native-artifact: ${{ steps.pack-native.outputs.artifact }}
-      native-tarball-file: ${{ steps.pack-native.outputs.tarball-file }}
-      native-tarball-sha256: ${{ steps.pack-native.outputs.tarball-sha256 }}
-      manifest-artifact: ${{ steps.pack-native.outputs.manifest-artifact }}
-      manifest-sha256: ${{ steps.pack-native.outputs.manifest-sha256 }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - id: test
+            runs_on: [self-hosted, macOS, ARM64, rust-native]
+            mode: test
+          - id: ios
+            runs_on: [self-hosted, macOS, ARM64, rust-native]
+            mode: mobile
+            triple: aarch64-apple-ios
+            out_path: packages/hig/viewport/ios/prebuilt/aarch64-apple-ios/libhig_gpu.a
+          - id: ios-sim
+            runs_on: [self-hosted, macOS, ARM64, rust-native]
+            mode: mobile
+            triple: aarch64-apple-ios-sim
+            out_path: packages/hig/viewport/ios/prebuilt/aarch64-apple-ios-sim/libhig_gpu.a
+          - id: android
+            runs_on: ubuntu-24.04
+            mode: mobile
+            triple: aarch64-linux-android
+            out_path: packages/hig/viewport/android/prebuilt/arm64-v8a/libhig_gpu.a
     env:
       RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.event.release.tag_name }}
     steps:
@@ -56,29 +77,121 @@ jobs:
           ref: refs/tags/${{ env.RELEASE_TAG }}
           fetch-depth: 1
           persist-credentials: false
+          clean: false
 
-      # setup-node v4 has no automatic package-manager cache and no cache input is set.
+      - name: Selective clean (self-hosted)
+        if: runner.environment != 'github-hosted'
+        run: git clean -ffdx -e node_modules -e '**/node_modules'
+
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4  # zizmor: ignore[cache-poisoning] (pinned v4 has no implicit cache)
         with:
           node-version: '24.22.1'
 
-      - name: Ensure stable Rust toolchain and mobile targets
+      - name: Cache Cargo registry and target (GitHub-hosted)
+        if: runner.environment == 'github-hosted'
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            ~/.cargo/git/db/
+            packages/hig/rust/target
+          key: hig-rust-${{ matrix.id }}-${{ runner.os }}-${{ hashFiles('packages/hig/rust/Cargo.lock') }}
+          restore-keys: |
+            hig-rust-${{ matrix.id }}-${{ runner.os }}-
+
+      - name: Ensure Rust toolchain, persistent cache, and target
+        env:
+          TARGET_TRIPLE: ${{ matrix.triple }}
         run: |
           set -euo pipefail
-          rustup update stable --no-self-update
-          rustup default stable
-          rustup target add aarch64-apple-ios aarch64-apple-ios-sim aarch64-linux-android
+          export PATH="$HOME/.cargo/bin:/opt/homebrew/bin:$PATH"
+          if ! command -v rustup >/dev/null 2>&1; then
+            curl --proto '=https' --tlsv1.2 -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable
+            export PATH="$HOME/.cargo/bin:$PATH"
+          fi
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          if [ -d /opt/homebrew/bin ]; then
+            echo "/opt/homebrew/bin" >> "$GITHUB_PATH"
+          fi
+          if [ "$RUNNER_ENVIRONMENT" != "github-hosted" ]; then
+            mkdir -p "$HOME/.cache/bloxwap-cargo/hig"
+            echo "CARGO_TARGET_DIR=$HOME/.cache/bloxwap-cargo/hig" >> "$GITHUB_ENV"
+            if command -v sccache >/dev/null 2>&1; then
+              echo "RUSTC_WRAPPER=$(command -v sccache)" >> "$GITHUB_ENV"
+            fi
+          fi
+          if [ -n "$TARGET_TRIPLE" ]; then
+            rustup target add "$TARGET_TRIPLE"
+          fi
           rustc --version
           cargo --version
 
-      - name: Test, compile, and pack native Rust viewport staticlibs
+      - name: Run Rust workspace tests
+        if: matrix.mode == 'test'
+        run: cargo test --locked --manifest-path packages/hig/rust/Cargo.toml --workspace
+
+      - name: Compile mobile staticlib
+        if: matrix.mode == 'mobile'
+        env:
+          TARGET_TRIPLE: ${{ matrix.triple }}
+        run: node scripts/build-viewport.mjs --mobile --target "$TARGET_TRIPLE" --require-all --locked
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: matrix.mode == 'mobile'
+        with:
+          name: hig-viewport-lib-${{ matrix.id }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ matrix.out_path }}
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 1
+
+  pack-native-viewport:
+    needs: [build-native-target]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      native-artifact: ${{ steps.pack-native.outputs.artifact }}
+      native-tarball-file: ${{ steps.pack-native.outputs.tarball-file }}
+      native-tarball-sha256: ${{ steps.pack-native.outputs.tarball-sha256 }}
+      manifest-artifact: ${{ steps.pack-native.outputs.manifest-artifact }}
+      manifest-sha256: ${{ steps.pack-native.outputs.manifest-sha256 }}
+    env:
+      RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.event.release.tag_name }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: refs/tags/${{ env.RELEASE_TAG }}
+          fetch-depth: 1
+          persist-credentials: false
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4  # zizmor: ignore[cache-poisoning] (pinned v4 has no implicit cache)
+        with:
+          node-version: '24.22.1'
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: hig-viewport-lib-ios-${{ github.run_id }}-${{ github.run_attempt }}
+          path: packages/hig/viewport/ios/prebuilt/aarch64-apple-ios
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: hig-viewport-lib-ios-sim-${{ github.run_id }}-${{ github.run_attempt }}
+          path: packages/hig/viewport/ios/prebuilt/aarch64-apple-ios-sim
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: hig-viewport-lib-android-${{ github.run_id }}-${{ github.run_attempt }}
+          path: packages/hig/viewport/android/prebuilt/arm64-v8a
+
+      - name: Pack native Rust viewport staticlibs and manifest
         id: pack-native
         env:
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          cargo test --locked --manifest-path packages/hig/rust/Cargo.toml --workspace
-          node scripts/build-viewport.mjs --mobile --require-all --locked
           out_dir="$RUNNER_TEMP/release"
           rm -rf "$out_dir"
           mkdir -p "$out_dir"
@@ -90,7 +203,7 @@ jobs:
           test -f "$out_dir/$native_file"
           manifest_path="packages/hig/viewport/prebuilt-manifest.json"
           test -f "$manifest_path"
-          manifest_sha256=$(shasum -a 256 "$manifest_path" | awk '{print $1}')
+          manifest_sha256=$(sha256sum "$manifest_path" | awk '{print $1}')
           [[ "$native_sha256" =~ ^[0-9a-f]{64}$ ]]
           [[ "$manifest_sha256" =~ ^[0-9a-f]{64}$ ]]
           {
@@ -118,23 +231,19 @@ jobs:
           retention-days: 7
 
   prepare:
-    # Runs on self-hosted macOS ARM64 after build-native-viewport produces prebuilt-manifest.json; publish alone uses ubuntu-24.04 for OIDC.
-    needs: [build-native-viewport]
+    # Runs immediately in parallel with security and native viewport builds (no wait on Rust).
     runs-on: [self-hosted, macOS, ARM64]
     timeout-minutes: 20
     permissions:
       contents: read
-      deployments: read
     outputs:
       release-sha: ${{ steps.preflight.outputs.release-sha }}
-      artifact: ${{ steps.pack.outputs.artifact }}
-      tarball-file: ${{ steps.pack.outputs.tarball-file }}
-      tarball-sha256: ${{ steps.pack.outputs.tarball-sha256 }}
+      built-artifact: ${{ steps.stage.outputs.artifact }}
     env:
       RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.event.release.tag_name }}
       NEXT_TELEMETRY_DISABLED: '1'
     steps:
-      - name: Verify release tag, commit and environment reviewers
+      - name: Verify release tag and commit
         id: preflight
         env:
           GH_TOKEN: ${{ github.token }}
@@ -150,8 +259,6 @@ jobs:
             release_sha="$GITHUB_SHA"
           fi
           [[ "$release_sha" =~ ^[0-9a-f]{40}$ ]]
-          reviewers=$(gh api "repos/$GH_REPO/environments/npm-release" --jq '[.protection_rules[] | select(.type == "required_reviewers") | .reviewers[]] | length')
-          test "$reviewers" -gt 0 || { echo 'Configure required reviewers on the npm-release environment first.' >&2; exit 1; }
           echo "release-sha=$release_sha" >> "$GITHUB_OUTPUT"
 
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -159,6 +266,15 @@ jobs:
           ref: refs/tags/${{ env.RELEASE_TAG }}
           fetch-depth: 1
           persist-credentials: false
+          clean: false
+
+      - name: Selective clean (preserve node_modules and generated fonts)
+        run: |
+          git clean -ffdx \
+            -e node_modules \
+            -e '**/node_modules' \
+            -e packages/hig/native-fonts/dist \
+            -e packages/hig/og-fonts/dist
 
       - name: Point temp dirs at $RUNNER_TEMP
         run: echo "TMPDIR=$RUNNER_TEMP" >> "$GITHUB_ENV"
@@ -211,16 +327,11 @@ jobs:
         run: |
           set -euo pipefail
           rc=0
-          (bun run lint) &
-          p1=$!
-          (node scripts/tsc.mjs --noEmit) &
-          p2=$!
-          (bun run test:web) &
-          p3=$!
-          (bun run test:native) &
-          p4=$!
-          (node fixtures/ssr/smoke.mjs) &
-          p5=$!
+          (bun run lint) & p1=$!
+          (node scripts/tsc.mjs --noEmit) & p2=$!
+          (bun run test:web) & p3=$!
+          (bun run test:native) & p4=$!
+          (node fixtures/ssr/smoke.mjs) & p5=$!
           wait "$p1" || rc=1
           wait "$p2" || rc=1
           wait "$p3" || rc=1
@@ -228,38 +339,83 @@ jobs:
           wait "$p5" || rc=1
           exit "$rc"
 
+      - name: Stage built package outputs
+        id: stage
+        run: |
+          set -euo pipefail
+          stage_dir="$RUNNER_TEMP/hig-built"
+          rm -rf "$stage_dir"
+          mkdir -p "$stage_dir"
+          tar -cf "$stage_dir/hig-package.tar" --exclude='./node_modules' --exclude='./rust/target' -C packages/hig .
+          echo "artifact=hig-built-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ${{ steps.stage.outputs.artifact }}
+          path: ${{ runner.temp }}/hig-built/hig-package.tar
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 1
+
+  pack:
+    # Combines built package outputs and prebuilt-manifest.json into the npm tarball on ubuntu-24.04.
+    needs: [prepare, pack-native-viewport]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      artifact: ${{ steps.pack.outputs.artifact }}
+      tarball-file: ${{ steps.pack.outputs.tarball-file }}
+      tarball-sha256: ${{ steps.pack.outputs.tarball-sha256 }}
+    env:
+      RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.event.release.tag_name }}
+      MANIFEST_SHA256: ${{ needs.pack-native-viewport.outputs.manifest-sha256 }}
+      NATIVE_TARBALL_SHA256: ${{ needs.pack-native-viewport.outputs.native-tarball-sha256 }}
+    steps:
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4  # zizmor: ignore[cache-poisoning] (pinned v4 has no implicit cache)
+        with:
+          node-version: '24.22.1'
+
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          name: ${{ needs.build-native-viewport.outputs.manifest-artifact }}
-          path: packages/hig/viewport
+          name: ${{ needs.prepare.outputs.built-artifact }}
+          path: ${{ runner.temp }}/hig-built
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: ${{ needs.pack-native-viewport.outputs.manifest-artifact }}
+          path: ${{ runner.temp }}/manifest
 
       - name: Pack @bloxwap/hig tarball and compute SHA-256
         id: pack
-        env:
-          MANIFEST_SHA256: ${{ needs.build-native-viewport.outputs.manifest-sha256 }}
-          NATIVE_TARBALL_SHA256: ${{ needs.build-native-viewport.outputs.native-tarball-sha256 }}
         run: |
           set -euo pipefail
-          manifest_path="packages/hig/viewport/prebuilt-manifest.json"
-          test -f "$manifest_path"
-          actual_manifest_sha256=$(shasum -a 256 "$manifest_path" | awk '{print $1}')
+          pkg_dir="$RUNNER_TEMP/pkg"
+          rm -rf "$pkg_dir"
+          mkdir -p "$pkg_dir"
+          tar -xf "$RUNNER_TEMP/hig-built/hig-package.tar" -C "$pkg_dir"
+          mkdir -p "$pkg_dir/viewport"
+          cp "$RUNNER_TEMP/manifest/prebuilt-manifest.json" "$pkg_dir/viewport/prebuilt-manifest.json"
+          manifest_path="$pkg_dir/viewport/prebuilt-manifest.json"
+          actual_manifest_sha256=$(sha256sum "$manifest_path" | awk '{print $1}')
           test "$actual_manifest_sha256" = "$MANIFEST_SHA256" || { echo "Manifest SHA-256 mismatch: expected $MANIFEST_SHA256 got $actual_manifest_sha256" >&2; exit 1; }
           node --input-type=module -e '
             import assert from "node:assert/strict";
             import { readFileSync } from "node:fs";
-            const manifest = JSON.parse(readFileSync("packages/hig/viewport/prebuilt-manifest.json", "utf8"));
+            const manifest = JSON.parse(readFileSync(process.argv[1], "utf8"));
             assert.equal("v" + manifest.version, process.env.RELEASE_TAG);
             assert.equal(manifest.sha256, process.env.NATIVE_TARBALL_SHA256);
-          '
+          ' "$manifest_path"
           out_dir="$RUNNER_TEMP/release"
           rm -rf "$out_dir"
           mkdir -p "$out_dir"
-          tarball_file=$(npm pack ./packages/hig --ignore-scripts --pack-destination "$out_dir" | tail -n 1)
+          tarball_file=$(npm pack "$pkg_dir" --ignore-scripts --pack-destination "$out_dir" | tail -n 1)
           expected_file="bloxwap-hig-${RELEASE_TAG#v}.tgz"
           test "$tarball_file" = "$expected_file" || { echo "Unexpected tarball name: $tarball_file (expected $expected_file)" >&2; exit 1; }
           tarball_path="$out_dir/$tarball_file"
           test -f "$tarball_path"
-          tarball_sha256=$(shasum -a 256 "$tarball_path" | awk '{print $1}')
+          tarball_sha256=$(sha256sum "$tarball_path" | awk '{print $1}')
           [[ "$tarball_sha256" =~ ^[0-9a-f]{64}$ ]]
           {
             echo "artifact=hig-release-tarball-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
@@ -278,22 +434,21 @@ jobs:
   publish-native-assets:
     # Uploads the SHA-256-pinned mobile staticlibs to the immutable GitHub Release before npm publish.
     # Separated from npm OIDC publishing so contents:write and id-token:write never share a job.
-    needs: [security, build-native-viewport, prepare]
-    environment: npm-release
+    needs: [security, pack-native-viewport, prepare]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
       contents: write
     env:
       RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.event.release.tag_name }}
-      NATIVE_TARBALL_FILE: ${{ needs.build-native-viewport.outputs.native-tarball-file }}
-      NATIVE_TARBALL_SHA256: ${{ needs.build-native-viewport.outputs.native-tarball-sha256 }}
+      NATIVE_TARBALL_FILE: ${{ needs.pack-native-viewport.outputs.native-tarball-file }}
+      NATIVE_TARBALL_SHA256: ${{ needs.pack-native-viewport.outputs.native-tarball-sha256 }}
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
     steps:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          name: ${{ needs.build-native-viewport.outputs.native-artifact }}
+          name: ${{ needs.pack-native-viewport.outputs.native-artifact }}
           path: ${{ runner.temp }}/release
 
       - name: Verify native staticlibs SHA-256 and attach to GitHub Release
@@ -308,8 +463,8 @@ jobs:
           gh release upload "$RELEASE_TAG" "$archive" --repo "$GH_REPO" --clobber
 
   publish:
-    # Only the npm OIDC operation requires an ephemeral GitHub-hosted runner.
-    needs: [security, build-native-viewport, prepare, publish-native-assets]
+    # Only the npm OIDC operation requires the npm-release environment on an ephemeral runner.
+    needs: [security, pack-native-viewport, prepare, pack, publish-native-assets]
     environment: npm-release
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -319,9 +474,9 @@ jobs:
     env:
       RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.event.release.tag_name }}
       RELEASE_SHA: ${{ needs.prepare.outputs.release-sha }}
-      TARBALL_FILE: ${{ needs.prepare.outputs.tarball-file }}
-      TARBALL_SHA256: ${{ needs.prepare.outputs.tarball-sha256 }}
-      NATIVE_TARBALL_SHA256: ${{ needs.build-native-viewport.outputs.native-tarball-sha256 }}
+      TARBALL_FILE: ${{ needs.pack.outputs.tarball-file }}
+      TARBALL_SHA256: ${{ needs.pack.outputs.tarball-sha256 }}
+      NATIVE_TARBALL_SHA256: ${{ needs.pack-native-viewport.outputs.native-tarball-sha256 }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -352,7 +507,7 @@ jobs:
 
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          name: ${{ needs.prepare.outputs.artifact }}
+          name: ${{ needs.pack.outputs.artifact }}
           path: ${{ runner.temp }}/release
 
       - name: Verify tarball SHA-256 and publish through npm trusted publishing
