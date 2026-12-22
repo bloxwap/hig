@@ -287,6 +287,9 @@ describe('entry action (Unreleased)',()=>{
    act(()=>button(view,'reward-you').props.onPress());expect(open).toHaveBeenCalledTimes(1);expect(open).toHaveBeenCalledWith('https://example.com/me');
    expect(host(view,'reward-row-a').props.accessibilityRole).toBe('link');
    act(()=>button(view,'reward-row-a').props.onPress());expect(select).toHaveBeenCalledTimes(1);expect(open).toHaveBeenCalledTimes(1);
+   // Unsafe URI schemes are blocked before reaching Linking.openURL.
+   const blockedView=mount({you:{...me,action:{label:place,href:'tel:123456'}}});
+   act(()=>button(blockedView,'reward-you').props.onPress());expect(open).toHaveBeenCalledTimes(1);
   }finally{open.mockRestore();}
  });
  it('keeps an interactive verified mark its own element: the row takes the press and the name is the control that is read',()=>{

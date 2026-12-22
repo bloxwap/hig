@@ -567,6 +567,66 @@ impl Default for HigFeedConfig {
     }
 }
 
+/// Validates a custom WebSocket URL with an explicit loopback cleartext policy.
+///
+/// Requires `wss://` with a valid host and no embedded credentials or control characters.
+/// Cleartext `ws://` is permitted only when `allow_dev_loopback` is true and the host is loopback
+/// (`127.0.0.1`, `::1`, or `localhost`).
+pub fn validate_ws_url_with_policy(raw: &str, allow_dev_loopback: bool) -> std::io::Result<String> {
+    if raw.is_empty() || raw.bytes().any(|b| b <= 0x20 || b == 0x7f) {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            "invalid WebSocket URL: empty or contains whitespace/control characters",
+        ));
+    }
+    let parsed = url::Url::parse(raw).map_err(|e| {
+        std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            format!("invalid WebSocket URL: {e}"),
+        )
+    })?;
+    if !parsed.username().is_empty() || parsed.password().is_some() {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            "WebSocket URL must not contain userinfo credentials",
+        ));
+    }
+    let Some(host) = parsed.host() else {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            "WebSocket URL must include a host",
+        ));
+    };
+    match parsed.scheme() {
+        "wss" => Ok(raw.to_owned()),
+        "ws" if allow_dev_loopback => {
+            let is_loopback = match host {
+                url::Host::Ipv4(ip) => ip.is_loopback(),
+                url::Host::Ipv6(ip) => ip.is_loopback(),
+                url::Host::Domain(d) => d.eq_ignore_ascii_case("localhost"),
+            };
+            if is_loopback {
+                Ok(raw.to_owned())
+            } else {
+                Err(std::io::Error::new(
+                    std::io::ErrorKind::InvalidInput,
+                    "cleartext ws:// is only allowed for loopback hosts in debug builds",
+                ))
+            }
+        }
+        _ => Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            "WebSocket URL must use the wss:// scheme",
+        )),
+    }
+}
+
+/// Validates a custom WebSocket URL using the build's default policy (`wss://`, or loopback `ws://`
+/// under `cfg(debug_assertions)`).
+pub fn validate_ws_url(raw: &str) -> std::io::Result<String> {
+    validate_ws_url_with_policy(raw, cfg!(debug_assertions))
+}
+
 /// Top-level native Hyperliquid feed controller owned by `HigViewportModule`.
 pub struct HigFeedEngine {
     shared: Arc<HigFeedShared>,
@@ -575,7 +635,11 @@ pub struct HigFeedEngine {
 }
 
 impl HigFeedEngine {
-    pub fn start(config: HigFeedConfig) -> std::io::Result<Self> {
+    pub fn start(mut config: HigFeedConfig) -> std::io::Result<Self> {
+        if let Some(ref raw_url) = config.ws_url {
+            config.ws_url = Some(validate_ws_url(raw_url)?);
+        }
+
         let runtime = Builder::new_multi_thread()
             .worker_threads(2)
             .thread_name("hig-feed")
@@ -898,7 +962,10 @@ async fn connect_and_subscribe(
     hip3_dexes: &[String],
 ) -> Option<FeedConnection> {
     let mut opts = WebSocketTransportOptions::default();
-    opts.url = config.ws_url.clone();
+    opts.url = match config.ws_url.as_deref() {
+        Some(raw) => Some(validate_ws_url(raw).ok()?),
+        None => None,
+    };
     opts.is_testnet = config.is_testnet;
 
     let ws = Arc::new(WebSocketTransport::new(opts).ok()?);
@@ -1225,5 +1292,43 @@ mod tests {
         assert_eq!(q.bid, 50000.0);
         let depth = shared.get_depth("BTC").unwrap();
         assert_eq!(depth.bids[0].0, 49990.0);
+    }
+
+    #[test]
+    fn validate_ws_url_enforces_wss_and_blocks_cleartext_and_userinfo() {
+        assert_eq!(
+            validate_ws_url_with_policy("wss://api.hyperliquid.xyz/ws", false).unwrap(),
+            "wss://api.hyperliquid.xyz/ws"
+        );
+        // Cleartext ws:// is always rejected when allow_dev_loopback is false.
+        assert!(validate_ws_url_with_policy("ws://127.0.0.1:8080/ws", false).is_err());
+        assert!(validate_ws_url_with_policy("ws://localhost:8080/ws", false).is_err());
+        assert!(validate_ws_url_with_policy("ws://api.hyperliquid.xyz/ws", false).is_err());
+        // In dev mode, explicit loopback ws:// is allowed, while remote ws:// stays rejected.
+        assert!(validate_ws_url_with_policy("ws://127.0.0.1:8080/ws", true).is_ok());
+        assert!(validate_ws_url_with_policy("ws://localhost:8080/ws", true).is_ok());
+        assert!(validate_ws_url_with_policy("ws://[::1]:8080/ws", true).is_ok());
+        assert!(validate_ws_url_with_policy("ws://192.168.1.5:8080/ws", true).is_err());
+        assert!(validate_ws_url_with_policy("ws://evil.example/ws", true).is_err());
+        // Non-ws schemes, embedded userinfo, and whitespace/control characters are always rejected.
+        assert!(validate_ws_url_with_policy("https://api.hyperliquid.xyz/ws", true).is_err());
+        assert!(validate_ws_url_with_policy("file:///etc/passwd", true).is_err());
+        assert!(validate_ws_url_with_policy("wss://user:pass@api.hyperliquid.xyz/ws", true).is_err());
+        assert!(validate_ws_url_with_policy("wss://api.hyperliquid.xyz/ws\r\n", true).is_err());
+        assert!(validate_ws_url_with_policy("", true).is_err());
+    }
+
+    #[test]
+    fn feed_engine_start_rejects_invalid_ws_url_before_spawning() {
+        let res = HigFeedEngine::start(HigFeedConfig {
+            ws_url: Some("ws://evil.example/ws".to_owned()),
+            is_testnet: None,
+        });
+        assert!(res.is_err());
+        let res_userinfo = HigFeedEngine::start(HigFeedConfig {
+            ws_url: Some("wss://user:secret@api.hyperliquid.xyz/ws".to_owned()),
+            is_testnet: None,
+        });
+        assert!(res_userinfo.is_err());
     }
 }

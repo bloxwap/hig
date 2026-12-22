@@ -467,7 +467,20 @@ impl GpuRenderer {
 
     /// Replace the dynamic RGBA CJK target-label strip uploaded by CoreText / Android Canvas / OffscreenCanvas.
     pub fn upload_label_atlas(&mut self, rgba: &[u8], width: u32, height: u32) {
-        if width == 0 || height == 0 || rgba.len() < (width * height * 4) as usize {
+        let max_dim = self.device.limits().max_texture_dimension_2d;
+        if width == 0 || height == 0 || width > max_dim || height > max_dim {
+            return;
+        }
+        if width.checked_mul(4).is_none() {
+            return;
+        }
+        let Some(byte_len) = (width as usize)
+            .checked_mul(height as usize)
+            .and_then(|n| n.checked_mul(4))
+        else {
+            return;
+        };
+        if rgba.len() < byte_len {
             return;
         }
         let (tex, view) = create_texture_2d(
@@ -478,7 +491,7 @@ impl GpuRenderer {
             height,
             wgpu::TextureFormat::Rgba8Unorm,
             4,
-            &rgba[..(width * height * 4) as usize],
+            &rgba[..byte_len],
         );
         self.glyph_bind_group = build_glyph_bind_group(
             &self.device,

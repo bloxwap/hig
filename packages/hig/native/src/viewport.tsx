@@ -1,6 +1,11 @@
 import React, { forwardRef, useCallback, useImperativeHandle, useMemo, useRef, type ComponentType } from 'react';
 import { StyleSheet, View, type NativeSyntheticEvent, type ViewProps } from 'react-native';
 import { useColors, useReducedMotion } from './provider.js';
+import { validateFeedWsUrl } from './safe-url.js';
+
+const MAX_VIEWPORT_TARGETS = 64;
+const MAX_VIEWPORT_LABELED_TARGETS = 30;
+const MAX_VIEWPORT_LABEL_CHARS = 64;
 
 export type HigFeedConnectionState = 'disconnected' | 'connecting' | 'connected' | 'reconnecting';
 export type HigFeedQuoteSource = 'allMids' | 'bbo' | 'l2Book';
@@ -353,9 +358,16 @@ export const HigFeed = {
     return isHigViewportRustLinked();
   },
   start(options?: { wsUrl?: string | null; isTestnet?: boolean | null }): boolean {
+    const rawUrl = options?.wsUrl ?? null;
+    let wsUrl: string | null = null;
+    if (rawUrl !== null && rawUrl !== '') {
+      const allowDevLoopback = (globalThis as { __DEV__?: boolean }).__DEV__ === true;
+      wsUrl = validateFeedWsUrl(rawUrl, allowDevLoopback);
+      if (wsUrl === null) return false;
+    }
     const mod = getRawModule();
     if (!mod) return false;
-    return mod.startFeed(options?.wsUrl ?? null, options?.isTestnet ?? null);
+    return mod.startFeed(wsUrl, options?.isTestnet ?? null);
   },
   stop(): void {
     getRawModule()?.stopFeed();
@@ -500,14 +512,19 @@ export const HigViewport = forwardRef<HigViewportRef, HigViewportProps>(function
   const nativeTargets = useMemo<NativeTargetPayload[]>(() => {
     if (!targets || targets.length === 0) return [];
     const out: NativeTargetPayload[] = [];
+    let labeledCount = 0;
     for (const target of targets) {
+      if (out.length >= MAX_VIEWPORT_TARGETS) break;
       if (!Number.isFinite(target.price) || target.price <= 0 || target.targetId <= 0) continue;
+      const trimmedLabel = target.label?.trim().slice(0, MAX_VIEWPORT_LABEL_CHARS);
+      const includeLabel = Boolean(trimmedLabel) && labeledCount < MAX_VIEWPORT_LABELED_TARGETS;
+      if (includeLabel) labeledCount += 1;
       out.push({
         targetId: target.targetId >>> 0,
         price: target.price,
         colorRgba8: colorToRgba8(target.color, nativeTheme.action),
         dashStyle: dashStyleToCode(target.dashStyle),
-        ...(target.label ? { label: target.label } : {}),
+        ...(includeLabel ? { label: trimmedLabel } : {}),
       });
     }
     return out;

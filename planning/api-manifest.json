@@ -1,5 +1,5 @@
 {
-  "version": "0.17.0",
+  "version": "0.17.1",
   "api": {
     "react": {
       "AnimatedNumberTrend": {
@@ -3363,6 +3363,22 @@
       "roleColor": {
         "entry": "roles",
         "signature": "export declare function roleColor(role: unknown, fallback: AccentRole, colors: HIGColors): string;"
+      },
+      "isSafeExternalUrl": {
+        "entry": "safe-url",
+        "signature": "export declare function isSafeExternalUrl(href: string): boolean;"
+      },
+      "safeWebHref": {
+        "entry": "safe-url",
+        "signature": "export declare function safeWebHref(href: string): string | undefined;"
+      },
+      "openSafeUrl": {
+        "entry": "safe-url",
+        "signature": "export declare function openSafeUrl(href: string, onError?: (error: unknown) => void): void;"
+      },
+      "validateFeedWsUrl": {
+        "entry": "safe-url",
+        "signature": "export declare function validateFeedWsUrl(wsUrl: string, allowDevLoopback: boolean): string | null;"
       },
       "SettingHeader": {
         "entry": "screen-header",

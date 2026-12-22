@@ -44,7 +44,7 @@ function run(cmd, args, opts = {}) {
 }
 
 function installedTargets() {
-  const probe = spawnSync('rustup', ['target', 'list', '--installed'], { encoding: 'utf8' });
+  const probe = spawnSync('rustup', ['target', 'list', '--installed'], { cwd: RUST_DIR, encoding: 'utf8' });
   if (probe.error || probe.status !== 0) return new Set();
   return new Set(
     (probe.stdout ?? '')

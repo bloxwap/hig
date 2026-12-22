@@ -472,4 +472,50 @@ describe('champions-league coverage',()=>{
   await vi.advanceTimersByTimeAsync(6000);
   expect(sockets).toHaveLength(1);
  });
+
+ it('ignores prototype-chain participant names, non-finite prices, and caps outcome subscriptions',async()=>{
+  vi.useFakeTimers();
+  const sockets=stubWebSocket();
+  const snapshots:(readonly Outcome[])[]=[];
+  const ids=Array.from({length:12},(_,i)=>i+1);
+  const meta={
+   questions:[uclQuestion(99,'20270601',ids)],
+   outcomes:[
+    {outcome:1,name:'o1',description:'participant:__proto__'},
+    {outcome:2,name:'o2',description:'participant:constructor'},
+    {outcome:3,name:'o3',description:'participant:toString'},
+    ...ids.slice(3).map(id=>({outcome:id,name:`o${id}`,description:`participant:Club ${id}`})),
+   ],
+  };
+  const mids:Record<string,string>={
+   '#10':'0.40',
+   '#20':'Infinity',
+   '#30':'0.25',
+  };
+  let call=0;
+  vi.stubGlobal('fetch',vi.fn(()=>Promise.resolve({ok:true,status:200,json:async()=>++call===1?meta:mids})));
+  const stop=championsLeagueWinner(list=>snapshots.push(list));
+  await vi.advanceTimersByTimeAsync(0);
+  await vi.advanceTimersByTimeAsync(1);
+  expect(snapshots).toHaveLength(1);
+  // Capped to 9 listed outcomes + Other = 10 total.
+  expect(snapshots[0]).toHaveLength(10);
+  const proto=snapshots[0].find(o=>o.id==='#10');
+  const ctor=snapshots[0].find(o=>o.id==='#20');
+  const toStr=snapshots[0].find(o=>o.id==='#30');
+  expect(proto?.label).toBe('__proto__');
+  expect(typeof proto?.label).toBe('string');
+  expect(ctor?.label).toBe('constructor');
+  expect(ctor?.price).toBeNull();
+  expect(toStr?.label).toBe('toString');
+
+  // Non-finite orderbook levels are ignored, and WS subscribes to at most 9 listed coins.
+  sockets[0].onopen?.();
+  expect(sockets[0].sent).toHaveLength(9);
+  sockets[0].onmessage?.({data:JSON.stringify({channel:'l2Book',data:{coin:'#10',levels:[[{px:'Infinity'}],[{px:'0.5'}]]}})});
+  sockets[0].onmessage?.({data:JSON.stringify({channel:'l2Book',data:{coin:'#10',levels:[[{px:'0.5'}],[{px:'Infinity'}]]}})});
+  await vi.advanceTimersByTimeAsync(600);
+  expect(snapshots).toHaveLength(1);
+  stop();
+ });
 });

@@ -61,7 +61,8 @@ prune_fonts() {
 }
 
 cache_ready=false
-if key=$(sha256 scripts/generate-native-fonts.py bun.lock | sha256 | awk '{print $1}') &&
+if [ "${HIG_FONT_CACHE_DISABLE:-0}" != '1' ] &&
+  key=$(sha256 scripts/generate-native-fonts.py scripts/requirements-fonts.txt bun.lock | sha256 | awk '{print $1}') &&
   mkdir -p "$cache_root"; then
   cache_ready=true
   prune_fonts || echo 'Native font cache pruning failed; continuing.' >&2

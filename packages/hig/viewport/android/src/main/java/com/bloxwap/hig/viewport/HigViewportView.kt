@@ -325,10 +325,7 @@ class HigViewportView(context: Context, appContext: AppContext) :
 
   private fun syncBoundFeedOnRenderThread() {
     if (viewportPtr != 0L) {
-      HigViewportBridge.nativeVpBindFeed(
-        viewportPtr,
-        if (cachedBindSharedFeed) HigSharedFeedRegistry.feedPtr() else 0L
-      )
+      HigSharedFeedRegistry.bindToViewport(viewportPtr, cachedBindSharedFeed)
     }
   }
 

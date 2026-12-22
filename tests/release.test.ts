@@ -7,14 +7,18 @@ it('keeps local release automation dry-run only',()=>{
  expect(source).not.toContain("['publish'");
  expect(source).not.toContain("['tag'");
 });
-it('gates OIDC publishing on npm-release with provenance and no static npm tokens',()=>{
+it('gates OIDC publishing on npm-release with provenance, immutable SHA checkouts, and no static npm tokens',()=>{
  const workflow=readFileSync('.github/workflows/publish.yml','utf8');
  expect(workflow).toContain('environment: npm-release');
  expect(workflow).toContain('id-token: write');
  expect(workflow).toContain('persist-credentials: false');
- expect(workflow).toContain('ref: refs/tags/${{ env.RELEASE_TAG }}');
+ expect(workflow).toContain('ref: ${{ github.sha }}');
+ expect(workflow).not.toContain('ref: refs/tags/');
+ expect(workflow).toContain('test "$(git rev-parse HEAD)" = "$GITHUB_SHA"');
  expect(workflow).toContain('test "$(git rev-parse HEAD)" = "$RELEASE_SHA"');
  expect(workflow).toContain('--provenance');
+ expect(workflow).not.toContain('--clobber');
+ expect(workflow).not.toContain('sh.rustup.rs');
  expect(workflow).not.toContain('NPM_TOKEN');
  expect(workflow).not.toContain('NODE_AUTH_TOKEN');
 });

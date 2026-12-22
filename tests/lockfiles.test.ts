@@ -28,3 +28,33 @@ it('rejects a local tarball in bun.lock',()=>{
   const state=load();state.bun.packages['@bloxwap/icons']=['@bloxwap/icons@0.1.0','file:vendor/bloxwap-icons-0.1.0.tgz',{},'sha512-dead'];
   expect(run(state)).toEqual(['@bloxwap/icons: local tarball resolution file:vendor/bloxwap-icons-0.1.0.tgz cannot be installed on a clean release runner; use the published registry package']);
 });
+
+it('parses JSONC comments and trailing commas while preserving comment-like strings',()=>{
+  const parsed=parseBunLock(`{
+    // line comment
+    "workspaces": {
+      "": { "name": "demo", }, /* trailing comma + block comment */
+    },
+    "packages": {
+      "url-like": ["pkg@1.0.0", "https://registry.npmjs.org/pkg//a/*b*/", { "note": "a, }" }, "sha512-ok",],
+    },
+  }`);
+  expect(parsed).toEqual({
+    workspaces:{'':{name:'demo'}},
+    packages:{'url-like':['pkg@1.0.0','https://registry.npmjs.org/pkg//a/*b*/',{note:'a, }'},'sha512-ok']},
+  });
+});
+
+it('rejects JavaScript expressions in bun.lock without executing them',()=>{
+  const g=globalThis as Record<string,unknown>;
+  delete g.__higLockfileRceMarker;
+  for(const payload of [
+    '((() => { globalThis.__higLockfileRceMarker = true; return { workspaces: {}, packages: {} }; })())',
+    '(1 + 1)',
+    'process.exit(1)',
+    '/* unterminated',
+  ]){
+    expect(()=>parseBunLock(payload)).toThrow(SyntaxError);
+  }
+  expect(g.__higLockfileRceMarker).toBeUndefined();
+});

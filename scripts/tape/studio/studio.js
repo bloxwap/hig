@@ -5,6 +5,40 @@ const $ = (id) => /** @type {any} */ (document.getElementById(id));
 const STORE = 'tape-studio:v2';
 const HL_INFO = 'https://api.hyperliquid.xyz/info';
 const COLORS = { up: '#00ff3f', down: '#ff479c', text: '#fafafa', muted: '#8f8f8f', grid: '#242424' };
+export const VALID_SCRIPT_NAME = /^[a-z0-9][a-z0-9-]{0,63}$/;
+
+/** POSIX single-quote a shell argument so metacharacters cannot be interpreted. */
+export function shellQuote(value) {
+  return `'${String(value).replace(/'/g, "'\\''")}'`;
+}
+
+/** Build the POSIX-quoted CLI command for a validated script name and options. */
+export function buildCliCommand(scriptName, opts) {
+  if (!VALID_SCRIPT_NAME.test(String(scriptName ?? ''))) {
+    throw new Error('Invalid script name');
+  }
+  const flags = [`--script ${shellQuote(`${scriptName}.json`)}`];
+  if (opts.url !== 'https://bloxwap.app') flags.push(`--url ${shellQuote(opts.url)}`);
+  if (opts.device !== 'iphone-17-pro') flags.push(`--device ${shellQuote(opts.device)}`);
+  if (opts.fps !== 120) flags.push(`--fps ${shellQuote(Number(opts.fps))}`);
+  if (opts.live) flags.push('--live');
+  flags.push(`--tail ${shellQuote(Number(opts.tailMs))}`);
+  if (!opts.audio) flags.push('--no-audio');
+  return `npm run tape -- ${flags.join(' ')}`;
+}
+
+function isUsableStoredScript(candidate) {
+  return Boolean(
+    candidate
+      && typeof candidate === 'object'
+      && Array.isArray(candidate.path)
+      && candidate.path.length > 0
+      && typeof candidate.path[0] === 'object'
+      && candidate.path[0] !== null
+      && Number.isFinite(Number(candidate.path[0].p))
+      && Number(candidate.path[0].p) > 0,
+  );
+}
 
 /** @type {any} */
 let script = null;
@@ -56,34 +90,76 @@ function scriptJson() {
 // ---------- form ----------
 
 function renderKeys() {
-  const start = script.path[0].p;
+  const start = Number(script.path[0].p);
   $('keys').replaceChildren(
     ...script.path.map((k, i) => {
       const row = document.createElement('tr');
-      row.innerHTML = `
-        <td><input type="number" step="0.1" min="0" aria-label="Keyframe ${i + 1} time" value="${sec(k.t)}" ${i === 0 ? 'disabled' : ''}></td>
-        <td><input type="number" step="any" min="0" aria-label="Keyframe ${i + 1} price" value="${k.p}"></td>
-        <td>${i === 0 ? 'start' : signed(pct(start, k.p))}</td>
-        <td>${i === 0 ? '' : `<select aria-label="Keyframe ${i + 1} easing">${['ease', 'linear', 'spring'].map((e) => `<option ${((k.ease ?? 'ease') === e) ? 'selected' : ''}>${e}</option>`).join('')}</select>`}</td>
-        <td>${i === 0 ? '' : `<button type="button" class="danger" aria-label="Remove keyframe ${i + 1}">✕</button>`}</td>`;
-      const [tIn, pIn] = row.querySelectorAll('input');
+
+      const timeCell = document.createElement('td');
+      const tIn = document.createElement('input');
+      tIn.type = 'number';
+      tIn.step = '0.1';
+      tIn.min = '0';
+      tIn.setAttribute('aria-label', `Keyframe ${i + 1} time`);
+      tIn.value = String(sec(k.t));
+      if (i === 0) tIn.disabled = true;
       tIn.addEventListener('change', () => {
         k.t = Math.min(script.durationMs, Math.max(script.stepMs ?? 50, ms(tIn.value)));
         script.path.sort((a, b) => a.t - b.t);
         changed(true);
       });
+      timeCell.append(tIn);
+
+      const priceCell = document.createElement('td');
+      const pIn = document.createElement('input');
+      pIn.type = 'number';
+      pIn.step = 'any';
+      pIn.min = '0';
+      pIn.setAttribute('aria-label', `Keyframe ${i + 1} price`);
+      pIn.value = Number.isFinite(Number(k.p)) ? String(Number(k.p)) : '';
       pIn.addEventListener('change', () => {
         if (Number(pIn.value) > 0) k.p = Number(pIn.value);
         changed(true);
       });
-      row.querySelector('select')?.addEventListener('change', (e) => {
-        k.ease = /** @type {HTMLSelectElement} */ (e.target).value;
-        changed(false);
-      });
-      row.querySelector('button')?.addEventListener('click', () => {
-        script.path.splice(i, 1);
-        changed(true);
-      });
+      priceCell.append(pIn);
+
+      const changeCell = document.createElement('td');
+      changeCell.textContent = i === 0 ? 'start' : signed(pct(start, Number(k.p)));
+
+      const easeCell = document.createElement('td');
+      if (i !== 0) {
+        const select = document.createElement('select');
+        select.setAttribute('aria-label', `Keyframe ${i + 1} easing`);
+        const currentEase = k.ease ?? 'ease';
+        for (const e of ['ease', 'linear', 'spring']) {
+          const opt = document.createElement('option');
+          opt.value = e;
+          opt.textContent = e;
+          opt.selected = currentEase === e;
+          select.append(opt);
+        }
+        select.addEventListener('change', (e) => {
+          k.ease = /** @type {HTMLSelectElement} */ (e.target).value;
+          changed(false);
+        });
+        easeCell.append(select);
+      }
+
+      const removeCell = document.createElement('td');
+      if (i !== 0) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'danger';
+        btn.setAttribute('aria-label', `Remove keyframe ${i + 1}`);
+        btn.textContent = '✕';
+        btn.addEventListener('click', () => {
+          script.path.splice(i, 1);
+          changed(true);
+        });
+        removeCell.append(btn);
+      }
+
+      row.append(timeCell, priceCell, changeCell, easeCell, removeCell);
       return row;
     }),
   );
@@ -201,14 +277,17 @@ async function compile() {
   if (seq !== compileSeq) return;
   const summary = $('summary');
   if (!body.ok) {
+    compiled = null;
     summary.textContent = body.error;
     summary.classList.add('error');
     $('record').disabled = true;
+    $('copy').disabled = true;
     return;
   }
   compiled = body;
   summary.classList.remove('error');
   $('record').disabled = false;
+  $('copy').disabled = !VALID_SCRIPT_NAME.test(String(script.name ?? ''));
   const parts = [`${script.coin} ${body.first} → ${body.last} (${signed(pct(body.first, body.last))})`, `range ${body.low}–${body.high}`, `tick ${body.tick}`];
   const open = openEvent();
   const close = closeEvent();
@@ -221,7 +300,7 @@ async function compile() {
   draw();
 }
 
-const chart = $('chart');
+const chart = typeof document !== 'undefined' ? $('chart') : null;
 const PAD = { l: 76, r: 16, t: 18, b: 26 };
 let geometry = null;
 
@@ -311,6 +390,7 @@ function marker(ctx, px, color, label) {
 }
 
 let drag = null;
+if (chart) {
 chart.addEventListener('pointerdown', (event) => {
   if (!geometry) return;
   const rect = chart.getBoundingClientRect();
@@ -350,6 +430,7 @@ chart.addEventListener('pointerup', () => {
   drag = null;
 });
 window.addEventListener('resize', draw);
+}
 
 // ---------- recording ----------
 
@@ -446,7 +527,7 @@ async function boot() {
     stored = null;
   }
   options = { ...body.defaults, ...(stored?.options ?? {}) };
-  load(stored?.script ?? examples[0].script);
+  load(isUsableStoredScript(stored?.script) ? stored.script : examples[0].script);
 
   $('form').addEventListener('change', (event) => {
     if (event.target.closest('#keys') || event.target.id === 'example' || event.target.id === 'import') return;
@@ -461,10 +542,32 @@ async function boot() {
   $('import').addEventListener('change', async () => {
     const file = $('import').files?.[0];
     if (!file) return;
+    let parsed;
     try {
-      load(JSON.parse(await file.text()));
+      parsed = JSON.parse(await file.text());
     } catch {
       $('status').textContent = `${file.name} is not JSON.`;
+      $('status').classList.add('error');
+      $('import').value = '';
+      return;
+    }
+    try {
+      const compileRes = await fetch('/api/compile', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ script: parsed }),
+      });
+      const compileBody = await compileRes.json();
+      if (!compileRes.ok || !compileBody.ok) {
+        $('status').textContent = `Import refused: ${compileBody.error ?? 'invalid script'}`;
+        $('status').classList.add('error');
+      } else {
+        $('status').classList.remove('error');
+        $('status').textContent = `Imported ${file.name}.`;
+        load(compileBody.script);
+      }
+    } catch (error) {
+      $('status').textContent = `Import failed: ${error instanceof Error ? error.message : String(error)}`;
       $('status').classList.add('error');
     }
     $('import').value = '';
@@ -481,16 +584,16 @@ async function boot() {
   $('save').addEventListener('click', () => download(`${script.name}.json`, `${JSON.stringify(scriptJson(), null, 2)}\n`, 'application/json'));
   $('copy').addEventListener('click', async () => {
     readForm();
-    const flags = [`--script ${script.name}.json`];
-    if (options.url !== 'https://bloxwap.app') flags.push(`--url ${options.url}`);
-    if (options.device !== 'iphone-17-pro') flags.push(`--device ${options.device}`);
-    if (options.fps !== 120) flags.push(`--fps ${options.fps}`);
-    if (options.live) flags.push('--live');
-    flags.push(`--tail ${options.tailMs}`);
-    if (!options.audio) flags.push('--no-audio');
-    const command = `npm run tape -- ${flags.join(' ')}`;
+    if (!compiled || !VALID_SCRIPT_NAME.test(String(script.name ?? ''))) {
+      $('copy').disabled = true;
+      $('status').textContent = 'Fix script validation errors before copying the CLI command.';
+      $('status').classList.add('error');
+      return;
+    }
+    const command = buildCliCommand(script.name, options);
     try {
       await navigator.clipboard.writeText(command);
+      $('status').classList.remove('error');
       $('status').textContent = `Copied: ${command} (download the script next to it first)`;
     } catch {
       $('status').textContent = command;
@@ -498,7 +601,9 @@ async function boot() {
   });
 }
 
-boot().catch((error) => {
-  $('status').textContent = `The studio could not start: ${error instanceof Error ? error.message : error}`;
-  $('status').classList.add('error');
-});
+if (typeof document !== 'undefined') {
+  boot().catch((error) => {
+    $('status').textContent = `The studio could not start: ${error instanceof Error ? error.message : error}`;
+    $('status').classList.add('error');
+  });
+}

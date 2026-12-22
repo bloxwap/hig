@@ -23,6 +23,10 @@ internal data class RasterizedLabelStrip(
  * outline into a compact RGBA8 texture strip uploaded once per label text change.
  */
 internal object LabelRasterizer {
+  const val MAX_BADGES = 30
+  const val MAX_LABEL_CHARS = 64
+  private const val MAX_TEXTURE_DIMENSION_PX = 2048
+  private const val MAX_ATLAS_BYTES = 16L * 1024L * 1024L
   private const val STRIP_WIDTH_DP = 256f
   private const val ROW_HEIGHT_DP = 22f
   private const val FONT_SIZE_DP = 13f
@@ -40,7 +44,19 @@ internal object LabelRasterizer {
     val scale = density.coerceIn(1f, 3f)
     val widthPx = ceil(STRIP_WIDTH_DP * scale).toInt()
     val rowPx = ceil(ROW_HEIGHT_DP * scale).toInt()
-    val heightPx = rowPx * badges.size
+    if (widthPx <= 0 || widthPx > MAX_TEXTURE_DIMENSION_PX || rowPx <= 0) return null
+
+    val maxRows = (MAX_TEXTURE_DIMENSION_PX / rowPx).coerceAtLeast(1)
+    val cappedCount = minOf(badges.size, MAX_BADGES, maxRows)
+    if (cappedCount <= 0) return null
+    val cappedBadges = badges.subList(0, cappedCount)
+
+    val heightPxLong = rowPx.toLong() * cappedCount.toLong()
+    if (heightPxLong <= 0L || heightPxLong > MAX_TEXTURE_DIMENSION_PX.toLong()) return null
+    val heightPx = heightPxLong.toInt()
+
+    val byteCountLong = widthPx.toLong() * heightPxLong * 4L
+    if (byteCountLong <= 0L || byteCountLong > MAX_ATLAS_BYTES) return null
 
     val bitmap = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
@@ -60,17 +76,18 @@ internal object LabelRasterizer {
       typeface = strokePaint.typeface
     }
 
-    val slots = FloatArray(badges.size * 6)
-    val totalHeightDp = ROW_HEIGHT_DP * badges.size
+    val slots = FloatArray(cappedCount * 6)
+    val totalHeightDp = ROW_HEIGHT_DP * cappedCount
 
-    badges.forEachIndexed { index, badge ->
+    cappedBadges.forEachIndexed { index, badge ->
       val rowTop = index * ROW_HEIGHT_DP
       val baseline = rowTop + 15f
+      val text = badge.text.take(MAX_LABEL_CHARS)
       fillPaint.color = rgba8ToArgb(badge.colorRgba8)
-      canvas.drawText(badge.text, 2f, baseline, strokePaint)
-      canvas.drawText(badge.text, 2f, baseline, fillPaint)
+      canvas.drawText(text, 2f, baseline, strokePaint)
+      canvas.drawText(text, 2f, baseline, fillPaint)
 
-      val textW = min(STRIP_WIDTH_DP - 4f, ceil(fillPaint.measureText(badge.text)) + 6f)
+      val textW = min(STRIP_WIDTH_DP - 4f, ceil(fillPaint.measureText(text)) + 6f)
       val base = index * 6
       slots[base] = 0f
       slots[base + 1] = rowTop / totalHeightDp
@@ -80,9 +97,9 @@ internal object LabelRasterizer {
       slots[base + 5] = ROW_HEIGHT_DP
     }
 
-    val byteBuf = ByteBuffer.allocate(widthPx * heightPx * 4)
+    val byteBuf = ByteBuffer.allocate(byteCountLong.toInt())
     bitmap.copyPixelsToBuffer(byteBuf)
     bitmap.recycle()
-    return RasterizedLabelStrip(byteBuf.array(), widthPx, heightPx, slots, badges.size)
+    return RasterizedLabelStrip(byteBuf.array(), widthPx, heightPx, slots, cappedCount)
   }
 }

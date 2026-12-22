@@ -8,8 +8,7 @@ on:
         description: Existing release tag (e.g. v0.1.0)
         required: true
         type: string
-permissions:
-  contents: read
+permissions: {}
 concurrency:
   group: hig-npm-release
   cancel-in-progress: false
@@ -30,14 +29,11 @@ jobs:
       SLACK_WEBHOOK_URL: ${{ secrets.SLACK_SECURITY_WEBHOOK_URL }}
 
   build-native-target:
-    # Fan out Rust viewport workspace tests + 3 mobile staticlib targets in parallel:
-    # - test + iOS targets run on dedicated [self-hosted, macOS, ARM64, rust-native] minis
-    #   with persistent CARGO_TARGET_DIR and sccache (~15-30s warm vs 863s cold).
-    # - Android arm64-v8a runs on ubuntu-24.04 where Android NDK + rustup are preinstalled
-    #   with cached Cargo registry & target directory.
+    # Fan out Rust viewport workspace tests + 3 mobile staticlib targets in parallel on ephemeral
+    # GitHub-hosted runners (never sharing $HOME caches or workspaces with PR CI runners).
     name: native-viewport (${{ matrix.id }})
     runs-on: ${{ matrix.runs_on }}
-    timeout-minutes: 25
+    timeout-minutes: 30
     permissions:
       contents: read
     strategy:
@@ -45,15 +41,15 @@ jobs:
       matrix:
         include:
           - id: test
-            runs_on: [self-hosted, macOS, ARM64, rust-native]
+            runs_on: macos-15
             mode: test
           - id: ios
-            runs_on: [self-hosted, macOS, ARM64, rust-native]
+            runs_on: macos-15
             mode: mobile
             triple: aarch64-apple-ios
             out_path: packages/hig/viewport/ios/prebuilt/aarch64-apple-ios/libhig_gpu.a
           - id: ios-sim
-            runs_on: [self-hosted, macOS, ARM64, rust-native]
+            runs_on: macos-15
             mode: mobile
             triple: aarch64-apple-ios-sim
             out_path: packages/hig/viewport/ios/prebuilt/aarch64-apple-ios-sim/libhig_gpu.a
@@ -65,58 +61,51 @@ jobs:
     env:
       RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.event.release.tag_name }}
     steps:
-      - name: Validate release tag format and ref
+      - name: Validate release tag format and immutable commit ref
         run: |
           set -euo pipefail
           [[ "$RELEASE_TAG" =~ ^v ]] || { echo 'Release tag must start with v' >&2; exit 1; }
           git check-ref-format "refs/tags/$RELEASE_TAG"
           test "$GITHUB_REF" = "refs/tags/$RELEASE_TAG" || { echo 'Dispatch this workflow with --ref set to the release tag.' >&2; exit 1; }
+          [[ "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo 'Invalid GITHUB_SHA' >&2; exit 1; }
 
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          ref: refs/tags/${{ env.RELEASE_TAG }}
+          ref: ${{ github.sha }}
           fetch-depth: 1
           persist-credentials: false
-          clean: false
 
-      - name: Selective clean (self-hosted)
-        if: runner.environment != 'github-hosted'
-        run: git clean -ffdx -e node_modules -e '**/node_modules'
+      - name: Verify checked-out commit matches GITHUB_SHA
+        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
 
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4  # zizmor: ignore[cache-poisoning] (pinned v4 has no implicit cache)
         with:
           node-version: '24.22.1'
 
-      - name: Ensure Rust toolchain, persistent cache, and target
+      - name: Ensure pinned Rust toolchain and target
         env:
           TARGET_TRIPLE: ${{ matrix.triple }}
         run: |
           set -euo pipefail
           export PATH="$HOME/.cargo/bin:/opt/homebrew/bin:$PATH"
-          if ! command -v rustup >/dev/null 2>&1; then
-            curl --proto '=https' --tlsv1.2 -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable
-            export PATH="$HOME/.cargo/bin:$PATH"
-          fi
+          command -v rustup >/dev/null 2>&1 || { echo 'rustup must be preinstalled on release runners (unverified remote bootstrap is prohibited).' >&2; exit 1; }
           echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
           if [ -d /opt/homebrew/bin ]; then
             echo "/opt/homebrew/bin" >> "$GITHUB_PATH"
           fi
-          if [ "$RUNNER_ENVIRONMENT" != "github-hosted" ]; then
-            mkdir -p "$HOME/.cache/bloxwap-cargo/hig"
-            echo "CARGO_TARGET_DIR=$HOME/.cache/bloxwap-cargo/hig" >> "$GITHUB_ENV"
-            if command -v sccache >/dev/null 2>&1; then
-              echo "RUSTC_WRAPPER=$(command -v sccache)" >> "$GITHUB_ENV"
+          (
+            cd packages/hig/rust
+            if [ -n "$TARGET_TRIPLE" ]; then
+              rustup target add "$TARGET_TRIPLE"
             fi
-          fi
-          if [ -n "$TARGET_TRIPLE" ]; then
-            rustup target add "$TARGET_TRIPLE"
-          fi
-          rustc --version
-          cargo --version
+            rustc --version
+            cargo --version
+          )
 
       - name: Run Rust workspace tests
         if: matrix.mode == 'test'
-        run: cargo test --locked --manifest-path packages/hig/rust/Cargo.toml --workspace
+        working-directory: packages/hig/rust
+        run: cargo test --locked --workspace
 
       - name: Compile mobile staticlib
         if: matrix.mode == 'mobile'
@@ -150,9 +139,12 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          ref: refs/tags/${{ env.RELEASE_TAG }}
+          ref: ${{ github.sha }}
           fetch-depth: 1
           persist-credentials: false
+
+      - name: Verify checked-out commit matches GITHUB_SHA
+        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
 
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4  # zizmor: ignore[cache-poisoning] (pinned v4 has no implicit cache)
         with:
@@ -218,8 +210,8 @@ jobs:
           retention-days: 7
 
   prepare:
-    # Runs immediately in parallel with security and native viewport builds (no wait on Rust).
-    runs-on: [self-hosted, macOS, ARM64]
+    # Runs immediately in parallel on an ephemeral GitHub-hosted runner (no shared PR caches or node_modules).
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
       contents: read
@@ -229,8 +221,10 @@ jobs:
     env:
       RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.event.release.tag_name }}
       NEXT_TELEMETRY_DISABLED: '1'
+      HIG_FONT_CACHE_DISABLE: '1'
+      HIG_BUN_CACHE_DISABLE: '1'
     steps:
-      - name: Verify release tag and commit
+      - name: Verify release tag, immutable commit, and main ancestry
         id: preflight
         env:
           GH_TOKEN: ${{ github.token }}
@@ -240,28 +234,19 @@ jobs:
           [[ "$RELEASE_TAG" =~ ^v ]] || { echo 'Release tag must start with v' >&2; exit 1; }
           git check-ref-format "refs/tags/$RELEASE_TAG"
           test "$GITHUB_REF" = "refs/tags/$RELEASE_TAG" || { echo 'Dispatch this workflow with --ref set to the release tag so OIDC provenance identifies the tagged source.' >&2; exit 1; }
-          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
-            release_sha=$(gh api "repos/$GH_REPO/commits/$RELEASE_TAG" --jq .sha)
-          else
-            release_sha="$GITHUB_SHA"
+          [[ "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo 'Invalid GITHUB_SHA' >&2; exit 1; }
+          ancestry=$(gh api "repos/$GH_REPO/compare/$GITHUB_SHA...main" --jq .status)
+          if [ "$ancestry" != "identical" ] && [ "$ancestry" != "ahead" ]; then
+            echo "Release commit $GITHUB_SHA is not an ancestor of main (compare status: $ancestry)" >&2
+            exit 1
           fi
-          [[ "$release_sha" =~ ^[0-9a-f]{40}$ ]]
-          echo "release-sha=$release_sha" >> "$GITHUB_OUTPUT"
+          echo "release-sha=$GITHUB_SHA" >> "$GITHUB_OUTPUT"
 
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          ref: refs/tags/${{ env.RELEASE_TAG }}
+          ref: ${{ github.sha }}
           fetch-depth: 1
           persist-credentials: false
-          clean: false
-
-      - name: Selective clean (preserve node_modules and generated fonts)
-        run: |
-          git clean -ffdx \
-            -e node_modules \
-            -e '**/node_modules' \
-            -e packages/hig/native-fonts/dist \
-            -e packages/hig/og-fonts/dist
 
       - name: Point temp dirs at $RUNNER_TEMP
         run: echo "TMPDIR=$RUNNER_TEMP" >> "$GITHUB_ENV"
@@ -271,46 +256,42 @@ jobs:
         with:
           node-version: '24.22.1'
 
-      - name: Verify tagged commit and package version
+      - name: Verify tagged commit and coordinated package versions
         env:
           RELEASE_SHA: ${{ steps.preflight.outputs.release-sha }}
         run: |
           set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           test "$(git rev-parse HEAD)" = "$RELEASE_SHA"
           node --input-type=module -e '
             import assert from "node:assert/strict";
             import { readFileSync } from "node:fs";
             const root = JSON.parse(readFileSync("package.json", "utf8"));
             const pkg = JSON.parse(readFileSync("packages/hig/package.json", "utf8"));
+            const cargoToml = readFileSync("packages/hig/rust/Cargo.toml", "utf8");
+            const cargoVersionMatch = /^version\s*=\s*"([^"]+)"/m.exec(cargoToml);
+            assert(cargoVersionMatch, "Missing workspace version in packages/hig/rust/Cargo.toml");
             assert.equal(pkg.name, "@bloxwap/hig");
             assert.equal(pkg.version, root.version, "packages/hig/package.json version must match root package.json");
+            assert.equal(cargoVersionMatch[1], root.version, "packages/hig/rust/Cargo.toml version must match root package.json");
             assert.equal("v" + pkg.version, process.env.RELEASE_TAG, "Release tag must equal v<packages/hig/package.json.version>");
           '
 
       - uses: ./.github/actions/setup-bun
 
-      - name: Verify lockfile and install dependencies
+      - name: Verify lockfile and install dependencies cleanly
         run: node scripts/check-lockfiles.mjs && bun install --frozen-lockfile
 
-      - name: Native fonts (on-disk reuse, lazy Python on cache miss)
+      - name: Generate and verify native/OG fonts (hash-pinned wheels, no shared cache)
         run: |
           set -euo pipefail
-          if ! bash scripts/ci-native-fonts.sh; then
-            before_lines=$(wc -l < "$GITHUB_PATH" 2>/dev/null || echo 0)
-            bash scripts/ci-setup-python.sh
-            after_lines=$(wc -l < "$GITHUB_PATH" 2>/dev/null || echo 0)
-            if [ "$after_lines" -gt "$before_lines" ]; then
-              PATH="$(tail -n 1 "$GITHUB_PATH"):$PATH"
-              export PATH
-            fi
-            bash scripts/ci-native-fonts.sh
-          fi
+          bash scripts/ci-native-fonts.sh
           node --input-type=module -e 'import { requireGeneratedFonts } from "./scripts/font-preflight.mjs"; requireGeneratedFonts("publish.yml prepare");'
 
       - name: Build packages
         run: bun run generate && node scripts/build.mjs
 
-      - name: Run lint, typecheck, unit tests and SSR smoke in parallel
+      - name: Run lint, typecheck, pack smoke, unit tests and SSR smoke in parallel
         run: |
           set -euo pipefail
           rc=0
@@ -318,7 +299,7 @@ jobs:
           (node scripts/tsc.mjs --noEmit) & p2=$!
           (bun run test:web) & p3=$!
           (bun run test:native) & p4=$!
-          (node fixtures/ssr/smoke.mjs) & p5=$!
+          (node scripts/packed-smoke.mjs) & p5=$!
           wait "$p1" || rc=1
           wait "$p2" || rc=1
           wait "$p3" || rc=1
@@ -402,6 +383,10 @@ jobs:
           test "$tarball_file" = "$expected_file" || { echo "Unexpected tarball name: $tarball_file (expected $expected_file)" >&2; exit 1; }
           tarball_path="$out_dir/$tarball_file"
           test -f "$tarball_path"
+          if tar -tzf "$tarball_path" | grep -E '\.(a|so|dylib|wasm)$|^package/rust/target/' >/dev/null; then
+            echo "Leaked native/Rust binary found in npm tarball" >&2
+            exit 1
+          fi
           tarball_sha256=$(sha256sum "$tarball_path" | awk '{print $1}')
           [[ "$tarball_sha256" =~ ^[0-9a-f]{64}$ ]]
           {
@@ -419,9 +404,10 @@ jobs:
           retention-days: 7
 
   publish-native-assets:
-    # Uploads the SHA-256-pinned mobile staticlibs to the immutable GitHub Release before npm publish.
+    # Uploads the SHA-256-pinned mobile staticlibs to the GitHub Release before npm publish.
     # Separated from npm OIDC publishing so contents:write and id-token:write never share a job.
     needs: [security, pack-native-viewport, prepare]
+    environment: npm-release
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -433,12 +419,16 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
     steps:
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4  # zizmor: ignore[cache-poisoning] (pinned v4 has no implicit cache)
+        with:
+          node-version: '24.22.1'
+
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: ${{ needs.pack-native-viewport.outputs.native-artifact }}
           path: ${{ runner.temp }}/release
 
-      - name: Verify native staticlibs SHA-256 and attach to GitHub Release
+      - name: Verify native staticlibs SHA-256 and attach to GitHub Release (no clobber)
         run: |
           set -euo pipefail
           expected_native="hig-viewport-native-${RELEASE_TAG}.tar.gz"
@@ -447,10 +437,19 @@ jobs:
           test -f "$archive"
           actual_sha256=$(sha256sum "$archive" | awk '{print $1}')
           test "$actual_sha256" = "$NATIVE_TARBALL_SHA256" || { echo "Native archive SHA-256 mismatch: expected $NATIVE_TARBALL_SHA256 got $actual_sha256" >&2; exit 1; }
-          gh release upload "$RELEASE_TAG" "$archive" --repo "$GH_REPO" --clobber
+          version="${RELEASE_TAG#v}"
+          if published=$(npm view "@bloxwap/hig@$version" version 2>/dev/null) && [ "$published" = "$version" ]; then
+            echo "Skipping native asset upload: @bloxwap/hig@$version is already published on npm"
+            exit 0
+          fi
+          if gh release view "$RELEASE_TAG" --repo "$GH_REPO" --json assets --jq '.assets[].name' | grep -Fxq "$NATIVE_TARBALL_FILE"; then
+            echo "Refusing to overwrite existing GitHub Release asset $NATIVE_TARBALL_FILE on $RELEASE_TAG" >&2
+            exit 1
+          fi
+          gh release upload "$RELEASE_TAG" "$archive" --repo "$GH_REPO"
 
   publish:
-    # Only the npm OIDC operation requires the npm-release environment on an ephemeral runner.
+    # Only the npm OIDC operation requires id-token:write on an ephemeral runner.
     needs: [security, pack-native-viewport, prepare, pack, publish-native-assets]
     environment: npm-release
     runs-on: ubuntu-24.04
@@ -467,12 +466,15 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          ref: refs/tags/${{ env.RELEASE_TAG }}
+          ref: ${{ github.sha }}
           fetch-depth: 1
           persist-credentials: false
 
-      - name: Require the approved tag commit
-        run: test "$(git rev-parse HEAD)" = "$RELEASE_SHA"
+      - name: Require the approved immutable commit
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD)" = "$RELEASE_SHA"
 
       # setup-node v4 has no automatic package-manager cache and no cache input is set.
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4  # zizmor: ignore[cache-poisoning] (pinned v4 has no implicit cache)
