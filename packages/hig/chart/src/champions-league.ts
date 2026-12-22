@@ -1,4 +1,4 @@
-import type {Outcome,OutcomeFeed} from './outcome-model.js';
+import {OUTCOME_LIMIT,type Outcome,type OutcomeFeed} from './outcome-model.js';
 
 const INFO='https://api.hyperliquid.xyz/info',STREAM='wss://api.hyperliquid.xyz/ws';
 /** How often the feed checks for the next season's market. */
@@ -6,7 +6,7 @@ const REFRESH_MS=15*60_000;
 /** The feed reports live prices at most this often. */
 const REPORT_MS=500;
 // Club names on the venue, mapped to the reference codes; `other` is every club the venue does not list.
-const names:Record<string,string>={Barcelona:'BAR','Paris Saint-Germain':'PSG','Real Madrid':'RMA','Bayern Munich':'BAY',Arsenal:'ARS','Manchester City':'MCI',other:'Other'};
+const names=new Map<string,string>([['Barcelona','BAR'],['Paris Saint-Germain','PSG'],['Real Madrid','RMA'],['Bayern Munich','BAY'],['Arsenal','ARS'],['Manchester City','MCI'],['other','Other']]);
 const OTHER='other';
 interface Question {question:number;name:string;description:string;namedOutcomes:number[]}
 interface Listing {outcome:number;name:string;description:string}
@@ -53,7 +53,7 @@ export const championsLeagueWinner:OutcomeFeed=(onOutcomes,onStale)=>{
     if(message?.channel!=='l2Book')return;
     const [bid,ask]=(message.data?.levels??[]).map((side:{px?:string}[])=>Number(side?.[0]?.px)),outcome=outcomes.find(o=>o.id===message.data?.coin);
     // A one-sided book says little about the price; keep the last one.
-    if(!outcome||!(bid>0)||!(ask>0))return;
+    if(!outcome||!Number.isFinite(bid)||!(bid>0)||!Number.isFinite(ask)||!(ask>0))return;
     outcome.price=(bid+ask)/2;arm();report();
    }catch{/* A malformed frame is skipped. */}
   };
@@ -69,9 +69,9 @@ export const championsLeagueWinner:OutcomeFeed=(onOutcomes,onStale)=>{
     if(stopped)return;
     const listed=question.namedOutcomes.map(id=>{
      const coin=`#${id*10}`,club=field((meta.outcomes??[]).find(o=>o.outcome===id)?.description??'','participant')||coin,price=Number(mids[coin]);
-     return {id:coin,label:names[club]??club,price:price>0?price:null};
-    }).sort((a,b)=>(b.price??0)-(a.price??0));
-    current=question.question;outcomes=[...listed,{id:OTHER,label:names.other,price:null}];report();listen();
+     return {id:coin,label:names.get(club)??club,price:Number.isFinite(price)&&price>0?price:null};
+    }).sort((a,b)=>(b.price??0)-(a.price??0)).slice(0,OUTCOME_LIMIT-1);
+    current=question.question;outcomes=[...listed,{id:OTHER,label:names.get(OTHER)!,price:null}];report();listen();
    }
    failures=0;
   }catch{if(!stopped)onStale?.();failures++;/* Offline or rate limited: try again below. */}

@@ -4,12 +4,13 @@
  * GitHub Releases and writes `packages/hig/viewport/prebuilt-manifest.json` with the
  * verified SHA-256 hashes before `npm pack ./packages/hig`.
  */
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { gzipSync } from 'node:zlib';
 
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(SCRIPT_DIR, '..');
@@ -69,21 +70,26 @@ const staging = mkdtempSync(path.join(tmpdir(), 'hig-viewport-pack-'));
 
 try {
   const files = {};
-  for (const item of STATICLIBS) {
+  const sortedStaticlibs = [...STATICLIBS].sort((a, b) => a.rel.localeCompare(b.rel));
+  for (const item of sortedStaticlibs) {
     const dest = path.join(staging, item.rel);
     mkdirSync(path.dirname(dest), { recursive: true });
     copyFileSync(item.src, dest);
+    utimesSync(dest, 0, 0);
     files[item.rel] = sha256FileSync(dest);
   }
 
-  execFileSync(
-    'tar',
-    ['-czf', archivePath, '-C', staging, ...STATICLIBS.map((item) => item.rel)],
-    {
-      env: { ...process.env, COPYFILE_DISABLE: '1' },
-      stdio: 'inherit',
-    },
-  );
+  const tarVer = spawnSync('tar', ['--version'], { encoding: 'utf8' });
+  const isGnuTar = (tarVer.stdout ?? '').includes('GNU tar');
+  const tarArgs = isGnuTar
+    ? ['--sort=name', '--mtime=@0', '--owner=0', '--group=0', '--numeric-owner', '-cf', '-', '-C', staging, ...sortedStaticlibs.map((item) => item.rel)]
+    : ['--uid', '0', '--gid', '0', '-cf', '-', '-C', staging, ...sortedStaticlibs.map((item) => item.rel)];
+
+  const rawTar = execFileSync('tar', tarArgs, {
+    env: { ...process.env, COPYFILE_DISABLE: '1', GZIP: '-n' },
+    maxBuffer: 512 * 1024 * 1024,
+  });
+  writeFileSync(archivePath, gzipSync(rawTar, { level: 9 }));
 
   const sha256 = sha256FileSync(archivePath);
   const bytes = statSync(archivePath).size;

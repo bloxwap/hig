@@ -18,6 +18,10 @@ struct RasterizedLabelStrip {
 /// Renders up to ~8 localized target badges (Latin + CJK via native CoreText fallback)
 /// with a crisp 2pt `#0A0A0A` outline into a compact RGBA texture strip whenever target text changes.
 enum LabelRasterizer {
+  static let maxBadges = 30
+  static let maxLabelChars = 64
+  private static let maxTextureDimensionPx = 2048
+  private static let maxAtlasBytes = 16 * 1024 * 1024
   private static let stripWidthPt: CGFloat = 256
   private static let rowHeightPt: CGFloat = 22
   private static let fontSizePt: CGFloat = 13
@@ -27,14 +31,26 @@ enum LabelRasterizer {
     let clampedScale = max(1, min(3, scale))
     let widthPx = Int(ceil(stripWidthPt * clampedScale))
     let rowPx = Int(ceil(rowHeightPt * clampedScale))
-    let heightPx = rowPx * badges.count
+    guard widthPx > 0, widthPx <= maxTextureDimensionPx, rowPx > 0 else { return nil }
+
+    let maxRows = max(1, maxTextureDimensionPx / rowPx)
+    let cappedCount = min(badges.count, min(maxBadges, maxRows))
+    guard cappedCount > 0 else { return nil }
+    let cappedBadges = badges.prefix(cappedCount)
+
+    let (heightPx, heightOverflow) = rowPx.multipliedReportingOverflow(by: cappedCount)
+    guard !heightOverflow, heightPx > 0, heightPx <= maxTextureDimensionPx else { return nil }
+    let (pixelCount, pixelOverflow) = widthPx.multipliedReportingOverflow(by: heightPx)
+    guard !pixelOverflow else { return nil }
+    let (byteCount, byteOverflow) = pixelCount.multipliedReportingOverflow(by: 4)
+    guard !byteOverflow, byteCount > 0, byteCount <= maxAtlasBytes else { return nil }
 
     let colorSpace = CGColorSpace(name: CGColorSpace.displayP3) ?? CGColorSpaceCreateDeviceRGB()
     let bitmapInfo = CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue)
-    var buffer = Data(count: widthPx * heightPx * 4)
+    var buffer = Data(count: byteCount)
 
     var slots: [HigShimLabelSlotRect] = []
-    slots.reserveCapacity(badges.count)
+    slots.reserveCapacity(cappedCount)
 
     let ok = buffer.withUnsafeMutableBytes { raw -> Bool in
       guard let ptr = raw.baseAddress,
@@ -61,9 +77,10 @@ enum LabelRasterizer {
         ?? UIFont.systemFont(ofSize: fontSizePt, weight: .semibold)
       let strokeColor = uiColor(rgba8: backgroundRgba8)
 
-      for (index, badge) in badges.enumerated() {
+      for (index, badge) in cappedBadges.enumerated() {
         let rowTop = CGFloat(index) * rowHeightPt
         let fillColor = uiColor(rgba8: badge.colorRgba8)
+        let text = badge.text.count > maxLabelChars ? String(badge.text.prefix(maxLabelChars)) : badge.text
 
         let strokeAttrs: [NSAttributedString.Key: Any] = [
           .font: font,
@@ -76,8 +93,8 @@ enum LabelRasterizer {
           .foregroundColor: fillColor,
         ]
 
-        let fillStr = NSAttributedString(string: badge.text, attributes: fillAttrs)
-        let strokeStr = NSAttributedString(string: badge.text, attributes: strokeAttrs)
+        let fillStr = NSAttributedString(string: text, attributes: fillAttrs)
+        let strokeStr = NSAttributedString(string: text, attributes: strokeAttrs)
         let bounds = fillStr.boundingRect(
           with: CGSize(width: stripWidthPt - 6, height: rowHeightPt),
           options: [.usesLineFragmentOrigin, .usesFontLeading],
@@ -92,8 +109,8 @@ enum LabelRasterizer {
         UIGraphicsPopContext()
 
         let u1 = Float(min(1.0, (textW + 2) / stripWidthPt))
-        let v0 = Float(rowTop / (rowHeightPt * CGFloat(badges.count)))
-        let v1 = Float((rowTop + rowHeightPt) / (rowHeightPt * CGFloat(badges.count)))
+        let v0 = Float(rowTop / (rowHeightPt * CGFloat(cappedCount)))
+        let v1 = Float((rowTop + rowHeightPt) / (rowHeightPt * CGFloat(cappedCount)))
         slots.append(
           HigShimLabelSlotRect(
             uv_u0: 0,

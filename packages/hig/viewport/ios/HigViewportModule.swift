@@ -4,33 +4,49 @@ import Foundation
 /// Process-wide singleton holding the single native `bloxwap-hyperliquid` market-data feed.
 final class HigSharedFeedRegistry {
   static let shared = HigSharedFeedRegistry()
-  private let lock = NSLock()
+  private let lifecycleLock = NSLock()
+  private let viewsLock = NSLock()
+  private var rwlock = pthread_rwlock_t()
   private var feed: OpaquePointer?
   private var networkMonitor: HigNetworkMonitor?
   private let views = NSHashTable<HigViewportView>.weakObjects()
 
-  var feedPointer: OpaquePointer? {
-    lock.lock()
-    defer { lock.unlock() }
-    return feed
+  private init() {
+    pthread_rwlock_init(&rwlock, nil)
+  }
+
+  deinit {
+    pthread_rwlock_destroy(&rwlock)
+  }
+
+  private func withFeed<T>(_ body: (OpaquePointer?) -> T) -> T {
+    pthread_rwlock_rdlock(&rwlock)
+    defer { pthread_rwlock_unlock(&rwlock) }
+    return body(feed)
+  }
+
+  func bindToViewport(_ vp: OpaquePointer, enabled: Bool) {
+    withFeed { current in
+      hig_shim_vp_bind_feed(vp, enabled ? current : nil)
+    }
   }
 
   func register(view: HigViewportView) {
-    lock.lock()
+    viewsLock.lock()
     views.add(view)
-    lock.unlock()
+    viewsLock.unlock()
   }
 
   func unregister(view: HigViewportView) {
-    lock.lock()
+    viewsLock.lock()
     views.remove(view)
-    lock.unlock()
+    viewsLock.unlock()
   }
 
   private func notifyViews() {
-    lock.lock()
+    viewsLock.lock()
     let snapshot = views.allObjects
-    lock.unlock()
+    viewsLock.unlock()
     DispatchQueue.main.async {
       for view in snapshot {
         view.syncBoundFeed()
@@ -40,189 +56,240 @@ final class HigSharedFeedRegistry {
 
   func start(wsUrl: String?, isTestnet: Bool?) -> Bool {
     guard hig_shim_is_linked() != 0 else { return false }
-    lock.lock()
-    if let existing = feed {
-      hig_shim_feed_destroy(existing)
-      feed = nil
+    lifecycleLock.lock()
+    defer { lifecycleLock.unlock() }
+
+    // Swap out and detach any prior feed under exclusive write lock so all in-flight FFI readers drain.
+    pthread_rwlock_wrlock(&rwlock)
+    let previousFeed = feed
+    feed = nil
+    let previousMonitor = networkMonitor
+    networkMonitor = nil
+    pthread_rwlock_unlock(&rwlock)
+
+    previousMonitor?.stop()
+    if let previousFeed {
+      hig_shim_feed_destroy(previousFeed)
     }
+
     let testnetFlag: Int8 = isTestnet.map { $0 ? 1 : 0 } ?? -1
+    let created: OpaquePointer?
     if let url = wsUrl, !url.isEmpty {
-      feed = url.withCString { hig_shim_feed_create($0, testnetFlag) }
+      created = url.withCString { hig_shim_feed_create($0, testnetFlag) }
     } else {
-      feed = hig_shim_feed_create(nil, testnetFlag)
+      created = hig_shim_feed_create(nil, testnetFlag)
     }
-    if networkMonitor == nil {
-      let monitor = HigNetworkMonitor { [weak self] in
+
+    let monitor: HigNetworkMonitor?
+    if created != nil {
+      let nextMonitor = HigNetworkMonitor { [weak self] in
         self?.onNetworkChange()
       }
-      monitor.start()
-      networkMonitor = monitor
+      monitor = nextMonitor
+    } else {
+      monitor = nil
     }
-    let ok = feed != nil
-    lock.unlock()
+
+    pthread_rwlock_wrlock(&rwlock)
+    feed = created
+    networkMonitor = monitor
+    pthread_rwlock_unlock(&rwlock)
+
+    monitor?.start()
     notifyViews()
-    return ok
+    return created != nil
   }
 
   func setActiveCoin(_ coin: String, preferMicroprice: Bool) {
-    guard let f = feedPointer else { return }
-    coin.withCString { hig_shim_feed_set_active_coin(f, $0, preferMicroprice ? 1 : 0) }
+    withFeed { f in
+      guard let f else { return }
+      coin.withCString { hig_shim_feed_set_active_coin(f, $0, preferMicroprice ? 1 : 0) }
+    }
   }
 
   func setDepthCoin(_ coin: String?) {
-    guard let f = feedPointer else { return }
-    if let coin, !coin.isEmpty {
-      coin.withCString { hig_shim_feed_set_depth_coin(f, $0) }
-    } else {
-      hig_shim_feed_set_depth_coin(f, nil)
+    withFeed { f in
+      guard let f else { return }
+      if let coin, !coin.isEmpty {
+        coin.withCString { hig_shim_feed_set_depth_coin(f, $0) }
+      } else {
+        hig_shim_feed_set_depth_coin(f, nil)
+      }
     }
   }
 
   func setHip3Dexes(_ dexes: [String]) {
-    guard let f = feedPointer else { return }
     let cStrings = dexes.map { strdup($0) }
     defer { cStrings.forEach { free($0) } }
     let ptrs = cStrings.map { UnsafePointer<CChar>($0) }
-    ptrs.withUnsafeBufferPointer { buf in
-      hig_shim_feed_set_hip3_dexes(f, buf.baseAddress, UInt32(buf.count))
+    withFeed { f in
+      guard let f else { return }
+      ptrs.withUnsafeBufferPointer { buf in
+        hig_shim_feed_set_hip3_dexes(f, buf.baseAddress, UInt32(buf.count))
+      }
     }
   }
 
   func setWatchedCoins(_ coins: [String]) {
-    guard let f = feedPointer else { return }
     let cStrings = coins.map { strdup($0) }
     defer { cStrings.forEach { free($0) } }
     let ptrs = cStrings.map { UnsafePointer<CChar>($0) }
-    ptrs.withUnsafeBufferPointer { buf in
-      hig_shim_feed_set_watched_coins(f, buf.baseAddress, UInt32(buf.count))
+    withFeed { f in
+      guard let f else { return }
+      ptrs.withUnsafeBufferPointer { buf in
+        hig_shim_feed_set_watched_coins(f, buf.baseAddress, UInt32(buf.count))
+      }
     }
   }
 
   func setAppActive(_ active: Bool) {
-    guard let f = feedPointer else { return }
-    hig_shim_feed_set_app_active(f, active ? 1 : 0)
+    withFeed { f in
+      guard let f else { return }
+      hig_shim_feed_set_app_active(f, active ? 1 : 0)
+    }
   }
 
   func onNetworkChange() {
-    guard let f = feedPointer else { return }
-    hig_shim_feed_on_network_change(f)
+    withFeed { f in
+      guard let f else { return }
+      hig_shim_feed_on_network_change(f)
+    }
   }
 
   func getMid(_ coin: String) -> Double {
-    guard let f = feedPointer else { return Double.nan }
-    return coin.withCString { hig_shim_feed_get_mid(f, $0) }
+    withFeed { f in
+      guard let f else { return Double.nan }
+      return coin.withCString { hig_shim_feed_get_mid(f, $0) }
+    }
   }
 
   func getMicroprice(_ coin: String) -> Double {
-    guard let f = feedPointer else { return Double.nan }
-    return coin.withCString { hig_shim_feed_get_microprice(f, $0) }
+    withFeed { f in
+      guard let f else { return Double.nan }
+      return coin.withCString { hig_shim_feed_get_microprice(f, $0) }
+    }
   }
 
   func getQuote(_ coin: String) -> [String: Any]? {
-    guard let f = feedPointer else { return nil }
-    var raw = HigShimFeedQuote()
-    let ok = coin.withCString { hig_shim_feed_get_quote(f, $0, &raw) }
-    guard ok != 0, raw.valid != 0 else { return nil }
-    var out: [String: Any] = [
-      "mid": raw.mid,
-      "microprice": raw.microprice,
-      "bookTimeMs": raw.book_time_ms,
-      "updatedAtMs": raw.updated_at_ms,
-      "source": Int(raw.source),
-    ]
-    if raw.bid.isFinite { out["bid"] = raw.bid }
-    if raw.ask.isFinite { out["ask"] = raw.ask }
-    if raw.bid_sz.isFinite { out["bidSz"] = raw.bid_sz }
-    if raw.ask_sz.isFinite { out["askSz"] = raw.ask_sz }
-    return out
+    withFeed { f in
+      guard let f else { return nil }
+      var raw = HigShimFeedQuote()
+      let ok = coin.withCString { hig_shim_feed_get_quote(f, $0, &raw) }
+      guard ok != 0, raw.valid != 0 else { return nil }
+      var out: [String: Any] = [
+        "mid": raw.mid,
+        "microprice": raw.microprice,
+        "bookTimeMs": raw.book_time_ms,
+        "updatedAtMs": raw.updated_at_ms,
+        "source": Int(raw.source),
+      ]
+      if raw.bid.isFinite { out["bid"] = raw.bid }
+      if raw.ask.isFinite { out["ask"] = raw.ask }
+      if raw.bid_sz.isFinite { out["bidSz"] = raw.bid_sz }
+      if raw.ask_sz.isFinite { out["askSz"] = raw.ask_sz }
+      return out
+    }
   }
 
   func getDepth(_ coin: String) -> [String: Any]? {
-    guard let f = feedPointer else { return nil }
-    var raw = HigShimFeedDepth()
-    let ok = coin.withCString { hig_shim_feed_get_depth(f, $0, &raw) }
-    guard ok != 0, raw.valid != 0 else { return nil }
+    withFeed { f in
+      guard let f else { return nil }
+      var raw = HigShimFeedDepth()
+      let ok = coin.withCString { hig_shim_feed_get_depth(f, $0, &raw) }
+      guard ok != 0, raw.valid != 0 else { return nil }
 
-    let bidCount = min(Int(raw.bid_count), 5)
-    let askCount = min(Int(raw.ask_count), 5)
-    var bids: [[Double]] = []
-    var asks: [[Double]] = []
-    bids.reserveCapacity(bidCount)
-    asks.reserveCapacity(askCount)
-    withUnsafePointer(to: &raw.bid_px) { pxPtr in
-      withUnsafePointer(to: &raw.bid_sz) { szPtr in
-        pxPtr.withMemoryRebound(to: Double.self, capacity: 5) { px in
-          szPtr.withMemoryRebound(to: Double.self, capacity: 5) { sz in
-            for i in 0..<bidCount {
-              bids.append([px[i], sz[i]])
+      let bidCount = min(Int(raw.bid_count), 5)
+      let askCount = min(Int(raw.ask_count), 5)
+      var bids: [[Double]] = []
+      var asks: [[Double]] = []
+      bids.reserveCapacity(bidCount)
+      asks.reserveCapacity(askCount)
+      withUnsafePointer(to: &raw.bid_px) { pxPtr in
+        withUnsafePointer(to: &raw.bid_sz) { szPtr in
+          pxPtr.withMemoryRebound(to: Double.self, capacity: 5) { px in
+            szPtr.withMemoryRebound(to: Double.self, capacity: 5) { sz in
+              for i in 0..<bidCount {
+                bids.append([px[i], sz[i]])
+              }
             }
           }
         }
       }
-    }
-    withUnsafePointer(to: &raw.ask_px) { pxPtr in
-      withUnsafePointer(to: &raw.ask_sz) { szPtr in
-        pxPtr.withMemoryRebound(to: Double.self, capacity: 5) { px in
-          szPtr.withMemoryRebound(to: Double.self, capacity: 5) { sz in
-            for i in 0..<askCount {
-              asks.append([px[i], sz[i]])
+      withUnsafePointer(to: &raw.ask_px) { pxPtr in
+        withUnsafePointer(to: &raw.ask_sz) { szPtr in
+          pxPtr.withMemoryRebound(to: Double.self, capacity: 5) { px in
+            szPtr.withMemoryRebound(to: Double.self, capacity: 5) { sz in
+              for i in 0..<askCount {
+                asks.append([px[i], sz[i]])
+              }
             }
           }
         }
       }
+      return [
+        "bids": bids,
+        "asks": asks,
+        "timeMs": raw.time_ms,
+        "receivedAtMs": raw.received_at_ms,
+      ]
     }
-    return [
-      "bids": bids,
-      "asks": asks,
-      "timeMs": raw.time_ms,
-      "receivedAtMs": raw.received_at_ms,
-    ]
   }
 
   func getGenerations() -> [Double] {
-    guard let f = feedPointer else { return [0, 0, 0] }
-    return [
-      Double(hig_shim_feed_quotes_generation(f)),
-      Double(hig_shim_feed_mids_generation(f)),
-      Double(hig_shim_feed_depth_generation(f)),
-    ]
+    withFeed { f in
+      guard let f else { return [0, 0, 0] }
+      return [
+        Double(hig_shim_feed_quotes_generation(f)),
+        Double(hig_shim_feed_mids_generation(f)),
+        Double(hig_shim_feed_depth_generation(f)),
+      ]
+    }
   }
 
   func getAllMids() -> [String: Double] {
-    guard let f = feedPointer else { return [:] }
-    final class MidsBox {
-      var map: [String: Double] = [:]
+    withFeed { f in
+      guard let f else { return [:] }
+      final class MidsBox {
+        var map: [String: Double] = [:]
+      }
+      let box = MidsBox()
+      box.map.reserveCapacity(256)
+      let userData = Unmanaged.passUnretained(box).toOpaque()
+      _ = hig_shim_feed_visit_all_mids(
+        f,
+        { coinPtr, coinLen, mid, ctx in
+          guard let coinPtr, let ctx else { return }
+          let target = Unmanaged<MidsBox>.fromOpaque(ctx).takeUnretainedValue()
+          let bytes = UnsafeRawBufferPointer(start: coinPtr, count: Int(coinLen))
+          if let coin = String(bytes: bytes, encoding: .utf8) {
+            target.map[coin] = mid
+          }
+        },
+        userData
+      )
+      return box.map
     }
-    let box = MidsBox()
-    box.map.reserveCapacity(256)
-    let userData = Unmanaged.passUnretained(box).toOpaque()
-    _ = hig_shim_feed_visit_all_mids(
-      f,
-      { coinPtr, coinLen, mid, ctx in
-        guard let coinPtr, let ctx else { return }
-        let target = Unmanaged<MidsBox>.fromOpaque(ctx).takeUnretainedValue()
-        let bytes = UnsafeRawBufferPointer(start: coinPtr, count: Int(coinLen))
-        if let coin = String(bytes: bytes, encoding: .utf8) {
-          target.map[coin] = mid
-        }
-      },
-      userData
-    )
-    return box.map
   }
 
   func connectionState() -> Int {
-    guard let f = feedPointer else { return 0 }
-    return Int(hig_shim_feed_connection_state(f))
+    withFeed { f in
+      guard let f else { return 0 }
+      return Int(hig_shim_feed_connection_state(f))
+    }
   }
 
   func stop() {
-    lock.lock()
-    networkMonitor?.stop()
+    lifecycleLock.lock()
+    defer { lifecycleLock.unlock() }
+
+    pthread_rwlock_wrlock(&rwlock)
+    let monitor = networkMonitor
     networkMonitor = nil
     let existing = feed
     feed = nil
-    lock.unlock()
+    pthread_rwlock_unlock(&rwlock)
+
+    monitor?.stop()
     notifyViews()
     if let existing {
       hig_shim_feed_destroy(existing)
@@ -378,17 +445,22 @@ public final class HigViewportModule: Module {
           view.applyTargets([], badges: [])
           return
         }
+        let maxTargets = 64
+        let maxLabeledBadges = LabelRasterizer.maxBadges
+        let maxLabelChars = LabelRasterizer.maxLabelChars
         var specs: [HigShimTargetSpec] = []
         var badges: [LabelBadgeInput] = []
-        specs.reserveCapacity(items.count)
+        specs.reserveCapacity(min(items.count, maxTargets))
         for item in items {
+          if specs.count >= maxTargets { break }
           let targetId = parseUInt32(item["targetId"], default: 0)
           let price = parseDouble(item["price"], default: Double.nan)
           guard targetId != 0, price.isFinite, price > 0 else { continue }
           let colorRgba8 = parseUInt32(item["colorRgba8"], default: 0x00FF3FFF)
           let dashStyle = UInt8(clamping: Int(parseUInt32(item["dashStyle"], default: 1)))
-          let labelText = (item["label"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-          let hasLabel = !labelText.isEmpty
+          let rawLabel = (item["label"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+          let labelText = rawLabel.count > maxLabelChars ? String(rawLabel.prefix(maxLabelChars)) : rawLabel
+          let hasLabel = !labelText.isEmpty && badges.count < maxLabeledBadges
           let slotIndex: UInt16
           if hasLabel {
             slotIndex = UInt16(badges.count)

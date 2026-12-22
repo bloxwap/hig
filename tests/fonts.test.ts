@@ -29,11 +29,14 @@ describe('generated font preflight (#98)',()=>{
   expect(result.stderr).toMatch(/^The release dry run needs the generated native and OG TTF faces\. 20 generated font file\(s\) are missing/);
   expectActionable(result.stderr);
  });
- it('reports faces whose bytes no longer match the manifest',()=>{
+ it('reports faces whose bytes no longer match the manifest and rejects unexpected files',()=>{
   const root=checkoutWithoutFonts();writeFileSync(join(root,'packages/hig/og-fonts/fonts/BloxwapSans.ttf'),'stale');
+  writeFileSync(join(root,'packages/hig/native-fonts/fonts/injected.txt'),'extra');
   const status=generatedFontStatus(root);
   expect(status.stale).toEqual(['packages/hig/og-fonts/fonts/BloxwapSans.ttf']);
+  expect(status.unexpected).toEqual(['packages/hig/native-fonts/fonts/injected.txt']);
   expect(generatedFontsMessage(status,'Test')).toContain('1 generated font file(s) do not match their manifest SHA-256: packages/hig/og-fonts/fonts/BloxwapSans.ttf');
+  expect(generatedFontsMessage(status,'Test')).toContain('1 unexpected file(s) found in generated font directories: packages/hig/native-fonts/fonts/injected.txt');
  });
  it('names the same Python pins as the generator, CI and the setup guide',()=>{
   expect(fontGeneratorRequirements).toEqual(['fonttools[woff]==4.61.1','brotli==1.2.1']);
@@ -41,7 +44,12 @@ describe('generated font preflight (#98)',()=>{
   expect(readFileSync('scripts/generate-native-fonts.py','utf8')).toContain("fontTools.__version__ != '4.61.1'");
   expect(readFileSync('scripts/generate-native-fonts.py','utf8')).toContain("brotli.__version__ != '1.2.1'");
   const generator=readFileSync('scripts/ci-generate-fonts.sh','utf8');
-  expect(generator).toContain('"$venv/bin/pip" install --disable-pip-version-check "fonttools[woff]==4.61.1" "brotli==1.2.1"');
+  expect(generator).toContain('"$venv/bin/pip" install --disable-pip-version-check --require-hashes --only-binary=:all: -r scripts/requirements-fonts.txt');
+  const reqs=readFileSync('scripts/requirements-fonts.txt','utf8');
+  expect(reqs).toContain('fonttools==4.61.1');
+  expect(reqs).toContain('brotli==1.2.1');
+  expect(reqs).toContain('zopfli==');
+  expect(reqs).toContain('--hash=sha256:');
   expect(generator).toContain('npm run generate:fonts');
   expect(generator).toContain('RUNNER_TEMP');
   const fontCache=readFileSync('scripts/ci-native-fonts.sh','utf8');

@@ -90,8 +90,14 @@ export function createStudioServer(config) {
   const origins = new Set([`http://127.0.0.1:${config.port}`, `http://localhost:${config.port}`]);
   const hosts = new Set([`127.0.0.1:${config.port}`, `localhost:${config.port}`]);
 
+  const CSP = "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self' https://api.hyperliquid.xyz; img-src 'self'; media-src 'self'; object-src 'none'; base-uri 'none'";
   const send = (res, status, body, type = 'application/json; charset=utf-8') => {
-    res.writeHead(status, { 'content-type': type, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
+    res.writeHead(status, {
+      'content-type': type,
+      'cache-control': 'no-store',
+      'x-content-type-options': 'nosniff',
+      'content-security-policy': CSP,
+    });
     res.end(type.startsWith('application/json') ? JSON.stringify(body) : body);
   };
   const fail = (res, status, error) => send(res, status, { ok: false, error });

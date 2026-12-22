@@ -5,112 +5,147 @@ import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import java.util.Collections
 import java.util.WeakHashMap
+import java.util.concurrent.locks.ReentrantReadWriteLock
+import kotlin.concurrent.read
+import kotlin.concurrent.write
 
 internal object HigSharedFeedRegistry {
-  @Volatile private var feed: Long = 0L
+  private val lifecycleLock = Any()
+  private val viewsLock = Any()
+  private val rwLock = ReentrantReadWriteLock()
+  private var feed: Long = 0L
   private var networkMonitor: HigNetworkMonitor? = null
   private val views: MutableSet<HigViewportView> = Collections.newSetFromMap(WeakHashMap())
 
-  @Synchronized
-  fun feedPtr(): Long = feed
+  private inline fun <T> withFeed(block: (Long) -> T): T = rwLock.read { block(feed) }
 
-  @Synchronized
-  fun registerView(view: HigViewportView) {
-    views.add(view)
+  fun bindToViewport(vpPtr: Long, enabled: Boolean) {
+    withFeed { current ->
+      HigViewportBridge.nativeVpBindFeed(vpPtr, if (enabled) current else 0L)
+    }
   }
 
-  @Synchronized
+  fun registerView(view: HigViewportView) {
+    synchronized(viewsLock) { views.add(view) }
+  }
+
   fun unregisterView(view: HigViewportView) {
-    views.remove(view)
+    synchronized(viewsLock) { views.remove(view) }
   }
 
   private fun notifyViews() {
-    val snapshot = synchronized(this) { views.toList() }
+    val snapshot = synchronized(viewsLock) { views.toList() }
     for (view in snapshot) {
       view.post { view.syncBoundFeed() }
     }
   }
 
-  @Synchronized
   fun start(context: Context?, wsUrl: String?, isTestnet: Boolean?): Boolean {
     if (!HigViewportBridge.loaded) return false
-    if (feed != 0L) {
-      HigViewportBridge.nativeFeedDestroy(feed)
-      feed = 0L
+    synchronized(lifecycleLock) {
+      var previousFeed = 0L
+      var previousMonitor: HigNetworkMonitor? = null
+      rwLock.write {
+        previousFeed = feed
+        feed = 0L
+        previousMonitor = networkMonitor
+        networkMonitor = null
+      }
+      previousMonitor?.stop()
+      if (previousFeed != 0L) {
+        HigViewportBridge.nativeFeedDestroy(previousFeed)
+      }
+
+      val flag = when (isTestnet) {
+        true -> 1
+        false -> 0
+        null -> -1
+      }
+      val created = HigViewportBridge.nativeFeedCreate(wsUrl, flag)
+      val nextMonitor = if (created != 0L && context != null) {
+        HigNetworkMonitor(context) { onNetworkChange() }
+      } else {
+        null
+      }
+
+      rwLock.write {
+        feed = created
+        networkMonitor = nextMonitor
+      }
+      nextMonitor?.start()
+      notifyViews()
+      return created != 0L
     }
-    val flag = when (isTestnet) {
-      true -> 1
-      false -> 0
-      null -> -1
-    }
-    feed = HigViewportBridge.nativeFeedCreate(wsUrl, flag)
-    if (networkMonitor == null && context != null) {
-      networkMonitor = HigNetworkMonitor(context) {
-        onNetworkChange()
-      }.also { it.start() }
-    }
-    val ok = feed != 0L
-    notifyViews()
-    return ok
   }
 
-  @Synchronized
   fun stop() {
-    networkMonitor?.stop()
-    networkMonitor = null
-    val existing = feed
-    feed = 0L
-    notifyViews()
-    if (existing != 0L) {
-      HigViewportBridge.nativeFeedDestroy(existing)
+    synchronized(lifecycleLock) {
+      var previousMonitor: HigNetworkMonitor? = null
+      var existing = 0L
+      rwLock.write {
+        previousMonitor = networkMonitor
+        networkMonitor = null
+        existing = feed
+        feed = 0L
+      }
+      previousMonitor?.stop()
+      notifyViews()
+      if (existing != 0L) {
+        HigViewportBridge.nativeFeedDestroy(existing)
+      }
     }
   }
 
   fun setActiveCoin(coin: String, preferMicroprice: Boolean) {
-    val ptr = feed
-    if (ptr != 0L) HigViewportBridge.nativeFeedSetActiveCoin(ptr, coin, preferMicroprice)
+    withFeed { ptr ->
+      if (ptr != 0L) HigViewportBridge.nativeFeedSetActiveCoin(ptr, coin, preferMicroprice)
+    }
   }
 
   fun setDepthCoin(coin: String?) {
-    val ptr = feed
-    if (ptr != 0L) HigViewportBridge.nativeFeedSetDepthCoin(ptr, coin)
+    withFeed { ptr ->
+      if (ptr != 0L) HigViewportBridge.nativeFeedSetDepthCoin(ptr, coin)
+    }
   }
 
   fun setHip3Dexes(dexes: List<String>) {
-    val ptr = feed
-    if (ptr != 0L) HigViewportBridge.nativeFeedSetHip3Dexes(ptr, dexes.toTypedArray())
+    val arr = dexes.toTypedArray()
+    withFeed { ptr ->
+      if (ptr != 0L) HigViewportBridge.nativeFeedSetHip3Dexes(ptr, arr)
+    }
   }
 
   fun setWatchedCoins(coins: List<String>) {
-    val ptr = feed
-    if (ptr != 0L) HigViewportBridge.nativeFeedSetWatchedCoins(ptr, coins.toTypedArray())
+    val arr = coins.toTypedArray()
+    withFeed { ptr ->
+      if (ptr != 0L) HigViewportBridge.nativeFeedSetWatchedCoins(ptr, arr)
+    }
   }
 
   fun setAppActive(active: Boolean) {
-    val ptr = feed
-    if (ptr != 0L) HigViewportBridge.nativeFeedSetAppActive(ptr, active)
+    withFeed { ptr ->
+      if (ptr != 0L) HigViewportBridge.nativeFeedSetAppActive(ptr, active)
+    }
   }
 
   fun onNetworkChange() {
-    val ptr = feed
-    if (ptr != 0L) HigViewportBridge.nativeFeedOnNetworkChange(ptr)
+    withFeed { ptr ->
+      if (ptr != 0L) HigViewportBridge.nativeFeedOnNetworkChange(ptr)
+    }
   }
 
-  fun getMid(coin: String): Double {
-    val ptr = feed
-    return if (ptr != 0L) HigViewportBridge.nativeFeedGetMid(ptr, coin) else Double.NaN
+  fun getMid(coin: String): Double = withFeed { ptr ->
+    if (ptr != 0L) HigViewportBridge.nativeFeedGetMid(ptr, coin) else Double.NaN
   }
 
-  fun getMicroprice(coin: String): Double {
-    val ptr = feed
-    return if (ptr != 0L) HigViewportBridge.nativeFeedGetMicroprice(ptr, coin) else Double.NaN
+  fun getMicroprice(coin: String): Double = withFeed { ptr ->
+    if (ptr != 0L) HigViewportBridge.nativeFeedGetMicroprice(ptr, coin) else Double.NaN
   }
 
-  fun getQuote(coin: String): Map<String, Any>? {
-    val ptr = feed
-    if (ptr == 0L) return null
+  fun getQuote(coin: String): Map<String, Any>? = withFeed { ptr ->
+    if (ptr == 0L) return@withFeed null
     val buf = DoubleArray(9)
-    if (HigViewportBridge.nativeFeedGetQuote(ptr, coin, buf) == 0) return null
+    if (HigViewportBridge.nativeFeedGetQuote(ptr, coin, buf) == 0) return@withFeed null
     val out = HashMap<String, Any>(9)
     out["mid"] = buf[0]
     out["microprice"] = buf[1]
@@ -121,14 +156,13 @@ internal object HigSharedFeedRegistry {
     out["bookTimeMs"] = buf[6]
     out["updatedAtMs"] = buf[7]
     out["source"] = buf[8].toInt()
-    return out
+    out
   }
 
-  fun getDepth(coin: String): Map<String, Any>? {
-    val ptr = feed
-    if (ptr == 0L) return null
+  fun getDepth(coin: String): Map<String, Any>? = withFeed { ptr ->
+    if (ptr == 0L) return@withFeed null
     val buf = DoubleArray(24)
-    if (HigViewportBridge.nativeFeedGetDepth(ptr, coin, buf) == 0) return null
+    if (HigViewportBridge.nativeFeedGetDepth(ptr, coin, buf) == 0) return@withFeed null
     val bidCount = buf[0].toInt().coerceIn(0, 5)
     val askCount = buf[1].toInt().coerceIn(0, 5)
     val bids = ArrayList<List<Double>>(bidCount)
@@ -139,7 +173,7 @@ internal object HigSharedFeedRegistry {
     for (i in 0 until askCount) {
       asks.add(listOf(buf[14 + i], buf[19 + i]))
     }
-    return mapOf(
+    mapOf(
       "bids" to bids,
       "asks" to asks,
       "timeMs" to buf[2],
@@ -147,22 +181,19 @@ internal object HigSharedFeedRegistry {
     )
   }
 
-  fun getGenerations(): List<Double> {
-    val ptr = feed
-    if (ptr == 0L) return listOf(0.0, 0.0, 0.0)
+  fun getGenerations(): List<Double> = withFeed { ptr ->
+    if (ptr == 0L) return@withFeed listOf(0.0, 0.0, 0.0)
     val buf = DoubleArray(3)
     HigViewportBridge.nativeFeedGetGenerations(ptr, buf)
-    return listOf(buf[0], buf[1], buf[2])
+    listOf(buf[0], buf[1], buf[2])
   }
 
-  fun getAllMids(): Map<String, Double> {
-    val ptr = feed
-    return if (ptr != 0L) HigViewportBridge.nativeFeedGetAllMids(ptr) else emptyMap()
+  fun getAllMids(): Map<String, Double> = withFeed { ptr ->
+    if (ptr != 0L) HigViewportBridge.nativeFeedGetAllMids(ptr) else emptyMap()
   }
 
-  fun connectionState(): Int {
-    val ptr = feed
-    return if (ptr != 0L) HigViewportBridge.nativeFeedConnectionState(ptr) else 0
+  fun connectionState(): Int = withFeed { ptr ->
+    if (ptr != 0L) HigViewportBridge.nativeFeedConnectionState(ptr) else 0
   }
 }
 
@@ -301,21 +332,24 @@ class HigViewportModule : Module() {
           )
           return@Prop
         }
-        val validPrices = ArrayList<Double>(items.size)
-        val validIds = ArrayList<Int>(items.size)
-        val validColors = ArrayList<Int>(items.size)
-        val validDashes = ArrayList<Byte>(items.size)
-        val validHasLabels = ArrayList<Byte>(items.size)
-        val validSlots = ArrayList<Short>(items.size)
+        val maxTargets = 64
+        val cap = minOf(items.size, maxTargets)
+        val validPrices = ArrayList<Double>(cap)
+        val validIds = ArrayList<Int>(cap)
+        val validColors = ArrayList<Int>(cap)
+        val validDashes = ArrayList<Byte>(cap)
+        val validHasLabels = ArrayList<Byte>(cap)
+        val validSlots = ArrayList<Short>(cap)
         val badges = ArrayList<LabelBadgeInput>()
         for (item in items) {
+          if (validPrices.size >= maxTargets) break
           val id = mapUInt32Bits(item, "targetId", 0)
           val price = mapDouble(item, "price", Double.NaN)
           if (id == 0 || !price.isFinite() || price <= 0.0) continue
           val color = mapUInt32Bits(item, "colorRgba8", 0x00FF3FFF)
           val dash = ((item["dashStyle"] as? Number)?.toInt() ?: 1).coerceIn(0, 2).toByte()
-          val labelText = (item["label"] as? String)?.trim().orEmpty()
-          val hasLabel = labelText.isNotEmpty()
+          val labelText = (item["label"] as? String)?.trim().orEmpty().take(LabelRasterizer.MAX_LABEL_CHARS)
+          val hasLabel = labelText.isNotEmpty() && badges.size < LabelRasterizer.MAX_BADGES
           val slotIndex: Short = if (hasLabel) {
             val idx = badges.size.toShort()
             badges.add(LabelBadgeInput(labelText, color))

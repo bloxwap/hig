@@ -2,7 +2,8 @@
 const React=require('react');
 const {create,act}=require('react-test-renderer');
 const RN=require('react-native');
-const {Button}=require('../../packages/hig/native/src/button');
+const {Button,Link}=require('../../packages/hig/native/src/button');
+const {isSafeExternalUrl,safeWebHref,validateFeedWsUrl}=require('../../packages/hig/native/src/safe-url');
 const {Badge}=require('../../packages/hig/native/src/status');
 const {HIGProvider,useColors}=require('../../packages/hig/native/src/provider');
 let root;
@@ -34,6 +35,49 @@ describe('Button href',()=>{
   link=control(render(React.createElement(Button,{href:'/docs',disabled:true},'Docs')));expect(link.props.href).toBeUndefined();
  }));
  it('without href stays a button',()=>{expect(control(render(React.createElement(Button,null,'Plain'))).props.accessibilityRole).toBe('button');});
+ it('blocks unsafe URI schemes in Button and Link before Linking.openURL and RN Web href',()=>{
+  const open=jest.spyOn(RN.Linking,'openURL').mockResolvedValue(undefined),onError=jest.fn();
+  for(const bad of ['javascript:alert(1)','tel:123','intent://scan','data:text/html,<svg>','file:///etc/passwd','https://bloxwap.com/\n', '', '//evil.com']){
+   expect(isSafeExternalUrl(bad)).toBe(false);
+   const btn=control(render(React.createElement(Button,{href:bad,onError},'Unsafe')));
+   act(()=>btn.props.onPress(event()));
+   const lnk=control(render(React.createElement(Link,{href:bad,onError},'Unsafe link')));
+   act(()=>lnk.props.onPress(event()));
+  }
+  expect(open).not.toHaveBeenCalled();
+  expect(onError).toHaveBeenCalled();
+  // Allowed schemes pass through cleanly.
+  for(const ok of ['https://bloxwap.com','http://example.org/docs','mailto:security@bloxwap.com']){
+   expect(isSafeExternalUrl(ok)).toBe(true);
+   expect(safeWebHref(ok)).toBe(ok);
+  }
+  expect(safeWebHref('/docs')).toBe('/docs');
+  expect(safeWebHref('#section')).toBe('#section');
+  expect(safeWebHref('?tab=1')).toBe('?tab=1');
+  expect(safeWebHref('//evil.com')).toBeUndefined();
+  expect(safeWebHref('javascript:alert(1)')).toBeUndefined();
+  expect(safeWebHref('')).toBeUndefined();
+  withOS('web',()=>{
+   const btn=control(render(React.createElement(Button,{href:'javascript:alert(1)'},'Bad')));
+   expect(btn.props.href).toBeUndefined();
+   const lnk=control(render(React.createElement(Link,{href:'tel:123'},'Bad link')));
+   expect(lnk.props.href).toBeUndefined();
+   const okLnk=control(render(React.createElement(Link,{href:'https://bloxwap.com'},'Good link')));
+   expect(okLnk.props.href).toBe('https://bloxwap.com');
+  });
+  // validateFeedWsUrl edge coverage
+  expect(validateFeedWsUrl('wss://api.hyperliquid.xyz/ws',false)).toBe('wss://api.hyperliquid.xyz/ws');
+  expect(validateFeedWsUrl('ws://127.0.0.1:8080/ws',true)).toBe('ws://127.0.0.1:8080/ws');
+  expect(validateFeedWsUrl('ws://localhost:8080/ws',true)).toBe('ws://localhost:8080/ws');
+  expect(validateFeedWsUrl('ws://[::1]:8080/ws',true)).toBe('ws://[::1]:8080/ws');
+  expect(validateFeedWsUrl('ws://127.0.0.1:8080/ws',false)).toBeNull();
+  expect(validateFeedWsUrl('ws://evil.example/ws',true)).toBeNull();
+  expect(validateFeedWsUrl('https://api.hyperliquid.xyz/ws',true)).toBeNull();
+  expect(validateFeedWsUrl('wss://user:pass@api.hyperliquid.xyz/ws',true)).toBeNull();
+  expect(validateFeedWsUrl('wss://api.hyperliquid.xyz/ws\r\n',true)).toBeNull();
+  expect(validateFeedWsUrl('not a url',true)).toBeNull();
+  expect(validateFeedWsUrl('',true)).toBeNull();
+ });
 });
 describe('Button glow',()=>{
  it('draws a halo in the fill colour on filled intents only, and none while unavailable',()=>{

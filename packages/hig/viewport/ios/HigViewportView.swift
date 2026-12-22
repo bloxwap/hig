@@ -184,8 +184,7 @@ final class HigViewportView: ExpoView {
 
   func syncBoundFeed() {
     guard let vp = viewport else { return }
-    let feed = bindSharedFeedEnabled ? HigSharedFeedRegistry.shared.feedPointer : nil
-    hig_shim_vp_bind_feed(vp, feed)
+    HigSharedFeedRegistry.shared.bindToViewport(vp, enabled: bindSharedFeedEnabled)
   }
 
   private func syncFlags() {

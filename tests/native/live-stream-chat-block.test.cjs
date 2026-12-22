@@ -23,6 +23,20 @@ it('lists each line with its sender, source and photo, and gives the host the cl
   expect(onClose).toHaveBeenCalledTimes(1);
  }finally{act(()=>root.unmount());}
 });
+ it('treats Object.prototype property names in platform as unknown sources',()=>{
+ const Svg=require('react-native-svg');
+ let root;
+ act(()=>{root=create(React.createElement(HIGProvider,null,React.createElement(LiveStreamChatBlock,{title:'Chat',emptyLabel:'None',messages:[
+  {id:'1',username:'a',source:'ProtoSrc',platform:'__proto__',text:'hi'},
+  {id:'2',username:'b',source:'CtorSrc',platform:'constructor',text:'hi'},
+  {id:'3',username:'c',source:'ToStrSrc',platform:'toString',text:'hi'},
+ ]})));});
+ try{
+  const words=root.root.findAllByType(Text).map(node=>node.props.children).filter(child=>typeof child==='string');
+  expect(words).toEqual(expect.arrayContaining(['ProtoSrc','CtorSrc','ToStrSrc']));
+  expect(root.root.findAllByType(Svg.Path)).toHaveLength(0);
+ }finally{act(()=>root.unmount());}
+});
 it('draws a long message without a line limit',()=>{
  const text='Watching the funding rate flip negative while open interest keeps climbing.';
  let root;

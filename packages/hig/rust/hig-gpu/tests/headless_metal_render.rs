@@ -86,3 +86,80 @@ fn headless_gpu_renders_grid_trail_ladder_and_pill_pixels() {
         "expected ladder + pill pixels on right quarter, got {right_visible}"
     );
 }
+
+#[test]
+fn ffi_feed_concurrent_calls_and_destroy_never_uaf() {
+    use hig_gpu::ffi::{
+        hig_feed_connection_state, hig_feed_create, hig_feed_destroy, hig_feed_get_mid,
+        hig_feed_on_network_change, hig_vp_bind_feed, hig_vp_create_headless, hig_vp_destroy,
+    };
+    use std::ffi::CString;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::Arc;
+    use std::thread;
+
+    // Invalid remote cleartext URL must be rejected at FFI boundary.
+    let bad_url = CString::new("ws://evil.example/ws").unwrap();
+    assert!(hig_feed_create(bad_url.as_ptr(), -1).is_null());
+
+    // Loopback ws:// is allowed in debug test builds and avoids touching public endpoints.
+    let local_url = CString::new("ws://127.0.0.1:1/ws").unwrap();
+    let feed = hig_feed_create(local_url.as_ptr(), -1);
+    assert!(!feed.is_null());
+    let feed_addr = feed as usize;
+
+    let vp = hig_vp_create_headless(64, 64, 1.0, 0);
+    assert!(!vp.is_null());
+    let vp_addr = vp as usize;
+
+    let stop = Arc::new(AtomicBool::new(false));
+    let mut handles = Vec::new();
+    for _ in 0..4 {
+        let stop_flag = Arc::clone(&stop);
+        handles.push(thread::spawn(move || {
+            let coin = CString::new("BTC").unwrap();
+            let feed_ptr = feed_addr as *mut hig_gpu::ffi::HigFeed;
+            let vp_ptr = vp_addr as *mut hig_gpu::ffi::HigViewport;
+            while !stop_flag.load(Ordering::Relaxed) {
+                hig_feed_on_network_change(feed_ptr);
+                let _ = hig_feed_get_mid(feed_ptr, coin.as_ptr());
+                let _ = hig_feed_connection_state(feed_ptr);
+                hig_vp_bind_feed(vp_ptr, feed_ptr);
+            }
+        }));
+    }
+
+    thread::sleep(std::time::Duration::from_millis(20));
+    hig_feed_destroy(feed);
+    // Double destroy and post-destroy queries must be safe no-ops.
+    hig_feed_destroy(feed);
+    thread::sleep(std::time::Duration::from_millis(20));
+    stop.store(true, Ordering::Relaxed);
+    for h in handles {
+        h.join().unwrap();
+    }
+
+    let coin = CString::new("BTC").unwrap();
+    assert!(hig_feed_get_mid(feed, coin.as_ptr()).is_nan());
+    assert_eq!(hig_feed_connection_state(feed), 0);
+    hig_vp_bind_feed(vp, std::ptr::null_mut());
+    hig_vp_destroy(vp);
+}
+
+#[test]
+fn ffi_upload_label_atlas_rejects_oversized_and_overflowing_dimensions_without_panic() {
+    use hig_gpu::ffi::{hig_vp_create_headless, hig_vp_destroy, hig_vp_upload_label_atlas};
+
+    let vp = hig_vp_create_headless(64, 64, 1.0, 0);
+    assert!(!vp.is_null());
+    let dummy = [0u8; 64];
+
+    // Exceeds max_texture_dimension_2d (typically 8192 or 16384): must return safely without panicking.
+    hig_vp_upload_label_atlas(vp, dummy.as_ptr(), 64, 65535, std::ptr::null(), 0);
+    // Wrapping u32 overflow (u32::MAX * 2 * 4): must return safely without OOB slice or panic.
+    hig_vp_upload_label_atlas(vp, dummy.as_ptr(), u32::MAX, 2, std::ptr::null(), 0);
+    // Valid small upload still succeeds.
+    hig_vp_upload_label_atlas(vp, dummy.as_ptr(), 4, 4, std::ptr::null(), 0);
+
+    hig_vp_destroy(vp);
+}

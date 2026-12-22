@@ -34,4 +34,4 @@ jobs:
       semgrep: true
       semgrep-config: p/default
     secrets:
-      SLACK_WEBHOOK_URL: ${{ secrets.SLACK_SECURITY_WEBHOOK_URL }}  # optional; without it Slack is skipped
+      SLACK_WEBHOOK_URL: ${{ github.event_name != 'pull_request' && secrets.SLACK_SECURITY_WEBHOOK_URL || '' }}  # optional; never passed on PRs

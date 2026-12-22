@@ -29,6 +29,7 @@ it('custom link navigation replaces Linking once and retains host identity, stat
 });
 it('disabled links reject direct queued callbacks and the default link keeps native navigation error handling',async()=>{
  const error=new Error('No native handler'),open=jest.spyOn(RN.Linking,'openURL').mockRejectedValue(error),navigate=jest.fn(),onError=jest.fn();
- const disabled=mount(Link,{href:'example://terms',disabled:true,onPress:navigate},'Terms');act(()=>disabled.props.onPress(event()));expect(navigate).not.toHaveBeenCalled();expect(open).not.toHaveBeenCalled();
- const native=mount(Link,{href:'example://terms',onError},'Terms');await act(async()=>{native.props.onPress(event());await Promise.resolve();});expect(open).toHaveBeenCalledWith('example://terms');expect(open).toHaveBeenCalledTimes(1);expect(onError).toHaveBeenCalledWith(error);
+ const disabled=mount(Link,{href:'https://example.test/terms',disabled:true,onPress:navigate},'Terms');act(()=>disabled.props.onPress(event()));expect(navigate).not.toHaveBeenCalled();expect(open).not.toHaveBeenCalled();
+ const native=mount(Link,{href:'https://example.test/terms',onError},'Terms');await act(async()=>{native.props.onPress(event());await Promise.resolve();});expect(open).toHaveBeenCalledWith('https://example.test/terms');expect(open).toHaveBeenCalledTimes(1);expect(onError).toHaveBeenCalledWith(error);
+ const blocked=mount(Link,{href:'example://terms',onError},'Blocked');await act(async()=>{blocked.props.onPress(event());await Promise.resolve();});expect(open).toHaveBeenCalledTimes(1);expect(onError).toHaveBeenCalledTimes(2);
 });

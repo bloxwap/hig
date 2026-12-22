@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { request } from 'node:http';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { after, before, describe, test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { createStudioServer, recordOptions } from './server.mjs';
+import { buildCliCommand, shellQuote } from './studio.js';
 
 const script = {
   name: 'studio-test',
@@ -51,9 +53,13 @@ describe('tape studio server', () => {
   const post = (path, body, origin = base) =>
     fetch(`${base}${path}`, { method: 'POST', headers: { 'content-type': 'application/json', origin }, body: JSON.stringify(body) });
 
-  test('serves the page and the examples', async () => {
+  test('serves the page and the examples with strict CSP headers', async () => {
     const page = await fetch(`${base}/`);
     assert.equal(page.status, 200);
+    const csp = page.headers.get('content-security-policy') ?? '';
+    assert.match(csp, /default-src 'self'/);
+    assert.match(csp, /script-src 'self'/);
+    assert.match(csp, /object-src 'none'/);
     assert.match(await page.text(), /Tape studio/);
     const examples = await (await fetch(`${base}/api/examples`)).json();
     assert.ok(examples.examples.some((e) => e.file === 'btc-long.json'));
@@ -125,5 +131,30 @@ describe('studio recording options', () => {
     assert.throws(() => recordOptions({ url: 'file:///etc/passwd' }), /http or https/);
     assert.throws(() => recordOptions({ fps: 480 }), /fps/);
     assert.throws(() => recordOptions({ tailMs: -1 }), /tailMs/);
+  });
+});
+
+describe('studio client security hardening', () => {
+  test('POSIX-quotes CLI arguments and rejects invalid script names', () => {
+    assert.equal(shellQuote("a'b; $(id)"), "'a'\\''b; $(id)'");
+    assert.equal(
+      buildCliCommand('btc-long', {
+        url: "http://localhost:3000/trade?a='1'&b=$(whoami)",
+        device: 'story',
+        fps: 60,
+        live: true,
+        tailMs: 2500,
+        audio: false,
+      }),
+      "npm run tape -- --script 'btc-long.json' --url 'http://localhost:3000/trade?a='\\''1'\\''&b=$(whoami)' --device 'story' --fps '60' --live --tail '2500' --no-audio",
+    );
+    assert.throws(() => buildCliCommand('demo; echo pwned #', { url: 'https://bloxwap.app', device: 'iphone-17-pro', fps: 120, tailMs: 4000, audio: true }), /Invalid script name/);
+  });
+
+  test('never assigns innerHTML and validates imported JSON through /api/compile before loading', async () => {
+    const src = await readFile(join(dirname(fileURLToPath(import.meta.url)), 'studio.js'), 'utf8');
+    assert.equal(/\.innerHTML\s*=/.test(src), false);
+    assert.match(src, /fetch\('\/api\/compile'/);
+    assert.match(src, /\$\('copy'\)\.disabled\s*=\s*true/);
   });
 });

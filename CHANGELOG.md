@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.17.1
+
+- Security hardening across native viewport FFI, React/React Native UI components, and developer/CI tooling:
+  - Replace raw unlocked `HigFeed*` pointer escapes with a thread-safe `Arc`-backed handle registry in `hig-gpu` FFI and synchronized reader-writer locks in iOS/Android `HigSharedFeedRegistry` (plus drained network-monitor teardown), preventing cross-thread use-after-free during feed lifecycle transitions.
+  - Enforce `wss://` WebSocket URL validation (with explicit loopback `ws://` permitted only in debug/dev builds) and reject userinfo/control characters in both JS `HigFeed.start` and Rust `hig-feed`.
+  - Bound viewport target and label-atlas dimensions across JS, iOS, Android, JNI, and Rust `wgpu` (`max_texture_dimension_2d`, overflow-checked arithmetic, JNI array length/null checks, and `catch_unwind` at `extern "C"` boundaries).
+  - Allowlist safe URI schemes (`https:`, `http:`, `mailto:`) before `Linking.openURL` and relative/safe URLs on React Native Web `href` in `Button`, `Link`, and `RewardBlock`.
+  - Eliminate prototype-chain property lookups in `OutcomeChart` (`championsLeagueWinner`) and web/native `LiveStreamChatBlock` / `LiveStreamFeedBlock` platform renderers.
+  - Replace `new Function()` lockfile parsing in `scripts/check-lockfiles.mjs` with a zero-dependency data-only JSONC parser.
+  - Eliminate DOM `innerHTML` XSS on Tape Studio JSON import, add strict CSP headers, validate imported scripts through `/api/compile` before loading, and POSIX-quote copied CLI commands.
+  - Harden release CI (`.github/workflows/publish.yml`): pin all jobs to immutable `GITHUB_SHA` with `main`-ancestry checks, isolate release builds on ephemeral runners without shared PR caches, verify pinned Bun/Python wheel/Rust toolchains, prevent release asset clobbering with deterministic staticlib archives, and add `SECURITY.md`.
+- Update dependencies and overrides (`parse5`, `plist`, `css-what`, `minimatch`, `node-forge`, `semver`, `terser`, `jsdom`, `next`, `fumadocs-*`, `tailwindcss`, `oxlint`, `turbo`, `typescript-7`, and Radix UI peers), clearing all fixable OSV advisories.
+
 ## 0.17.0
 
 - Add `@bloxwap/hig/native/viewport`, a unified 120 Hz Rust + `wgpu` trading viewport (`Metal` Display P3 on iOS, `Vulkan`/`GLES3` `SurfaceView` on Android, and `WebGPU`/`WebGL2` `OffscreenCanvas` worker target on Web) backed by three workspace crates under `packages/hig/rust/` (`hig-scene`, `hig-feed`, `hig-gpu`).

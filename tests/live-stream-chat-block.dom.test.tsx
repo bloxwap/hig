@@ -48,6 +48,17 @@ it('draws a named platform as a symbol on the photo and keeps an unknown source 
  expect(other.dataset.platform).toBeUndefined();expect(other.closest('.hig-live-chat-meta')).toBeTruthy();expect(document.querySelectorAll('.hig-live-platform')).toHaveLength(3);
  const trovo=symbol('Trovo');expect(trovo.querySelector('svg')).toBeNull();expect(trovo.firstElementChild?.textContent).toBe('Tr');
 });
+it('treats Object.prototype property names in platform as unknown sources instead of prototype lookup',()=>{
+ render(<LiveStreamChatBlock title="Chat" emptyLabel="None" messages={[
+  {id:'1',username:'a',source:'Proto',platform:'__proto__' as never,text:'hi'},
+  {id:'2',username:'b',source:'Ctor',platform:'constructor' as never,text:'hi'},
+  {id:'3',username:'c',source:'ToStr',platform:'toString' as never,text:'hi'},
+ ]}/>);
+ expect(document.querySelectorAll('.hig-live-platform')).toHaveLength(0);
+ expect(screen.getByText('Proto').closest('.hig-live-chat-meta')).toBeTruthy();
+ expect(screen.getByText('Ctor').closest('.hig-live-chat-meta')).toBeTruthy();
+ expect(screen.getByText('ToStr').closest('.hig-live-chat-meta')).toBeTruthy();
+});
 it('draws a long message in full across lines, unlike the one-line feed',()=>{
  const text='Watching the funding rate flip negative while open interest keeps climbing.';
  render(<LiveStreamChatBlock title="Chat" emptyLabel="None" messages={[{id:'1',username:'a',source:'Twitch',text}]}/>);

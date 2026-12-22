@@ -1,6 +1,7 @@
 import React from 'react';
 import {formatCountdown,watchCountdown} from '@bloxwap/hig/contracts/format';
-import {Image,Linking,Pressable,View,type FlatListProps,type ScrollViewProps,type ViewStyle} from 'react-native';
+import {Image,Pressable,View,type FlatListProps,type ScrollViewProps,type ViewStyle} from 'react-native';
+import {openSafeUrl} from './safe-url.js';
 import {formatNumber} from './number-format.js';
 import {withAlpha} from '@bloxwap/hig/tokens';
 import {useColors,useFills,useLayoutDirection,useMonoFontFamily,useNumberLocale,usePresentNumber} from './provider.js';
@@ -153,7 +154,7 @@ const Standing=React.memo(function Standing({entry,id,style,lead,pinned,scoreOpt
   const split=!!entry.verified&&verifiedMark!=null&&!!verifiedMarkInteractive;
   // An action makes the row one control, read as the row and then the action. Rows press to the nested fill, as list rows do.
   const action=entry.action,role=action?(action.href!==undefined?'link' as const:'button' as const):undefined,named=action?`${reading}, ${action.label}`:reading;
-  const press=action?()=>{const {onSelect,href}=action;if(onSelect)onSelect();else if(href!==undefined)void Linking.openURL(href).catch(()=>{});}:undefined;
+  const press=action?()=>{const {onSelect,href}=action;if(onSelect)onSelect();else if(href!==undefined)openSafeUrl(href);}:undefined;
   const box=(pressed:boolean):ViewStyle=>({direction,flexDirection:'row',alignItems:'center',gap:12,minHeight:64,paddingVertical:8,paddingHorizontal:20,backgroundColor:pinned?withAlpha(colors.action,pressed?0.2:0.12):pressed?colors.nested:colors.surface,...(pinned?{marginTop:16,borderRadius:20}:null),...style});
   const content=<>
    <Text {...hidden} style={{minWidth:24,fontFamily:monoFontFamily,fontSize:16,lineHeight:24,fontWeight:'600',color:colors.muted}}>{entry.rank}</Text>

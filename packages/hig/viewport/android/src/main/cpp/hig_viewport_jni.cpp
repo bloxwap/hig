@@ -40,6 +40,7 @@ Java_com_bloxwap_hig_viewport_HigViewportBridge_nativeFeedSetActiveCoin(
 #if defined(HIG_VIEWPORT_RUST_LINKED) && HIG_VIEWPORT_RUST_LINKED
   if (!feedPtr || !coin) return;
   const char* coinChars = env->GetStringUTFChars(coin, nullptr);
+  if (!coinChars) return;
   hig_feed_set_active_coin(reinterpret_cast<HigFeed*>(feedPtr), coinChars, preferMicroprice ? 1 : 0);
   env->ReleaseStringUTFChars(coin, coinChars);
 #else
@@ -156,6 +157,7 @@ Java_com_bloxwap_hig_viewport_HigViewportBridge_nativeFeedGetMid(
 #if defined(HIG_VIEWPORT_RUST_LINKED) && HIG_VIEWPORT_RUST_LINKED
   if (!feedPtr || !coin) return NAN;
   const char* coinChars = env->GetStringUTFChars(coin, nullptr);
+  if (!coinChars) return NAN;
   double val = hig_feed_get_mid(reinterpret_cast<const HigFeed*>(feedPtr), coinChars);
   env->ReleaseStringUTFChars(coin, coinChars);
   return val;
@@ -171,6 +173,7 @@ Java_com_bloxwap_hig_viewport_HigViewportBridge_nativeFeedGetMicroprice(
 #if defined(HIG_VIEWPORT_RUST_LINKED) && HIG_VIEWPORT_RUST_LINKED
   if (!feedPtr || !coin) return NAN;
   const char* coinChars = env->GetStringUTFChars(coin, nullptr);
+  if (!coinChars) return NAN;
   double val = hig_feed_get_microprice(reinterpret_cast<const HigFeed*>(feedPtr), coinChars);
   env->ReleaseStringUTFChars(coin, coinChars);
   return val;
@@ -186,6 +189,7 @@ Java_com_bloxwap_hig_viewport_HigViewportBridge_nativeFeedGetQuote(
 #if defined(HIG_VIEWPORT_RUST_LINKED) && HIG_VIEWPORT_RUST_LINKED
   if (!feedPtr || !coin || !outDoubles || env->GetArrayLength(outDoubles) < 9) return 0;
   const char* coinChars = env->GetStringUTFChars(coin, nullptr);
+  if (!coinChars) return 0;
   HigFeedQuote q{};
   int32_t ok = hig_feed_get_quote(reinterpret_cast<const HigFeed*>(feedPtr), coinChars, &q);
   env->ReleaseStringUTFChars(coin, coinChars);
@@ -215,6 +219,7 @@ Java_com_bloxwap_hig_viewport_HigViewportBridge_nativeFeedGetDepth(
 #if defined(HIG_VIEWPORT_RUST_LINKED) && HIG_VIEWPORT_RUST_LINKED
   if (!feedPtr || !coin || !outDoubles || env->GetArrayLength(outDoubles) < 24) return 0;
   const char* coinChars = env->GetStringUTFChars(coin, nullptr);
+  if (!coinChars) return 0;
   HigFeedDepth d{};
   int32_t ok = hig_feed_get_depth(reinterpret_cast<const HigFeed*>(feedPtr), coinChars, &d);
   env->ReleaseStringUTFChars(coin, coinChars);
@@ -462,6 +467,16 @@ Java_com_bloxwap_hig_viewport_HigViewportBridge_nativeVpSetTargets(
     hig_vp_set_targets(reinterpret_cast<HigViewport*>(vpPtr), nullptr, 0);
     return;
   }
+  constexpr jint kMaxTargets = 256;
+  const jint safeCount = count > kMaxTargets ? kMaxTargets : count;
+  if (env->GetArrayLength(prices) < safeCount ||
+      env->GetArrayLength(targetIds) < safeCount ||
+      env->GetArrayLength(colorsRgba8) < safeCount ||
+      env->GetArrayLength(dashStyles) < safeCount ||
+      env->GetArrayLength(hasLabels) < safeCount ||
+      env->GetArrayLength(labelSlots) < safeCount) {
+    return;
+  }
   jdouble* pPrices = env->GetDoubleArrayElements(prices, nullptr);
   jint* pIds = env->GetIntArrayElements(targetIds, nullptr);
   jint* pColors = env->GetIntArrayElements(colorsRgba8, nullptr);
@@ -469,24 +484,26 @@ Java_com_bloxwap_hig_viewport_HigViewportBridge_nativeVpSetTargets(
   jbyte* pHasLabels = env->GetByteArrayElements(hasLabels, nullptr);
   jshort* pSlots = env->GetShortArrayElements(labelSlots, nullptr);
 
-  std::vector<HigTargetSpec> specs(static_cast<size_t>(count));
-  for (int i = 0; i < count; ++i) {
-    specs[static_cast<size_t>(i)] = HigTargetSpec{
-        pPrices[i],
-        static_cast<uint32_t>(pIds[i]),
-        static_cast<uint32_t>(pColors[i]),
-        static_cast<uint8_t>(pDashes[i]),
-        static_cast<uint8_t>(pHasLabels[i]),
-        static_cast<uint16_t>(pSlots[i])};
+  if (pPrices && pIds && pColors && pDashes && pHasLabels && pSlots) {
+    std::vector<HigTargetSpec> specs(static_cast<size_t>(safeCount));
+    for (int i = 0; i < safeCount; ++i) {
+      specs[static_cast<size_t>(i)] = HigTargetSpec{
+          pPrices[i],
+          static_cast<uint32_t>(pIds[i]),
+          static_cast<uint32_t>(pColors[i]),
+          static_cast<uint8_t>(pDashes[i]),
+          static_cast<uint8_t>(pHasLabels[i]),
+          static_cast<uint16_t>(pSlots[i])};
+    }
+    hig_vp_set_targets(reinterpret_cast<HigViewport*>(vpPtr), specs.data(), static_cast<uint32_t>(specs.size()));
   }
-  hig_vp_set_targets(reinterpret_cast<HigViewport*>(vpPtr), specs.data(), static_cast<uint32_t>(specs.size()));
 
-  env->ReleaseDoubleArrayElements(prices, pPrices, JNI_ABORT);
-  env->ReleaseIntArrayElements(targetIds, pIds, JNI_ABORT);
-  env->ReleaseIntArrayElements(colorsRgba8, pColors, JNI_ABORT);
-  env->ReleaseByteArrayElements(dashStyles, pDashes, JNI_ABORT);
-  env->ReleaseByteArrayElements(hasLabels, pHasLabels, JNI_ABORT);
-  env->ReleaseShortArrayElements(labelSlots, pSlots, JNI_ABORT);
+  if (pPrices) env->ReleaseDoubleArrayElements(prices, pPrices, JNI_ABORT);
+  if (pIds) env->ReleaseIntArrayElements(targetIds, pIds, JNI_ABORT);
+  if (pColors) env->ReleaseIntArrayElements(colorsRgba8, pColors, JNI_ABORT);
+  if (pDashes) env->ReleaseByteArrayElements(dashStyles, pDashes, JNI_ABORT);
+  if (pHasLabels) env->ReleaseByteArrayElements(hasLabels, pHasLabels, JNI_ABORT);
+  if (pSlots) env->ReleaseShortArrayElements(labelSlots, pSlots, JNI_ABORT);
 #else
   (void)env; (void)vpPtr; (void)prices; (void)targetIds; (void)colorsRgba8;
   (void)dashStyles; (void)hasLabels; (void)labelSlots; (void)count;
@@ -572,19 +589,38 @@ Java_com_bloxwap_hig_viewport_HigViewportBridge_nativeVpUploadLabelAtlas(
     JNIEnv* env, jclass, jlong vpPtr, jbyteArray rgbaBytes, jint width, jint height,
     jfloatArray slotData, jint slotCount) {
 #if defined(HIG_VIEWPORT_RUST_LINKED) && HIG_VIEWPORT_RUST_LINKED
-  if (!vpPtr || !rgbaBytes || width <= 0 || height <= 0) return;
+  constexpr jint kMaxTextureDim = 8192;
+  constexpr jint kMaxLabelSlots = 256;
+  if (!vpPtr || !rgbaBytes || width <= 0 || height <= 0 ||
+      width > kMaxTextureDim || height > kMaxTextureDim) {
+    return;
+  }
+  const uint64_t expectedBytes =
+      static_cast<uint64_t>(width) * static_cast<uint64_t>(height) * 4ULL;
+  const jsize rgbaLen = env->GetArrayLength(rgbaBytes);
+  if (rgbaLen < 0 || static_cast<uint64_t>(rgbaLen) < expectedBytes) {
+    return;
+  }
   jbyte* pixels = env->GetByteArrayElements(rgbaBytes, nullptr);
+  if (!pixels) return;
   std::vector<HigLabelSlotRect> slots;
   if (slotData && slotCount > 0) {
-    jfloat* floats = env->GetFloatArrayElements(slotData, nullptr);
-    slots.resize(static_cast<size_t>(slotCount));
-    for (int i = 0; i < slotCount; ++i) {
-      int base = i * 6;
-      slots[static_cast<size_t>(i)] = HigLabelSlotRect{
-          floats[base], floats[base + 1], floats[base + 2], floats[base + 3],
-          floats[base + 4], floats[base + 5]};
+    const jint safeSlotCount = slotCount > kMaxLabelSlots ? kMaxLabelSlots : slotCount;
+    const uint64_t expectedFloats = static_cast<uint64_t>(safeSlotCount) * 6ULL;
+    const jsize slotDataLen = env->GetArrayLength(slotData);
+    if (slotDataLen >= 0 && static_cast<uint64_t>(slotDataLen) >= expectedFloats) {
+      jfloat* floats = env->GetFloatArrayElements(slotData, nullptr);
+      if (floats) {
+        slots.resize(static_cast<size_t>(safeSlotCount));
+        for (int i = 0; i < safeSlotCount; ++i) {
+          int base = i * 6;
+          slots[static_cast<size_t>(i)] = HigLabelSlotRect{
+              floats[base], floats[base + 1], floats[base + 2], floats[base + 3],
+              floats[base + 4], floats[base + 5]};
+        }
+        env->ReleaseFloatArrayElements(slotData, floats, JNI_ABORT);
+      }
     }
-    env->ReleaseFloatArrayElements(slotData, floats, JNI_ABORT);
   }
   hig_vp_upload_label_atlas(
       reinterpret_cast<HigViewport*>(vpPtr),

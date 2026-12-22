@@ -11,8 +11,10 @@ export const chapterBody=markdown=>markdown.replace(/^# .+\r?\n/,'');
 const parse=markdown=>unified().use(remarkParse).use(remarkGfm).parse(markdown);
 function walk(node,fn){fn(node);for(const child of node.children??[])walk(child,fn);}
 export function headings(markdown){
- const tree=parse(chapterBody(markdown));const file={data:{}};const slugger=new GithubSlugger();
- remarkHeading({slug:(_root,_heading,text)=>slugger.slug(text)})(tree,file);
+ const slugger=new GithubSlugger();
+ const processor=unified().use(remarkParse).use(remarkGfm).use(remarkHeading,{slug:(_root,_heading,text)=>slugger.slug(text)});
+ const tree=processor.parse(chapterBody(markdown));const file={data:{}};
+ processor.runSync(tree,file);
  return file.data.toc.map(h=>({label:h.title,id:h.url.slice(1),depth:h.depth}));
 }
 // Preserve authored Markdown bytes except link destinations (including reference definitions).
