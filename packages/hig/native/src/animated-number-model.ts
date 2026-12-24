@@ -333,7 +333,7 @@ export function createNumberFlowRoll(delta:number,duration:number,samples:readon
    const turns=animation.turns;
    for(let index=0;index<turns.length;index++){
     const turn=turns[index],progress=(now-turn.start)/turn.duration;
-    if(progress>=1)continue;
+    if(!Number.isFinite(progress)||progress>=1||turn.samples.length<2)continue;
     if(progress<0)remaining+=turn.delta;
     else{
      const curve=turn.samples,steps=curve.length-1,scaled=progress*steps;

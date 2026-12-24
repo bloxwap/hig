@@ -9,7 +9,7 @@ export function transformImports(source,platform='web'){
  const file=ts.createSourceFile('consumer.tsx',source,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);const edits=[],warnings=[];
  for(const statement of file.statements){
   if(!ts.isImportDeclaration(statement)||!ts.isStringLiteral(statement.moduleSpecifier))continue;
-  const old=statement.moduleSpecifier.text,rule=map.sources[old];if(!rule)continue;
+  const old=statement.moduleSpecifier.text,rule=Object.hasOwn(map.sources,old)?map.sources[old]:undefined;if(!rule)continue;
   if((rule.nativeOnly||old.includes('ui-native'))&&platform!=='native'){warnings.push(`Native import ${old} needs explicit --platform native`);continue;}
   const bindings=statement.importClause?.namedBindings;
   if(statement.importClause?.name||!bindings||!ts.isNamedImports(bindings)){warnings.push(`Default/namespace import ${old} requires manual mapping`);continue;}

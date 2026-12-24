@@ -73,8 +73,11 @@ function numFmt(l: string, o: Intl.NumberFormatOptions, omit = 0): Intl.NumberFo
  */
 export function formatNumber(value: number | null | undefined, locale = 'en-US', options: Intl.NumberFormatOptions = defNum): string {
  if (value == null || !Number.isFinite(value)) return '—';
- const sign = options.signDisplay as SignDisplay | undefined;
- try { return sign !== undefined && sign !== 'auto' && !intlSignDisplaySupported(sign) ? formatSignedNumber(value, locale, options) : numFmt(locale, options).format(value); } catch { return '—'; }
+ const opts = options ?? defNum;
+ try {
+  const sign = opts.signDisplay as SignDisplay | undefined;
+  return sign !== undefined && sign !== 'auto' && !intlSignDisplaySupported(sign) ? formatSignedNumber(value, locale, opts) : numFmt(locale, opts).format(value);
+ } catch { return '—'; }
 }
 /** `Intl.NumberFormatOptions['signDisplay']`, with ES2023's `negative`, which the TypeScript lib in use may not list. */
 export type SignDisplay = NonNullable<Intl.NumberFormatOptions['signDisplay']> | 'negative';
@@ -113,10 +116,13 @@ const minusSign = /[-−‐-―﹣－]/u;
  */
 export function formatSignedNumber(value: number | null | undefined, locale = 'en-US', options: Intl.NumberFormatOptions = defNum): string {
  if (value == null || !Number.isFinite(value)) return '—';
- const s = options.signDisplay as SignDisplay | undefined;
- const omit = options === defNum ? 0 : s === 'never' && options.currencySign !== undefined ? 2 : 1;
- let f: Intl.NumberFormat;
- try { f = numFmt(locale, options, omit); } catch { return '—'; }
+ const opts = options ?? defNum;
+ let s: SignDisplay | undefined, f: Intl.NumberFormat;
+ try {
+  s = opts.signDisplay as SignDisplay | undefined;
+  const omit = opts === defNum ? 0 : s === 'never' && opts.currencySign !== undefined ? 2 : 1;
+  f = numFmt(locale, opts, omit);
+ } catch { return '—'; }
  if (s === undefined || s === 'auto') return f.format(value);
  const mag = Math.abs(value), neg = value < 0 || Object.is(value, -0);
  if (s === 'never') return f.format(mag);
@@ -210,10 +216,10 @@ export function watchCountdown(at: number, publish: (seconds: number | null) => 
  let timer: ReturnType<typeof setTimeout>;
  function tick() {
   const rem = at - Date.now();
-  if (!Number.isFinite(rem)) { publish(null); return; }
+  if (!Number.isFinite(rem) || rem > Number.MAX_SAFE_INTEGER) { publish(null); return; }
   const s = Math.max(0, Math.ceil(rem / 1000));
   publish(s);
-  if (s > 0) timer = setTimeout(tick, rem - (s - 1) * 1000);
+  if (s > 0) timer = setTimeout(tick, Math.max(1, rem - (s - 1) * 1000));
  }
  tick();
  return () => clearTimeout(timer);

@@ -27,8 +27,11 @@ export function resolvePrimaryColor(primaryColor:string,colorSpace:'srgb'|'displ
 /** Lift dark custom brand colours toward white so their labels read on a dark tinted surface. */
 export function primaryButtonInk(colors:Pick<PrimaryColors,'action'|'onAction'>){
  if(colors.onAction!=='#ffffff')return colors.action;
+ const action=colors.action;
+ if(!/^#(?:[\da-f]{3}|[\da-f]{6})$/i.test(action))return action;
+ const hex6=action.length===4?'#'+[...action.slice(1)].map(c=>c+c).join(''):action;
  const channels=[1,3,5].map(offset=>{
-  const channel=parseInt(colors.action.slice(offset,offset+2),16);
+  const channel=parseInt(hex6.slice(offset,offset+2),16);
   return Math.round((channel+255)/2).toString(16).padStart(2,'0');
  });
  return '#'+channels.join('');

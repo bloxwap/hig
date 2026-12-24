@@ -89,3 +89,29 @@ it('dispatches the enabling cue immediately while other native players warm',asy
  await prepareSound.mock.results[0].value;expect(create).toHaveBeenCalledTimes(4);
  controller.dispose();
 });
+
+it('ignores unknown, prototype-key, and null events or preferences without throwing or rejecting across controller and adapters',async()=>{
+ const vibrate=vi.fn(()=>true);
+ const browserHaptic=createBrowserHapticAdapter({vibrate});
+ const play=vi.fn();
+ const webSound=createWebSoundAdapter(async()=>({unlock:async()=>true,play,preload:vi.fn(),dispose:vi.fn()}));
+ const nativeSound=createNativeSoundAdapter({create:()=>({play:vi.fn(),pause:vi.fn(),seekTo:async()=>{},remove:vi.fn(),volume:1})},{tick:1});
+ const nativeHaptic=createNativeHapticAdapter({selection:vi.fn(async()=>{}),impact:vi.fn(async()=>{}),notification:vi.fn(async()=>{})});
+ const controller=new FeedbackController({sound:webSound,haptics:browserHaptic,preferences:prefs});
+ expect(()=>controller.updatePreferences(null as never)).not.toThrow();
+ expect(()=>controller.updatePreferences('bad' as never)).not.toThrow();
+ expect(()=>controller.emit(null as never)).not.toThrow();
+ for(const badIntent of ['unknown','__proto__','toString','constructor']){
+  const badEvent={id:'bad',source:'btn',intent:badIntent as FeedbackEvent['intent'],origin:'pointer' as const};
+  expect(()=>controller.emit(badEvent)).not.toThrow();
+  expect(()=>browserHaptic.play(badEvent,prefs)).not.toThrow();
+  expect(()=>nativeSound.play(badEvent,prefs)).not.toThrow();
+  expect(()=>nativeHaptic.play(badEvent,prefs)).not.toThrow();
+  await expect(webSound.play(badEvent,prefs)).resolves.toBeUndefined();
+ }
+ expect(vibrate).not.toHaveBeenCalled();
+ expect(play).not.toHaveBeenCalled();
+ controller.dispose();
+ nativeSound.dispose?.();
+ nativeHaptic.dispose?.();
+});

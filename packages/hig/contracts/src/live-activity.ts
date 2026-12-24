@@ -157,7 +157,7 @@ export function liveActivityMinimalArcs(
  cy = LIVE_ACTIVITY_MINIMAL_CENTER,
  r = LIVE_ACTIVITY_MINIMAL_RADIUS,
 ): readonly string[] {
- const n = Number.isFinite(count) ? Math.max(0, Math.floor(count)) : 0;
+ const n = Number.isFinite(count) ? Math.min(LIVE_ACTIVITY_MAX_POSITIONS, Math.max(0, Math.floor(count))) : 0;
  if (n === 0) return [];
  if (n === 1) {
   const [x0, y0] = polar(cx, cy, r, -90);

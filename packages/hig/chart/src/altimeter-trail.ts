@@ -120,6 +120,7 @@ const flat=(s:TrailSegment)=>s[1]===s[3]&&s[1]===s[5]&&s[1]===s[7];
  * pieces to the other of the two spaces and leaves the tiles already drawn where they are.
  */
 export function trailTiles({tile,pixel,lookahead=2000,reserve=500}:TrailOptions){
+ const validOptions=Number.isFinite(tile)&&tile>0&&Number.isFinite(pixel)&&pixel>0;
  const tileMs=tile*1000/ALTIMETER_FLOW_PX,overlapMs=OVERLAP*1000/ALTIMETER_FLOW_PX;
  const floor=(value:number)=>Math.floor(value*pixel+1e-6)/pixel,ceil=(value:number)=>Math.ceil(value*pixel-1e-6)/pixel;
  // The tween states since the last piece of history was cut, the first of them in effect at `settledUntil`.
@@ -165,7 +166,7 @@ export function trailTiles({tile,pixel,lookahead=2000,reserve=500}:TrailOptions)
 
  function build(now:number,viewport:TrailViewport):TrailView{
   const frame=spaces[current];
-  if(!frame||!log.length)return {tiles,live:null,area:null};
+  if(!validOptions||!frame||!log.length||!Number.isFinite(now)||!Number.isFinite(frame.spacing)||!(frame.spacing>0)||!Number.isFinite(viewport.span))return {tiles,live:null,area:null};
   // Everything up to now has happened: it joins the history, and the states that only shaped it are forgotten.
   if(now>settledUntil){
    for(const segment of liveSegments(log,settledUntil,now)){
@@ -186,11 +187,12 @@ export function trailTiles({tile,pixel,lookahead=2000,reserve=500}:TrailOptions)
   const kept=tiles.findIndex(item=>item.until+overlapMs>visibleFrom);
   if(kept!==0){tiles=kept<0?[]:tiles.slice(kept);changed=true;}
   if(!Number.isFinite(edge))edge=Math.max(visibleFrom,settled[0]?.[0]??visibleFrom);
+  edge=Math.max(edge,visibleFrom-overlapMs-tileMs);
   let fresh:TrailTile|undefined;
   for(;;){
    // A space that took over part-way through a tile starts with the whole of that tile: an overlap, never a gap.
    const index=Math.floor(trailX(frame,edge)/tile+1e-6),until=frame.t0+(index+1)*tileMs;
-   if(!(settledUntil>=until+overlapMs))break;
+   if(!(settledUntil>=until+overlapMs)||!(until>edge))break;
    if(until+overlapMs>visibleFrom){
     const begin=frame.t0+index*tileMs,parts=within(settled,begin-overlapMs,until+overlapMs);
     const drawn=patch(current,frame,parts,floor(index*tile),floor((index+1)*tile));

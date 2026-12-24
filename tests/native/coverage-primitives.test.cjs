@@ -280,6 +280,11 @@ describe('backdrop-blur-view.web.tsx', () => {
 describe('button-tint.ts & button.tsx', () => {
  it('handles invalid colors in translucent/buttonTint/halo, pressed styles, IconButton style fn, and Link/Button web+error paths', async () => {
   expect(translucent('not-a-color', 0.5)).toBeUndefined();
+  expect(translucent('#00ff3f', 2)).toBe('#00ff3fff');
+  expect(translucent('#00ff3f', -1)).toBe('#00ff3f00');
+  expect(translucent('#00ff3f', Number.NaN)).toBe('#00ff3f00');
+  expect(translucent('green', 2)).toBe('rgba(0,128,0,1)');
+  expect(translucent('green', Number.NaN)).toBe('rgba(0,128,0,0)');
   expect(buttonTint('not-a-color')).toBe('transparent');
 
   // Button halo undefined branch via unparseable market color + pressed style opacity (enabled & disabled)

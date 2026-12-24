@@ -7,8 +7,9 @@ export function addressKind(address:string):AddressKind {
  if(/^(?:bc1|tb1|bcrt1)/i.test(address))return 'bitcoin';
  return 'solana';
 }
+const verticalWidths:Readonly<Record<AddressKind,number>>={ethereum:6,bitcoin:5,solana:4};
 export function addressGrid(address:string,kind:AddressKind,orientation:AddressOrientation){
- const verticalWidth={ethereum:6,bitcoin:5,solana:4}[kind];
+ const verticalWidth=Object.hasOwn(verticalWidths,kind)?verticalWidths[kind]:verticalWidths.solana;
  const width=orientation==='horizontal'?Math.max(1,Math.ceil(address.length/2)):verticalWidth;
  const head=orientation==='vertical'&&kind==='ethereum'?6:4;
  const tail=Math.max(head,address.length-4);

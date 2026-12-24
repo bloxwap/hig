@@ -4,13 +4,16 @@ function parseOklch(input) {
   if (!m) throw new Error(`not an oklch() string: ${input}`);
   const [coords, alphaPart] = m[1].split("/").map((s) => s.trim());
   const parts = coords.split(/\s+/).map(Number);
-  if (parts.length < 3 || parts.some((n) => Number.isNaN(n))) {
+  if (parts.length < 3 || parts.some((n) => !Number.isFinite(n))) {
     throw new Error(`malformed oklch coordinates: ${input}`);
   }
   const [L, C, H] = parts;
   let alpha = 1;
   if (alphaPart != null && alphaPart !== "") {
     alpha = alphaPart.endsWith("%") ? Number(alphaPart.slice(0, -1)) / 100 : Number(alphaPart);
+    if (!Number.isFinite(alpha) || alpha < 0 || alpha > 1) {
+      throw new Error(`malformed oklch alpha: ${input}`);
+    }
   }
   return { L, C, H, alpha };
 }

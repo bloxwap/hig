@@ -104,6 +104,12 @@ describe('timings',()=>{
   const fallback={duration:500,easing:'number-flow'} as const;
   expect(resolveNumberFlowTiming({duration:-5},fallback).duration).toBe(0);expect(resolveNumberFlowTiming({duration:1e9},fallback).duration).toBe(numberFlowMaxDuration);
   expect(resolveNumberFlowTiming({duration:Number.NaN,easing:'bounce' as never},fallback)).toEqual(fallback);
+  for(const proto of ['__proto__','toString','constructor']){
+   expect(resolveNumberFlowTiming({easing:proto as never},fallback)).toEqual(fallback);
+   expect(numberFlowBezier(proto as never)).toEqual(tokens.easing.standard);
+   expect(numberFlowEasingCSS(proto as never)).toBe('cubic-bezier(0.22,1,0.36,1)');
+   expect(numberFlowEasingSamples(proto as never)).toEqual(numberFlowEasingSamples('standard'));
+  }
   expect(resolveNumberFlowTiming({easing:[2,0,0,1]},fallback).easing).toBe('number-flow');expect(resolveNumberFlowTiming({easing:[0.3,-0.4,0.6,1.4]},fallback).easing).toEqual([0.3,-0.4,0.6,1.4]);
   expect(resolveNumberFlowTimings({duration:Number.POSITIVE_INFINITY})).toEqual(resolveNumberFlowTimings({}));
  });

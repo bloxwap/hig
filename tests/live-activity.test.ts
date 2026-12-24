@@ -75,9 +75,12 @@ describe('live-activity contract', () => {
 
  it('computes evenly spaced clockwise minimal arc segments for 0..5 positions', () => {
   expect(liveActivityMinimalArcs(0)).toEqual([]);
+  expect(liveActivityMinimalArcs(-5)).toEqual([]);
   expect(liveActivityMinimalArcs(1)).toHaveLength(1);
   const five = liveActivityMinimalArcs(5);
   expect(five).toHaveLength(5);
   for (const d of five) expect(d).toMatch(/^M [\d.-]+ [\d.-]+ A 12\.5 12\.5 0 0 1 /);
+  expect(liveActivityMinimalArcs(1e8)).toHaveLength(LIVE_ACTIVITY_MAX_POSITIONS);
+  expect(liveActivityMinimalArcs(Number.POSITIVE_INFINITY)).toEqual([]);
  });
 });

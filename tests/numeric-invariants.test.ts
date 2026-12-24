@@ -7,6 +7,19 @@ it('performs decimal arithmetic without losing transaction digits',()=>{
  expect(decimalMultiply('0.1','0.2')).toBe('0.02');
  expect(decimalCompare('9007199254740993','9007199254740992')).toBe(1);
  expect(decimal('1e-9')).toBe('0.000000001');expect(decimal('.25')).toBe('0.25');
+ // Reject expanded outputs past 1000 chars upfront so every valid decimal() output round-trips safely.
+ expect(()=>decimal('1'+'0'.repeat(994)+'e100')).toThrow(RangeError);
+ const maxBound=decimal('1'+'0'.repeat(899)+'e100');
+ expect(maxBound).toHaveLength(1000);
+ expect(decimal(maxBound)).toBe(maxBound);
+ expect(decimalCompare(maxBound,'1')).toBe(1);
+ // Multiply and divide format BigInt results directly without crashing past 1000 output digits.
+ const bigProd=decimalMultiply('9'.repeat(600),'9'.repeat(600));
+ expect(bigProd).toHaveLength(1200);
+ expect(bigProd.endsWith('000001')).toBe(true);
+ expect(()=>decimalMultiply('2','3',-1)).toThrow(RangeError);
+ const bigQuot=decimalDivide('1'+'0'.repeat(950),'1e-100',18);
+ expect(bigQuot).toBe('1'+'0'.repeat(1050));
 });
 it('validates ranges and normalizes progress and pagination consistently',()=>{
  expect(()=>numericRange(0,10,0)).toThrow(RangeError);

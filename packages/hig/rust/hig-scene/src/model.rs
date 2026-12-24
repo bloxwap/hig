@@ -39,7 +39,7 @@ pub fn tick_spacing_for(price: f64) -> f64 {
     if !price.is_finite() || price <= 0.0 {
         return 0.01;
     }
-    let raw = price / 10_000.0;
+    let raw = (price / 10_000.0).max(1e-307);
     if raw >= 0.01 {
         return (raw * 100.0).ceil() / 100.0;
     }
@@ -69,13 +69,16 @@ pub fn label_decimals_for(spacing: f64, price: f64) -> u32 {
 
 /// Horizontal offset of the grid at `now_ms`, within `(-50.0, 0.0]`.
 pub fn grid_phase(now_ms: f64) -> f64 {
-    let phase = -((now_ms * ALTIMETER_FLOW_PX) / 1000.0) % ALTIMETER_FLOW_PX;
+    if !now_ms.is_finite() {
+        return 0.0;
+    }
+    let phase = -(((now_ms % 1000.0) * ALTIMETER_FLOW_PX) / 1000.0) % ALTIMETER_FLOW_PX;
     if phase == 0.0 { 0.0 } else { phase }
 }
 
 /// Cubic-bezier `(0.42, 0, 0.58, 1)` ease-in-out at normalized time `t`.
 pub fn ease_in_out(t: f64) -> f64 {
-    if t <= 0.0 {
+    if !t.is_finite() || t <= 0.0 {
         return 0.0;
     }
     if t >= 1.0 {

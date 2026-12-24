@@ -49,6 +49,12 @@ describe('toast store',()=>{
   // Only persistent notices are left, so the oldest of those goes.
   list=add(list,7,'g',{duration:Infinity},3);expect(keys(list)).toEqual([5,6,7]);
   const leaving=toastLeave(list,5);expect(toastCap(leaving,2)).toBe(leaving);expect(keys(add(leaving,8,'h',{},2))).toEqual([5,7,8]);
+  // Fractional and non-finite queue limits normalize cleanly without throwing RangeError.
+  expect(keys(toastCap(list,0.5))).toEqual([]);
+  expect(keys(toastUpsert(list,{key:9,id:9,value:'i'},1.5))).toEqual([9]);
+  expect(toastCap(list,Number.POSITIVE_INFINITY)).toBe(list);
+  expect(keys(toastCap(list,Number.NEGATIVE_INFINITY))).toEqual([]);
+  expect(toastCap(list,Number.NaN)).toBe(list);
  });
  it('keeps a pinned notice out of the stack: the newest holds the pin, an earlier one waits and comes back',()=>{
   let list=add(add(add(add([],1,'a'),2,'clock',{id:'clock',pinned:true,duration:Infinity}),3,'b'),4,'c');

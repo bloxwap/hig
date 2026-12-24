@@ -11,4 +11,7 @@ it('preserves authored semantic values, native alpha and explicit color spaces',
  expect(nativeColors.android.action).toBe('#00ff3f');
  expect(nativeColors.iosDisplayP3.action).toBe('#00ff3d');
  expect(tokens.colors.surface.srgb).toBe(sourceColors.android.card);
+ expect(()=>oklchToSrgb('oklch(0.5 0.2 180 / bad)')).toThrow(/alpha/);
+ expect(()=>oklchToSrgb('oklch(0.5 0.2 180 / 2)')).toThrow(/alpha/);
+ expect(()=>oklchToSrgb('oklch(Infinity 0.2 180)')).toThrow(/coordinates/);
 });

@@ -24,7 +24,7 @@ export const ALTIMETER_MARK_ARM=3;
 /** Price between two ladder ticks: about one basis point, rounded to whole cents or a 1/2/5 step below a cent. */
 export function tickSpacingFor(price:number):number{
  if(!Number.isFinite(price)||price<=0)return 0.01;
- const raw=price/10_000;
+ const raw=Math.max(price/10_000,1e-307);
  if(raw>=0.01)return Math.ceil(raw*100)/100;
  const magnitude=Math.pow(10,Math.floor(Math.log10(raw))),normalized=raw/magnitude;
  return (normalized<=1?1:normalized<=2?2:normalized<=5?5:10)*magnitude;
@@ -37,7 +37,8 @@ export function labelDecimalsFor(spacing:number,price:number):number{
 }
 /** Horizontal offset of the grid at `now`, within (-50, 0]: one tile left per second. */
 export function gridPhase(now:number):number{
- const phase=-((now*ALTIMETER_FLOW_PX)/1000)%ALTIMETER_FLOW_PX;
+ if(!Number.isFinite(now))return 0;
+ const phase=-(((now%1000)*ALTIMETER_FLOW_PX)/1000)%ALTIMETER_FLOW_PX;
  return phase===0?0:phase;
 }
 /** The tween's cubic-bezier(0.42, 0, 0.58, 1) at time fraction `t`. */
@@ -95,7 +96,7 @@ export function priceTween(){
 
 export type AltimeterPoint=readonly [number,number];
 export interface AltimeterPathSink{moveTo(x:number,y:number):void;lineTo(x:number,y:number):void;bezierCurveTo(c1x:number,c1y:number,c2x:number,c2y:number,x:number,y:number):void}
-const slope=(points:readonly AltimeterPoint[],i:number)=>{const dx=points[i+1][0]-points[i][0];return dx===0?0:(points[i+1][1]-points[i][1])/dx;};
+const slope=(points:readonly AltimeterPoint[],i:number)=>{const dx=points[i+1][0]-points[i][0];const s=dx===0?0:(points[i+1][1]-points[i][1])/dx;return Number.isFinite(s)?s:0;};
 /** Draws a monotone cubic (Fritsch-Carlson) through `points`, so the trail never overshoots a sampled price. */
 export function smoothTrail(points:readonly AltimeterPoint[],sink:AltimeterPathSink):void{
  const count=points.length;
@@ -109,11 +110,15 @@ export function smoothTrail(points:readonly AltimeterPoint[],sink:AltimeterPathS
  for(let i=0;i<count-1;i++){
   const hasNext=i+2<count;
   const nextDelta=hasNext?slope(points,i+1):delta;
-  tangents[i+1]=hasNext?(delta*nextDelta<=0?0:(delta+nextDelta)/2):delta;
+  tangents[i+1]=hasNext?(delta*nextDelta<=0?0:delta/2+nextDelta/2):delta;
   if(delta===0){tangents[i]=0;tangents[i+1]=0;}
   else{
-   const a=tangents[i]/delta,b=tangents[i+1]/delta,size=a*a+b*b;
-   if(size>9){const scale=3/Math.sqrt(size);tangents[i]=scale*a*delta;tangents[i+1]=scale*b*delta;}
+   const a=tangents[i]/delta,b=tangents[i+1]/delta,norm=Math.hypot(a,b);
+   if(norm>3){
+    const scale=Number.isFinite(norm)?3/norm:0;
+    tangents[i]=scale?scale*a*delta:0;
+    tangents[i+1]=scale?scale*b*delta:0;
+   }
   }
   delta=nextDelta;
  }
@@ -152,8 +157,10 @@ export function trailPoints(ticks:readonly AltimeterTick[],now:number,trailStart
 }
 /** Ladder prices from `anchor` in steps of `spacing` that cover `low` to `high`. */
 export function ladderPrices(anchor:number,spacing:number,low:number,high:number):number[]{
- if(!(spacing>0)||!Number.isFinite(anchor)||!(high>=low))return [];
- const first=Math.ceil((low-anchor)/spacing),last=Math.floor((high-anchor)/spacing),prices:number[]=[];
+ if(!Number.isFinite(spacing)||!(spacing>0)||!Number.isFinite(anchor)||!Number.isFinite(low)||!Number.isFinite(high)||!(high>=low))return [];
+ const first=Math.ceil((low-anchor)/spacing),last=Math.floor((high-anchor)/spacing);
+ if(!Number.isFinite(first)||!Number.isFinite(last))return [];
+ const prices:number[]=[];
  for(let i=first;i<=last&&prices.length<200;i++)prices.push(anchor+i*spacing);
  return prices;
 }

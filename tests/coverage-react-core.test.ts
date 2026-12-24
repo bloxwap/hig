@@ -58,12 +58,23 @@ describe('rowMeasurements reset to estimate',()=>{
 });
 
 describe('animated-number-model edge cases',()=>{
- it('serializes flatKey for primitives, undefined, null and nested objects',()=>{
+ it('serializes flatKey for primitives, undefined, null, symbols, cycles and nested objects',()=>{
   expect(flatKey(undefined)).toBe('');
   expect(flatKey(null)).toBe('onull');
   expect(flatKey(0)).toBe('n0');
   expect(flatKey(false)).toBe('bfalse');
   expect(flatKey({a:1,b:undefined,c:{d:'x'}})).toBe('{a\x01n1\x02c\x01{d\x01sx\x02\x02');
+  expect(flatKey({a:Symbol('x')})).toBe('{a\x01sSymbol(x)\x02');
+  const shared={k:1};
+  expect(flatKey({a:shared,b:shared})).toBe('{a\x01{k\x01n1\x02\x02b\x01{k\x01n1\x02\x02');
+  const cyclic:Record<string,unknown>={};
+  cyclic.self=cyclic;
+  expect(flatKey(cyclic)).toBe('{self\x01[circular]\x02');
+  // Intl errors in animatedNumberReading / createAnimatedNumberModel fall back statically without throwing.
+  expect(animatedNumberReading(42,'invalid_locale!!!')).toBe('42');
+  expect(createAnimatedNumberModel(42,'invalid_locale!!!')).toMatchObject({reading:'42',animatable:false});
+  expect(createAnimatedNumberModel(42,'en-US',{style:'currency'})).toMatchObject({reading:'42',animatable:false});
+  expect(createAnimatedNumberModel(42,'invalid_locale!!!',undefined,'$42')).toMatchObject({reading:'$42',animatable:false});
  });
 
  it('exercises format cache sameOpts transitions, percent decimalModels and cap',()=>{

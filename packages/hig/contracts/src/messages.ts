@@ -284,7 +284,14 @@ export const search = 'Search';
 export const searching = 'Searching…';
 export const noResults = 'No results';
 let rcL:string|undefined,rcF:Intl.NumberFormat|undefined;
-export const resultCount=(n:number,l:string)=>`${(rcF&&rcL===l?rcF:(rcL=l,rcF=new Intl.NumberFormat(l))).format(n)} ${n===1?'result':'results'}`;
+export const resultCount=(n:number,l:string)=>{
+ let formatted:string;
+ try{
+  const f=rcF&&rcL===l?rcF:(rcF=new Intl.NumberFormat(l),rcL=l,rcF);
+  formatted=f.format(n);
+ }catch{formatted=String(n);}
+ return `${formatted} ${n===1?'result':'results'}`;
+};
 export const back = 'Back';
 export const menuDescription = 'Available actions';
 export const choose = 'Choose';

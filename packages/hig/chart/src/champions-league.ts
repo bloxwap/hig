@@ -10,7 +10,7 @@ const names=new Map<string,string>([['Barcelona','BAR'],['Paris Saint-Germain','
 const OTHER='other';
 interface Question {question:number;name:string;description:string;namedOutcomes:number[]}
 interface Listing {outcome:number;name:string;description:string}
-const field=(description:string,key:string)=>description.split('|').find(part=>part.startsWith(`${key}:`))?.slice(key.length+1)??'';
+const field=(description:string|null|undefined,key:string)=>typeof description==='string'?description.split('|').find(part=>part.startsWith(`${key}:`))?.slice(key.length+1)??'':'';
 /** The open UEFA Champions League winner market with the earliest resolution date. */
 export function nextChampionsLeagueQuestion(questions:readonly Question[]):Question|undefined{
  return questions.filter(q=>q.name==='template:sportsTournamentWinner'&&field(q.description,'competition')==='UEFA Champions League'&&q.namedOutcomes?.length)
@@ -19,7 +19,7 @@ export function nextChampionsLeagueQuestion(questions:readonly Question[]):Quest
 /** What is left for every unlisted club once each listed club has a price: one minus their sum, never below zero. */
 export function remainder(prices:readonly (number|null)[]):number|null{
  let sum=0;
- for(const price of prices){if(price==null)return null;sum+=price;}
+ for(const price of prices){if(price==null||!Number.isFinite(price))return null;sum+=price;}
  return Math.max(0,1-sum);
 }
 /**
@@ -54,7 +54,7 @@ export const championsLeagueWinner:OutcomeFeed=(onOutcomes,onStale)=>{
     const [bid,ask]=(message.data?.levels??[]).map((side:{px?:string}[])=>Number(side?.[0]?.px)),outcome=outcomes.find(o=>o.id===message.data?.coin);
     // A one-sided book says little about the price; keep the last one.
     if(!outcome||!Number.isFinite(bid)||!(bid>0)||!Number.isFinite(ask)||!(ask>0))return;
-    outcome.price=(bid+ask)/2;arm();report();
+    outcome.price=bid/2+ask/2;arm();report();
    }catch{/* A malformed frame is skipped. */}
   };
   live.onclose=()=>{if(stopped||socket!==live)return;clearTimeout(deadline);onStale?.();reconnect=setTimeout(()=>{if(!stopped&&socket===live)listen();},5000);};

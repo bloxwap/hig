@@ -163,3 +163,15 @@ fn ffi_upload_label_atlas_rejects_oversized_and_overflowing_dimensions_without_p
 
     hig_vp_destroy(vp);
 }
+
+#[test]
+fn ffi_headless_viewport_clamps_extreme_dimensions_and_non_finite_dpr() {
+    use hig_gpu::ffi::{hig_vp_create_headless, hig_vp_destroy, hig_vp_push_price, hig_vp_resize};
+
+    let vp = hig_vp_create_headless(100, u32::MAX, f32::INFINITY, 0);
+    assert!(!vp.is_null());
+    hig_vp_push_price(vp, 100.0, 1000.0, 1);
+    hig_vp_resize(vp, u32::MAX, 0, f32::NAN);
+    hig_vp_push_price(vp, 101.0, f64::NAN, 0);
+    hig_vp_destroy(vp);
+}

@@ -24,7 +24,7 @@ export const bitcoinPrice:AltimeterFeed=(onPrice,onStale)=>{
     const sides=(message.data?.bbo??[]).map((level:{px?:string}|null)=>Number(level?.px)).filter((px:number)=>Number.isFinite(px)&&px>0);
     if(sides.length===0)return;
     attempts=0;arm();
-    onPrice(sides.reduce((sum:number,px:number)=>sum+px,0)/sides.length);
+    onPrice(sides.reduce((sum:number,px:number)=>sum+px/sides.length,0));
    }catch{/* A malformed frame is skipped; the next one carries the price. */}
   };
   current.onclose=()=>{if(stopped||socket!==current)return;clearTimeout(deadline);onStale?.();retry=setTimeout(open,Math.min(30_000,1000*2**attempts++));};

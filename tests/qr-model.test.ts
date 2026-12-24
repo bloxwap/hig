@@ -153,7 +153,14 @@ describe('QR payload packing',()=>{
   expect(()=>encodeQR('1',{version:0})).toThrow(RangeError);expect(()=>encodeQR('1',{version:41})).toThrow(RangeError);expect(()=>encodeQR('1',{version:1.5})).toThrow(RangeError);
   expect(()=>encodeQR('1',{mask:8})).toThrow(RangeError);expect(()=>encodeQR('1',{mask:-1})).toThrow(RangeError);
   expect(()=>encodeQR('abc',{mode:'numeric'})).toThrow(/numeric mode cannot hold "a"/);expect(()=>encodeQR('abc',{mode:'alphanumeric'})).toThrow(RangeError);
+  for(const badMode of ['toString','__proto__','constructor'])expect(()=>encodeQR('12345',{mode:badMode as never})).toThrow(/Unknown QR mode/);
   expect(()=>encodeQR('1',{errorCorrection:'max' as QRErrorCorrection})).toThrow(RangeError);expect(()=>encodeQR(1 as unknown as string)).toThrow(TypeError);
+  for(const badVersion of [0,-1,41,1.5,Number.POSITIVE_INFINITY,1e8,Number.NaN])expect(qrAlignmentCentres(badVersion)).toEqual([]);
+  for(const badCount of [0,-1,256,1.5,Number.NaN,Number.POSITIVE_INFINITY])expect(()=>qrErrorCorrectionCodewords(new Uint8Array([1]),badCount)).toThrow(RangeError);
+  expect(qrPenalty(new Uint8Array(0),0)).toBe(0);
+  expect(qrPenalty(new Uint8Array(441),-1)).toBe(0);
+  expect(qrPenalty(new Uint8Array(441),1.5)).toBe(0);
+  expect(qrPenalty(new Uint8Array(10),21)).toBe(0);
  });
  it('gives the same modules for the same value and options',()=>{
   expect([...encodeQR(sol,{errorCorrection:'high'}).modules]).toEqual([...encodeQR(sol,{errorCorrection:'high'}).modules]);

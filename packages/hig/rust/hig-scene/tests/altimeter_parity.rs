@@ -315,3 +315,83 @@ fn locale_number_format_matches_all_supported_locales() {
     assert_eq!(hig_scene::numeric_atlas_slot(b'S'), Some(20));
     assert_eq!(hig_scene::numeric_atlas_slot(hig_scene::EM_DASH_BYTE), Some(21));
 }
+
+#[test]
+fn fuzz_regressions_non_finite_dimensions_subnormals_overflow_and_oob_format_spec() {
+    let lookup = MonospaceGridLookup;
+    let mut dl = DrawList::with_default_capacity();
+    let mut events = Vec::new();
+
+    // Infinite / NaN viewport dimensions and NaN timestamps never panic or emit NaN geometry.
+    let mut inf_scene = AltimeterScene::new(390.0, f64::INFINITY, f32::INFINITY);
+    inf_scene.push_price(100.0, 1000.0, true);
+    inf_scene.build_frame(1016.0, &lookup, &mut dl, &mut events);
+    assert!(dl.uniforms.viewport.iter().all(|v| v.is_finite()));
+    assert!(dl.quads.iter().all(|q| q.rect.iter().all(|v| v.is_finite())));
+    assert!(dl.glyphs.iter().all(|g| g.rect.iter().all(|v| v.is_finite())));
+
+    // Huge finite viewport dimensions stay bounded and do not explode draw lists.
+    let mut huge_scene = AltimeterScene::new(390.0, 1_000_000.0, 1.0);
+    huge_scene.resize(1_000_000.0, 1_000_000.0, f32::NAN);
+    huge_scene.set_insets(f64::NAN, f64::INFINITY, Some(f64::NAN), Some(f64::INFINITY), f64::INFINITY);
+    huge_scene.push_price(100.0, 1000.0, true);
+    huge_scene.build_frame(1016.0, &lookup, &mut dl, &mut events);
+    assert!(dl.quads.len() < 2000, "ladder quads must stay bounded, got {}", dl.quads.len());
+
+    // NaN push_price / build_frame timestamps never poison uniforms or glyphs.
+    let mut nan_scene = AltimeterScene::new(390.0, 844.0, 2.0);
+    nan_scene.push_price(100.0, 1000.0, true);
+    nan_scene.build_frame(1016.0, &lookup, &mut dl, &mut events);
+    nan_scene.push_price(101.0, f64::NAN, false);
+    nan_scene.build_frame(f64::NAN, &lookup, &mut dl, &mut events);
+    assert!(dl.uniforms.viewport.iter().all(|v| v.is_finite()));
+    assert!(dl.uniforms.grid_params.iter().all(|v| v.is_finite()));
+    assert!(dl.glyphs.iter().all(|g| g.rect.iter().all(|v| v.is_finite())));
+
+    // Subnormal / tiny positive prices never underflow tick_spacing_for to 0 or poison the scene with NaN.
+    for tiny in [1e-319_f64, f64::MIN_POSITIVE, 5e-324_f64] {
+        let sp = tick_spacing_for(tiny);
+        assert!(sp.is_finite() && sp > 0.0, "expected positive finite spacing for {tiny:e}, got {sp:e}");
+    }
+    let mut tiny_scene = AltimeterScene::new(390.0, 844.0, 2.0);
+    tiny_scene.push_price(1e-319, 1000.0, true);
+    tiny_scene.build_frame(1016.0, &lookup, &mut dl, &mut events);
+    assert!(dl.quads.iter().all(|q| q.rect.iter().all(|v| v.is_finite())));
+    assert!(dl.glyphs.iter().all(|g| g.rect.iter().all(|v| v.is_finite())));
+
+    // Huge/NaN timestamps in grid_phase and NaN in ease_in_out stay finite.
+    assert!(grid_phase(f64::MAX).is_finite());
+    assert_eq!(grid_phase(f64::NAN), 0.0);
+    assert_eq!(ease_in_out(f64::NAN), 0.0);
+
+    // Out-of-bounds NumberFormatSpec lengths clamp safely instead of panicking on slice indexing.
+    let bad_spec = hig_scene::NumberFormatSpec {
+        group_sep: b',',
+        decimal_sep: b'.',
+        currency_prefix: [b'$'; 8],
+        currency_prefix_len: 20,
+        currency_suffix: [b'X'; 8],
+        currency_suffix_len: 255,
+        percent_suffix: [b'%'; 4],
+        percent_suffix_len: 10,
+    };
+    let mut buf = Vec::new();
+    hig_scene::format_usd_with(&bad_spec, 10.0, 2, false, &mut buf);
+    assert!(buf.starts_with(b"$$$$$$$$10.00XXXXXXXX"));
+    buf.clear();
+    hig_scene::format_signed_percent_with(&bad_spec, 10.0, &mut buf);
+    assert_eq!(buf.as_slice(), b"+10.00%%%%");
+
+    // Trillion-dollar figures at 8 decimals format accurately via u128 instead of saturating to u64::MAX.
+    buf.clear();
+    format_usd(1e12, 8, false, &mut buf);
+    assert_eq!(buf.as_slice(), b"$1,000,000,000,000.00000000");
+
+    // Out-of-range magnitudes beyond u128 budget emit em-dash sentinel instead of corrupting digits.
+    buf.clear();
+    format_usd(1e30, 2, false, &mut buf);
+    assert_eq!(buf.as_slice(), &[hig_scene::EM_DASH_BYTE]);
+    buf.clear();
+    hig_scene::format_signed_percent(1e30, &mut buf);
+    assert_eq!(buf.as_slice(), &[hig_scene::EM_DASH_BYTE]);
+}

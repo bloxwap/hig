@@ -31,9 +31,15 @@ const STEPS=[.01,.02,.05,.1];
  * have closed in to a third of it or less, so the ladder holds still while chances move.
  */
 export function outcomeScale(chances:readonly (number|null)[],previous?:OutcomeScale):OutcomeScale{
- const known=chances.filter((chance):chance is number=>chance!=null);
- if(known.length===0)return previous??fullScale;
- const least=Math.min(...known),most=Math.max(...known),margin=Math.max(.002,(most-least)*.1),from=Math.max(0,least-margin),to=Math.min(1,most+margin);
+ let least=Infinity,most=-Infinity;
+ for(const chance of chances){
+  if(chance!=null&&Number.isFinite(chance)){
+   if(chance<least)least=chance;
+   if(chance>most)most=chance;
+  }
+ }
+ if(least>most)return previous??fullScale;
+ const margin=Math.max(.002,(most-least)*.1),from=Math.max(0,least-margin),to=Math.min(1,most+margin);
  let step=.1,first=0,last=10;
  for(const candidate of STEPS){
   const units=Math.round(1/candidate);let low=Math.floor(from/candidate+1e-9),high=Math.ceil(to/candidate-1e-9);
@@ -45,7 +51,8 @@ export function outcomeScale(chances:readonly (number|null)[],previous?:OutcomeS
 }
 /** The ladder's ticks, from the top of the scale down. */
 export function outcomeTicks(scale:OutcomeScale=fullScale):number[]{
- const count=Math.round((scale.high-scale.low)/scale.step);
+ if(!Number.isFinite(scale.low)||!Number.isFinite(scale.high)||!Number.isFinite(scale.step)||scale.step<=0||scale.high<scale.low)return [];
+ const count=Math.min(1000,Math.round((scale.high-scale.low)/scale.step));
  return Array.from({length:count+1},(_,index)=>+(scale.high-index*scale.step).toFixed(6));
 }
 /** Vertical position of a chance: the top of the scale sits `inset` below the top and its bottom `inset` above the bottom. Chances outside the scale stay on its edge. */

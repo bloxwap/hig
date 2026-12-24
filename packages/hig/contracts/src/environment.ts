@@ -16,8 +16,11 @@ const rtlLanguages = new Set(['ar','arc','azb','bal','bqi','ckb','dv','fa','glk'
  * only in apps that lay out right to left: it reports the locale's direction, not whether the host allows RTL (#86).
  */
 export function localeDirection(locale: HostLocale | null | undefined): Direction | undefined {
- if (locale == null) return undefined;
- if (typeof locale === 'object') { if (locale.textDirection === 'rtl' || locale.textDirection === 'ltr') return locale.textDirection; return localeDirection(locale.languageTag); }
+ if (locale != null && typeof locale === 'object') {
+  if (locale.textDirection === 'rtl' || locale.textDirection === 'ltr') return locale.textDirection;
+  locale = locale.languageTag;
+ }
+ if (typeof locale !== 'string') return undefined;
  const [language = '', ...rest] = locale.trim().toLowerCase().split(/[-_#]+/);
  if (!/^[a-z]{2,3}$/.test(language) || language === 'und') return undefined;
  // The script precedes any singleton extension (`-u-nu-arab` names Arabic digits, not Arabic script).

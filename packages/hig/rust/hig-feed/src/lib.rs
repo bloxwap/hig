@@ -173,12 +173,23 @@ pub fn compute_top_prices(
 
     match (bid_px, ask_px) {
         (Some(bid), Some(ask)) => {
-            let mid = (bid + ask) * 0.5;
+            let mid = bid * 0.5 + ask * 0.5;
+            if !mid.is_finite() {
+                return None;
+            }
             let bsz = bid_sz.unwrap_or(0.0);
             let asz = ask_sz.unwrap_or(0.0);
-            let denom = bsz + asz;
-            let micro = if denom > 0.0 && ask >= bid {
-                (bid * asz + ask * bsz) / denom
+            let max_sz = bsz.max(asz);
+            let micro = if max_sz > 0.0 && ask >= bid {
+                let wb = bsz / max_sz;
+                let wa = asz / max_sz;
+                let w_sum = wb + wa;
+                let candidate = bid + (ask - bid) * (wb / w_sum);
+                if candidate.is_finite() {
+                    candidate
+                } else {
+                    mid
+                }
             } else {
                 mid
             };
@@ -1174,6 +1185,17 @@ mod tests {
         assert_eq!(ask, 101.0);
         assert_eq!(bid_sz, 3.0);
         assert_eq!(ask_sz, 1.0);
+
+        // Extreme finite prices and sizes never overflow midpoint or microprice to Inf/NaN.
+        let (mid1, micro1, ..) =
+            compute_top_prices(Some(&lvl("1e308", "1e308")), Some(&lvl("1e308", "1e308"))).unwrap();
+        assert!(mid1.is_finite() && (mid1 - 1e308).abs() / 1e308 < 1e-12);
+        assert!(micro1.is_finite() && (micro1 - 1e308).abs() / 1e308 < 1e-12);
+
+        let (mid2, micro2, ..) =
+            compute_top_prices(Some(&lvl("1e200", "1e200")), Some(&lvl("1e200", "1e200"))).unwrap();
+        assert!(mid2.is_finite() && (mid2 - 1e200).abs() / 1e200 < 1e-12);
+        assert!(micro2.is_finite() && (micro2 - 1e200).abs() / 1e200 < 1e-12);
     }
 
     #[test]

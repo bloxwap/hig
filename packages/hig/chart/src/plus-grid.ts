@@ -18,14 +18,16 @@ function gridMarks(sink:Path2D|CanvasRenderingContext2D,width:number,height:numb
 }
 /** Cache an extra column so scrolling the grid never exposes an empty edge. */
 export function drawPlusGrid(ctx:CanvasRenderingContext2D,width:number,height:number,phase:number,color:string,rows?:readonly number[]):void{
+ if(!Number.isFinite(width)||!Number.isFinite(height)||!Number.isFinite(phase)||width<=0||height<=0)return;
+ const shift=phase%ALTIMETER_FLOW_PX;
  ctx.lineCap='round';ctx.strokeStyle=color;ctx.lineWidth=1;
  if(typeof Path2D==='undefined'){
-  ctx.beginPath();gridMarks(ctx,width,height,phase,rows);ctx.stroke();return;
+  ctx.beginPath();gridMarks(ctx,width,height,shift,rows);ctx.stroke();return;
  }
  let tile=tiles.get(ctx);
  if(!tile||tile.width!==width||tile.height!==height||tile.rows?.length!==rows?.length||rows?.some((y,i)=>tile?.rows?.[i]!==y)){
   const path=new Path2D();gridMarks(path,width+ALTIMETER_FLOW_PX,height,0,rows);
   tile={width,height,rows,path};tiles.set(ctx,tile);
  }
- ctx.save();ctx.translate(phase,0);ctx.stroke(tile.path);ctx.restore();
+ ctx.save();ctx.translate(shift,0);ctx.stroke(tile.path);ctx.restore();
 }

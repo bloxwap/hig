@@ -15,18 +15,20 @@ type Fade={ctx:CanvasRenderingContext2D;start:number;end:number;color:string;cle
 const fades=new WeakMap<readonly AltimeterTick[],Fade>();
 
 export function trailFade(ctx:CanvasRenderingContext2D,ticks:readonly AltimeterTick[],start:number,end:number,color:string,scroll=0){
+ const safeStart=Number.isFinite(start)?start:0,safeEnd=Number.isFinite(end)?end:safeStart;
+ const safeScroll=Number.isFinite(scroll)?scroll:0;
  let fade=fades.get(ticks);
- if(!fade||fade.ctx!==ctx||fade.start!==start||fade.end!==end||fade.color!==color){
+ if(!fade||fade.ctx!==ctx||fade.start!==safeStart||fade.end!==safeEnd||fade.color!==color){
   // Moving this gradient by one step changes its opacity by at most one 8-bit alpha level.
-  const span=Math.max(1,(end-start)/255);
+  const span=Math.max(1,(safeEnd-safeStart)/255);
   const step=Math.max(1,2**Math.floor(Math.log2(span)));
   const clear=/^#[0-9a-f]{6}$/i.test(color)?color+'00':'transparent';
-  fade={ctx,start,end,color,clear,step,gradients:new Map()};fades.set(ticks,fade);
+  fade={ctx,start:safeStart,end:safeEnd,color,clear,step,gradients:new Map()};fades.set(ticks,fade);
  }
- const offset=Math.round(scroll/fade.step)*fade.step;
+ const offset=Math.round(safeScroll/fade.step)*fade.step;
  let gradient=fade.gradients.get(offset);
  if(!gradient){
-  gradient=ctx.createLinearGradient(start-offset,0,end-offset,0);
+  gradient=ctx.createLinearGradient(safeStart-offset,0,safeEnd-offset,0);
   gradient.addColorStop(0,fade.clear);
   gradient.addColorStop(1,color);
   if(fade.gradients.size>=64)fade.gradients.clear();
