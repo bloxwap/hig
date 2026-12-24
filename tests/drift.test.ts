@@ -1,10 +1,13 @@
-import {it,expect} from 'vitest';
-import {mkdtempSync,mkdirSync,writeFileSync,readFileSync} from 'node:fs';
+import {afterEach,it,expect} from 'vitest';
+import {mkdtempSync,mkdirSync,rmSync,writeFileSync,readFileSync} from 'node:fs';
 import {join,resolve} from 'node:path';
 import {tmpdir} from 'node:os';
 import {spawnSync} from 'node:child_process';
 // @ts-expect-error Executable anti-drift gate (plain ESM, no types).
 import {driftViolations,validateExceptions,scan} from '../scripts/drift.mjs';
+
+const tempDirs:string[]=[];
+afterEach(()=>{while(tempDirs.length)rmSync(tempDirs.pop()!,{recursive:true,force:true});});
 
 const now=new Date('2026-10-15T00:00:00Z');
 const rulesOf=(found:{rule:string}[])=>found.map(v=>v.rule).sort();
@@ -44,6 +47,7 @@ it('exceptions need owner, reason, a known rule and a bounded expiry; prefix exc
 
 it('scans a consumer root: font binaries, expired and unused exceptions, and the CLI exits non-zero',()=>{
   const root=mkdtempSync(join(tmpdir(),'hig-drift-consumer-'));
+  tempDirs.push(root);
   mkdirSync(join(root,'apps/docs/fonts'),{recursive:true});mkdirSync(join(root,'apps/docs/app'),{recursive:true});
   writeFileSync(join(root,'apps/docs/fonts/BloxwapSans-Bold.ttf'),'binary');
   writeFileSync(join(root,'apps/docs/app/page.tsx'),"export const ok='uses @bloxwap/hig/react';");

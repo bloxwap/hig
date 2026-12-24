@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import http from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 type EnsurePrebuiltFn = (opts?: {
   platform?: 'ios' | 'android' | 'all';
@@ -52,9 +52,22 @@ function buildTestArchive(dir: string) {
 }
 
 describe('viewport ensure-prebuilt', () => {
+  const envKeys = ['HIG_VIEWPORT_SKIP_DOWNLOAD', 'HIG_VIEWPORT_PREBUILT_DIR'] as const;
+  let savedEnv: Partial<Record<(typeof envKeys)[number], string | undefined>> = {};
+
+  beforeEach(() => {
+    savedEnv = {};
+    for (const key of envKeys) {
+      savedEnv[key] = process.env[key];
+      delete process.env[key];
+    }
+  });
+
   afterEach(() => {
-    delete process.env.HIG_VIEWPORT_SKIP_DOWNLOAD;
-    delete process.env.HIG_VIEWPORT_PREBUILT_DIR;
+    for (const key of envKeys) {
+      if (savedEnv[key] === undefined) delete process.env[key];
+      else process.env[key] = savedEnv[key];
+    }
     while (tempDirs.length) {
       rmSync(tempDirs.pop()!, { recursive: true, force: true });
     }
@@ -114,6 +127,7 @@ describe('viewport ensure-prebuilt', () => {
         files['android/arm64-v8a/libhig_gpu.a'],
       );
     } finally {
+      server.closeAllConnections?.();
       await new Promise<void>((resolve) => server.close(() => resolve()));
     }
   });
@@ -151,6 +165,7 @@ describe('viewport ensure-prebuilt', () => {
       ).rejects.toThrow(/SHA-256 mismatch/);
       expect(existsSync(path.join(vp, 'android/prebuilt/arm64-v8a/libhig_gpu.a'))).toBe(false);
     } finally {
+      server.closeAllConnections?.();
       await new Promise<void>((resolve) => server.close(() => resolve()));
     }
   });

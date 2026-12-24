@@ -94,8 +94,8 @@ fn ffi_feed_concurrent_calls_and_destroy_never_uaf() {
         hig_feed_on_network_change, hig_vp_bind_feed, hig_vp_create_headless, hig_vp_destroy,
     };
     use std::ffi::CString;
-    use std::sync::atomic::{AtomicBool, Ordering};
-    use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+    use std::sync::{Arc, Barrier};
     use std::thread;
 
     // Invalid remote cleartext URL must be rejected at FFI boundary.
@@ -113,27 +113,39 @@ fn ffi_feed_concurrent_calls_and_destroy_never_uaf() {
     let vp_addr = vp as usize;
 
     let stop = Arc::new(AtomicBool::new(false));
+    let calls = Arc::new(AtomicUsize::new(0));
+    let ready = Arc::new(Barrier::new(5));
     let mut handles = Vec::new();
     for _ in 0..4 {
         let stop_flag = Arc::clone(&stop);
+        let calls_counter = Arc::clone(&calls);
+        let ready_barrier = Arc::clone(&ready);
         handles.push(thread::spawn(move || {
             let coin = CString::new("BTC").unwrap();
             let feed_ptr = feed_addr as *mut hig_gpu::ffi::HigFeed;
             let vp_ptr = vp_addr as *mut hig_gpu::ffi::HigViewport;
+            ready_barrier.wait();
             while !stop_flag.load(Ordering::Relaxed) {
                 hig_feed_on_network_change(feed_ptr);
                 let _ = hig_feed_get_mid(feed_ptr, coin.as_ptr());
                 let _ = hig_feed_connection_state(feed_ptr);
                 hig_vp_bind_feed(vp_ptr, feed_ptr);
+                calls_counter.fetch_add(1, Ordering::Relaxed);
             }
         }));
     }
 
-    thread::sleep(std::time::Duration::from_millis(20));
+    ready.wait();
+    while calls.load(Ordering::Relaxed) < 64 {
+        thread::yield_now();
+    }
     hig_feed_destroy(feed);
     // Double destroy and post-destroy queries must be safe no-ops.
     hig_feed_destroy(feed);
-    thread::sleep(std::time::Duration::from_millis(20));
+    let after_destroy = calls.load(Ordering::Relaxed);
+    while calls.load(Ordering::Relaxed).saturating_sub(after_destroy) < 64 {
+        thread::yield_now();
+    }
     stop.store(true, Ordering::Relaxed);
     for h in handles {
         h.join().unwrap();

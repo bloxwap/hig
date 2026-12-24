@@ -1,5 +1,5 @@
-import {it,expect} from 'vitest';
-import {mkdtempSync,mkdirSync,writeFileSync,readFileSync,readdirSync} from 'node:fs';
+import {afterEach,it,expect} from 'vitest';
+import {mkdtempSync,mkdirSync,rmSync,writeFileSync,readFileSync,readdirSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {spawnSync} from 'node:child_process';
 import {join,resolve} from 'node:path';
@@ -10,12 +10,15 @@ import {driftViolations} from '../scripts/drift.mjs';
 import * as swapBlockModule from '../packages/hig/react/src/blocks/swap-block';
 import * as pickersModule from '../packages/hig/react/src/blocks/pickers';
 import * as blocksAggregateModule from '../packages/hig/react/src/blocks';
-it('fails invalid package exports',()=>{const directory=mkdtempSync(join(tmpdir(),'hig-invalid-export-'));writeFileSync(join(directory,'package.json'),JSON.stringify({name:'invalid',exports:{'.':'./missing.js'}}));expect(()=>checkExports(directory)).toThrow('Invalid export');});
+const tempDirs:string[]=[];
+const makeTempDir=(prefix:string)=>{const dir=mkdtempSync(join(tmpdir(),prefix));tempDirs.push(dir);return dir;};
+afterEach(()=>{while(tempDirs.length)rmSync(tempDirs.pop()!,{recursive:true,force:true});});
+it('fails invalid package exports',()=>{const directory=makeTempDir('hig-invalid-export-');writeFileSync(join(directory,'package.json'),JSON.stringify({name:'invalid',exports:{'.':'./missing.js'}}));expect(()=>checkExports(directory)).toThrow('Invalid export');});
 it('fails a deliberate budget regression',()=>{expect(()=>assertBudget('button',101,100)).toThrow('Budget regression');expect(()=>assertBudget('button',100,100)).not.toThrow();});
-it('fails cross-platform imports instead of silently skipping native checks',()=>{const directory=mkdtempSync(join(tmpdir(),'hig-invalid-platform-'));mkdirSync(join(directory,'dist'));writeFileSync(join(directory,'dist','button.js'),"import {View} from 'react-native';");expect(()=>checkPlatformImports(directory,'web')).toThrow('Invalid web platform import');});
+it('fails cross-platform imports instead of silently skipping native checks',()=>{const directory=makeTempDir('hig-invalid-platform-');mkdirSync(join(directory,'dist'));writeFileSync(join(directory,'dist','button.js'),"import {View} from 'react-native';");expect(()=>checkPlatformImports(directory,'web')).toThrow('Invalid web platform import');});
 it('rejects copied tokens/obsolete imports and expired exceptions',()=>{const copied="import { Button } from '@workspace/ui/button'; const green='#00ff3f';";expect(driftViolations(copied,'surface.tsx',[])).toHaveLength(2);expect(driftViolations(copied,'surface.tsx',[{path:'surface.tsx',rule:'copied-palette',owner:'maintainer',reason:'approved',expires:'2000-01-01'}])).toHaveLength(2);});
-it('a deliberately stale generated token artifact fails the real anti-drift command',()=>{const directory=mkdtempSync(join(tmpdir(),'hig-stale-token-'));mkdirSync(join(directory,'packages/hig/tokens'),{recursive:true});writeFileSync(join(directory,'packages/hig/tokens/source.json'),readFileSync('packages/hig/tokens/source.json'));writeFileSync(join(directory,'packages/hig/tokens/upstream-palette.json'),readFileSync('packages/hig/tokens/upstream-palette.json'));const generator=resolve('scripts/generate.mjs');expect(spawnSync(process.execPath,[generator],{cwd:directory}).status).toBe(0);writeFileSync(join(directory,'packages/hig/tokens/generated/tokens.css'),'stale');const check=spawnSync(process.execPath,[resolve('scripts/check-drift.mjs')],{cwd:directory,encoding:'utf8'});expect(check.status).not.toBe(0);expect(check.stderr).toContain('Stale generated artifact');});
-it('a stale radius/type/motion/density role fails the real anti-drift command (#66)',()=>{const directory=mkdtempSync(join(tmpdir(),'hig-stale-role-'));mkdirSync(join(directory,'packages/hig/tokens'),{recursive:true});writeFileSync(join(directory,'packages/hig/tokens/source.json'),readFileSync('packages/hig/tokens/source.json'));writeFileSync(join(directory,'packages/hig/tokens/upstream-palette.json'),readFileSync('packages/hig/tokens/upstream-palette.json'));const generator=resolve('scripts/generate.mjs');expect(spawnSync(process.execPath,[generator],{cwd:directory}).status).toBe(0);const css=join(directory,'packages/hig/tokens/generated/tokens.css');writeFileSync(css,readFileSync(css,'utf8').replace('--hig-motion-duration-fast: 180ms;','--hig-motion-duration-fast: 200ms;'));const check=spawnSync(process.execPath,[resolve('scripts/check-drift.mjs')],{cwd:directory,encoding:'utf8'});expect(check.status).not.toBe(0);expect(check.stderr).toContain('Stale generated artifact');});
+it('a deliberately stale generated token artifact fails the real anti-drift command',()=>{const directory=makeTempDir('hig-stale-token-');mkdirSync(join(directory,'packages/hig/tokens'),{recursive:true});writeFileSync(join(directory,'packages/hig/tokens/source.json'),readFileSync('packages/hig/tokens/source.json'));writeFileSync(join(directory,'packages/hig/tokens/upstream-palette.json'),readFileSync('packages/hig/tokens/upstream-palette.json'));const generator=resolve('scripts/generate.mjs');expect(spawnSync(process.execPath,[generator],{cwd:directory}).status).toBe(0);writeFileSync(join(directory,'packages/hig/tokens/generated/tokens.css'),'stale');const check=spawnSync(process.execPath,[resolve('scripts/check-drift.mjs')],{cwd:directory,encoding:'utf8'});expect(check.status).not.toBe(0);expect(check.stderr).toContain('Stale generated artifact');});
+it('a stale radius/type/motion/density role fails the real anti-drift command (#66)',()=>{const directory=makeTempDir('hig-stale-role-');mkdirSync(join(directory,'packages/hig/tokens'),{recursive:true});writeFileSync(join(directory,'packages/hig/tokens/source.json'),readFileSync('packages/hig/tokens/source.json'));writeFileSync(join(directory,'packages/hig/tokens/upstream-palette.json'),readFileSync('packages/hig/tokens/upstream-palette.json'));const generator=resolve('scripts/generate.mjs');expect(spawnSync(process.execPath,[generator],{cwd:directory}).status).toBe(0);const css=join(directory,'packages/hig/tokens/generated/tokens.css');writeFileSync(css,readFileSync(css,'utf8').replace('--hig-motion-duration-fast: 180ms;','--hig-motion-duration-fast: 200ms;'));const check=spawnSync(process.execPath,[resolve('scripts/check-drift.mjs')],{cwd:directory,encoding:'utf8'});expect(check.status).not.toBe(0);expect(check.stderr).toContain('Stale generated artifact');});
 it('@bloxwap/hig names @bloxwap/chart only as a required peer and has no ./react/chart entry (#96)',()=>{
  const pkg=JSON.parse(readFileSync('packages/hig/package.json','utf8'));
  expect(pkg.name).toBe('@bloxwap/hig');expect(pkg.version).toBe(JSON.parse(readFileSync('package.json','utf8')).version);
@@ -26,7 +29,7 @@ it('@bloxwap/hig names @bloxwap/chart only as a required peer and has no ./react
 });
 
 it('the chart boundary gate rejects an optional or missing @bloxwap/chart peer and chart imports outside ./chart',()=>{
- const fixture=(manifest:object)=>{const root=mkdtempSync(join(tmpdir(),'hig-chart-boundary-'));writeFileSync(join(root,'package.json'),JSON.stringify({name:'@bloxwap/hig',...manifest}));return root;};
+ const fixture=(manifest:object)=>{const root=makeTempDir('hig-chart-boundary-');writeFileSync(join(root,'package.json'),JSON.stringify({name:'@bloxwap/hig',...manifest}));return root;};
  const required={peerDependencies:{'@bloxwap/chart':'^0.3.0'}};
  expect(()=>checkChartBoundary(fixture(required))).not.toThrow();
  expect(()=>checkChartBoundary(fixture({}))).toThrow('required peer only');
@@ -53,7 +56,7 @@ it('publishes each renamed block under its one name and path: the superseded nam
  expect(sources.filter(file=>readFileSync(file,'utf8').includes('@deprecated'))).toEqual([]);
 });
 it('rejects a renderer that imports the contracts index instead of the contract module it needs',()=>{
- const fixture=(source:string)=>{const root=mkdtempSync(join(tmpdir(),'hig-contract-import-'));mkdirSync(join(root,'native/dist'),{recursive:true});writeFileSync(join(root,'native/dist/button.js'),source);return root;};
+ const fixture=(source:string)=>{const root=makeTempDir('hig-contract-import-');mkdirSync(join(root,'native/dist'),{recursive:true});writeFileSync(join(root,'native/dist/button.js'),source);return root;};
  expect(()=>checkContractImports(fixture("import {formatNumber} from '@bloxwap/hig/contracts/format';"))).not.toThrow();
  expect(()=>checkContractImports(fixture("import {formatNumber} from '@bloxwap/hig/contracts';"))).toThrow('imports the @bloxwap/hig/contracts index');
  // The index itself stays whole for hosts: every module it gathers is also an entry of its own.

@@ -3,9 +3,9 @@ import os from 'node:os';
 import {configDefaults,defineConfig} from 'vitest/config';
 
 const cores=os.availableParallelism?.()??os.cpus().length;
-// Local runs use cores - 1; shared CI minis can cap this with VITEST_MAX_WORKERS.
+// Cap default workers so parallel CI/local runs do not thrash jsdom; VITEST_MAX_WORKERS overrides explicitly.
 const maxWorkers=process.env.VITEST_MAX_WORKERS===undefined
- ?Math.max(2,cores-1)
+ ?Math.min(8,Math.max(2,cores-1))
  :Number(process.env.VITEST_MAX_WORKERS);
 if(!Number.isSafeInteger(maxWorkers)||maxWorkers<1){
  throw new Error('VITEST_MAX_WORKERS must be a positive integer');
@@ -18,6 +18,7 @@ if(process.env.HIG_TEST_DOCS_DIST===undefined&&process.argv.some(arg=>arg.includ
 export default defineConfig({
  test:{
   maxWorkers,
+  testTimeout:15_000,
   coverage:{
    provider:'v8',
    include:['packages/hig/{contracts,tokens,react,chart,feedback}/src/**/*.{ts,tsx}'],

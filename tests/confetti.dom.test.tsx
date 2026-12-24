@@ -19,15 +19,24 @@ const getContext=vi.fn<(kind:string,settings?:{colorSpace?:string})=>unknown>(()
 const step=(time:number)=>{const pending=[...frames.values()];frames.clear();for(const callback of pending)callback(time);};
 const canvases=()=>[...document.querySelectorAll<HTMLCanvasElement>('canvas[data-hig-confetti]')];
 const settled=async(promise:Promise<void>)=>{let done=false;void promise.then(()=>{done=true;});await Promise.resolve();await Promise.resolve();return done;};
+const seeded=(seed:number)=>()=>{seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296;};
+const restore:(()=>void)[]=[];
+function setProp(target:object,key:PropertyKey,value:unknown){
+ const had=Object.prototype.hasOwnProperty.call(target,key);
+ const desc=Object.getOwnPropertyDescriptor(target,key);
+ Object.defineProperty(target,key,{configurable:true,writable:true,value});
+ restore.push(()=>{if(had&&desc)Object.defineProperty(target,key,desc);else delete (target as Record<PropertyKey,unknown>)[key];});
+}
 beforeEach(()=>{
  painted=fakeContext();frames=new Map();nextFrame=1;queries={};getContext.mockClear();getContext.mockImplementation(()=>painted.context);
+ vi.spyOn(Math,'random').mockImplementation(seeded(1));
  vi.spyOn(HTMLCanvasElement.prototype,'getContext').mockImplementation(getContext as never);
  vi.stubGlobal('requestAnimationFrame',(callback:FrameRequestCallback)=>{frames.set(nextFrame,callback);return nextFrame++;});
  vi.stubGlobal('cancelAnimationFrame',(id:number)=>{frames.delete(id);});
  vi.stubGlobal('matchMedia',(query:string)=>({matches:Object.entries(queries).some(([key,value])=>value&&query.includes(key)),media:query,addEventListener(){},removeEventListener(){}}));
- Object.defineProperty(window,'devicePixelRatio',{value:2,configurable:true});
+ setProp(window,'devicePixelRatio',2);
 });
-afterEach(()=>{confetti.reset();cleanup();vi.unstubAllGlobals();vi.restoreAllMocks();});
+afterEach(()=>{confetti.reset();cleanup();for(const undo of restore.splice(0).reverse())undo();vi.unstubAllGlobals();vi.restoreAllMocks();});
 describe('confetti on web',()=>{
  it('draws on one full-viewport canvas that takes no pointer events, is hidden from assistive technology and is sized for the device pixel ratio',()=>{
   void confetti({particleCount:10,colors:['red']});void confetti({particleCount:5,colors:['blue'],zIndex:7});
@@ -166,7 +175,7 @@ describe('confetti on web',()=>{
  it('measures again after the window is resized, not on every frame',()=>{
   void confetti({particleCount:1});step(0);step(16);step(32);
   expect(painted.calls.filter(([name])=>name==='setTransform')).toHaveLength(1);
-  Object.defineProperty(window,'devicePixelRatio',{value:3,configurable:true});window.dispatchEvent(new Event('resize'));step(48);
+  setProp(window,'devicePixelRatio',3);window.dispatchEvent(new Event('resize'));step(48);
   expect(painted.calls.filter(([name])=>name==='setTransform').at(-1)).toEqual(['setTransform',3,0,0,3,0,0]);expect(canvases()[0].width).toBe(window.innerWidth*3);
  });
  it('starts each piece at the origin and draws a square as canvas-confetti\'s four-point outline',()=>{

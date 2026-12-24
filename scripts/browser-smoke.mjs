@@ -29,8 +29,10 @@ if(stage==='m3'||stage==='m5'){
  assert.equal(await page.evaluate(()=>performance.getEntriesByType('resource').some(r=>r.name.includes('bloxwap_sfx'))),false);
  await page.getByRole('switch',{name:'Sound',exact:true}).check();
  await page.getByRole('button',{name:'Review order',exact:true}).click();
+ await expect(page.getByRole('dialog')).toBeVisible();
  await page.keyboard.press('Escape');
- await page.waitForTimeout(300);
+ await expect(page.getByRole('dialog')).toHaveCount(0);
+ await page.waitForFunction(()=>JSON.parse(localStorage.getItem('bloxwap.hig.feedback.v1')??'{}').sound===true);
  assert.equal(await page.getByRole('switch',{name:'Sound',exact:true}).isChecked(),true);
  await page.reload({waitUntil:'networkidle'});
  await page.getByRole('switch',{name:'Sound',exact:true}).waitFor();

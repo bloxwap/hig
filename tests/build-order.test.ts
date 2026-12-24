@@ -1,5 +1,5 @@
-import {it,expect} from 'vitest';
-import {cpSync,mkdtempSync,mkdirSync,readdirSync,rmSync,symlinkSync,writeFileSync} from 'node:fs';
+import {afterEach,it,expect} from 'vitest';
+import {copyFileSync,cpSync,mkdtempSync,mkdirSync,readdirSync,rmSync,symlinkSync,writeFileSync} from 'node:fs';
 import {join,resolve} from 'node:path';
 import {tmpdir} from 'node:os';
 import {spawnSync} from 'node:child_process';
@@ -7,8 +7,23 @@ import {spawnSync} from 'node:child_process';
 import {buildOrder,entryGraph,higEntries,orderViolations} from '../scripts/build-order.mjs';
 
 const tsconfigDirs=readdirSync('packages/hig',{withFileTypes:true}).filter(d=>d.isDirectory()&&readdirSync(join('packages/hig',d.name)).includes('tsconfig.json')).map(d=>d.name).sort();
-// Copies packages/hig sources (no dist) into a scratch root that higEntries/entryGraph can scan.
-const scratch=()=>{const root=mkdtempSync(join(tmpdir(),'hig-build-order-'));cpSync('packages/hig',join(root,'packages/hig'),{recursive:true,filter:src=>!/[/\\](dist|build|target|prebuilt|pkg|node_modules|fonts|assets)$/.test(src)});return root;};
+const realGraph:Record<string,string[]>=entryGraph();
+const tempDirs:string[]=[];
+afterEach(()=>{while(tempDirs.length)rmSync(tempDirs.pop()!,{recursive:true,force:true});});
+// Builds a minimal scratch root mirroring packages/hig/package.json, entry tsconfig.json files, and real cross-entry imports.
+const scratch=()=>{
+  const root=mkdtempSync(join(tmpdir(),'hig-build-order-'));
+  tempDirs.push(root);
+  mkdirSync(join(root,'packages/hig'),{recursive:true});
+  copyFileSync('packages/hig/package.json',join(root,'packages/hig/package.json'));
+  for(const dir of tsconfigDirs){
+    mkdirSync(join(root,'packages/hig',dir,'src'),{recursive:true});
+    copyFileSync(join('packages/hig',dir,'tsconfig.json'),join(root,'packages/hig',dir,'tsconfig.json'));
+    const imports=(realGraph[dir]??[]).map(dep=>`import '@bloxwap/hig/${dep}';\n`).join('');
+    writeFileSync(join(root,'packages/hig',dir,'src/index.ts'),imports);
+  }
+  return root;
+};
 
 it('the build covers every packages/hig/*/tsconfig.json in a valid dependency order (#182)',()=>{
   const graph=entryGraph();const order=buildOrder(graph);
@@ -21,9 +36,9 @@ it('the build covers every packages/hig/*/tsconfig.json in a valid dependency or
   expect(graph.native).toEqual(expect.arrayContaining(['contracts','tokens']));
 });
 it('moving react after chart, or dropping an entry, is rejected',()=>{
-  const graph=entryGraph();const order=buildOrder(graph).filter((e:string)=>e!=='react');
-  expect(orderViolations([...order,'react'],graph)).toContain('chart is built before react, which it imports');
-  expect(orderViolations(order,graph)).toContain('react is never built');
+  const order=buildOrder(realGraph).filter((e:string)=>e!=='react');
+  expect(orderViolations([...order,'react'],realGraph)).toContain('chart is built before react, which it imports');
+  expect(orderViolations(order,realGraph)).toContain('react is never built');
 });
 it('import cycles, including self-imports, fail the derivation',()=>{
   expect(()=>buildOrder({contracts:['feedback'],feedback:['contracts']})).toThrow('HIG entry import cycle: contracts -> feedback -> contracts');

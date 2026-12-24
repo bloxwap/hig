@@ -32,16 +32,36 @@ it('stops only the previous native cue and survives a rejected or throwing seek'
  await sound.preload();sound.play(event,prefs);sound.play({...event,intent:'toggle'},prefs);await Promise.resolve();
  expect(players[1].play).toHaveBeenCalledOnce();expect(players[2].play).toHaveBeenCalledOnce();expect(players[1].pause).toHaveBeenCalledOnce();expect(players[3].pause).not.toHaveBeenCalled();
 });
-it('keeps native dispatch p95 within one 16 ms frame while bridge round trips are slow',async()=>{
- // Simulated bridge: configure and seek resolve only after simulator/emulator-like delays (#70 measured 47–595 ms p95 when awaited).
- const bridge=(ms:number)=>()=>new Promise<void>(r=>setTimeout(r,ms));const timings:number[]=[];let started=0;
- const sound=createNativeSoundAdapter({configure:bridge(60),create:()=>({play:()=>{timings.push(performance.now()-started);},pause:vi.fn(),seekTo:bridge(40),remove:vi.fn(),volume:1})},{tick:1,toggle:2,success:3,error:4});
- await sound.preload();let clock=0;const controller=new FeedbackController({preferences:prefs,sound,now:()=>clock+=1000});const intents=['activate','toggle','success','error'] as const;
- for(let i=0;i<400;i++){started=performance.now();controller.emit({id:`latency-${i}`,source:'latency',intent:intents[i%4],origin:'native'});}
- expect(timings).toHaveLength(400);
- const sorted=[...timings].sort((a,b)=>a-b);const p95=sorted[Math.ceil(sorted.length*.95)-1];
- console.info(`native sound dispatch: n=${sorted.length} p50=${sorted[Math.floor(sorted.length/2)].toFixed(3)}ms p95=${p95.toFixed(3)}ms`);
- expect(p95).toBeLessThan(16);controller.dispose();
+it('dispatches cached native cues synchronously while bridge round trips remain pending',async()=>{
+ // Simulated slow bridge: configure and seek stay pending until explicitly resolved (#70 measured 47–595 ms p95 when awaited).
+ let finishConfigure!:()=>void;
+ const pendingSeeks:(()=>void)[]=[];
+ let inEmit=false,syncPlays=0;
+ const sound=createNativeSoundAdapter({
+  configure:()=>new Promise<void>(r=>{finishConfigure=r;}),
+  create:()=>({
+   play:()=>{if(inEmit)syncPlays++;},
+   pause:vi.fn(),
+   seekTo:()=>new Promise<void>(r=>{pendingSeeks.push(r);}),
+   remove:vi.fn(),
+   volume:1,
+  }),
+ },{tick:1,toggle:2,success:3,error:4});
+ const preloading=sound.preload();
+ finishConfigure();
+ await preloading;
+ let clock=0;
+ const controller=new FeedbackController({preferences:prefs,sound,now:()=>clock+=1000});
+ const intents=['activate','toggle','success','error'] as const;
+ for(let i=0;i<400;i++){
+  inEmit=true;
+  controller.emit({id:`latency-${i}`,source:'latency',intent:intents[i%4],origin:'native'});
+  inEmit=false;
+ }
+ expect(syncPlays).toBe(400);
+ expect(pendingSeeks).toHaveLength(400);
+ controller.dispose();
+ for(const resolve of pendingSeeks)resolve();
 });
 it('retries failed native configuration and isolates pause/remove failures during disposal',async()=>{
  const configure=vi.fn().mockRejectedValueOnce(Error('interruption')).mockResolvedValue(undefined);const remove=vi.fn(()=>{throw Error('released');}),play=vi.fn();

@@ -12,7 +12,7 @@ const all=(view,id)=>view.findAll(node=>node.props.testID===id);
 const host=(view,id)=>all(view,id).find(node=>typeof node.type==='string');
 const flat=node=>StyleSheet.flatten(typeof node.props.style==='function'?node.props.style({pressed:false}):node.props.style)??{};
 const text=node=>typeof node==='string'?node:node.children.map(text).join('');
-afterEach(()=>{if(root)act(()=>root.unmount());root=undefined;});
+afterEach(()=>{if(root)act(()=>root.unmount());root=undefined;jest.useRealTimers();jest.restoreAllMocks();});
 
 describe('Input prefix',()=>{
  it('draws the prefix muted on the leading edge, starts the text after it once measured, and leads the hint with it',()=>{

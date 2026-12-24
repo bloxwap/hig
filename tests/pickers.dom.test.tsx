@@ -1,12 +1,21 @@
 // @vitest-environment jsdom
 import React,{useState} from 'react';
 import {readFileSync} from 'node:fs';
-import {afterEach,describe,expect,it,vi} from 'vitest';
+import {afterEach,beforeEach,describe,expect,it,vi} from 'vitest';
 import {act,cleanup,fireEvent,render,screen,within} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {FromPickerBlock,ToPickerBlock} from '../packages/hig/react/src/blocks/pickers';
 import type {SwapToken} from '../packages/hig/react/src/blocks/swap-block';
-afterEach(cleanup);
+const restore:(()=>void)[]=[];
+function setProp(target:object,key:PropertyKey,value:unknown){
+ const had=Object.prototype.hasOwnProperty.call(target,key);
+ const desc=Object.getOwnPropertyDescriptor(target,key);
+ Object.defineProperty(target,key,{configurable:true,writable:true,value});
+ restore.push(()=>{if(had&&desc)Object.defineProperty(target,key,desc);else delete (target as Record<PropertyKey,unknown>)[key];});
+}
+let user:ReturnType<typeof userEvent.setup>;
+beforeEach(()=>{user=userEvent.setup({delay:null});});
+afterEach(()=>{cleanup();for(const undo of restore.splice(0).reverse())undo();vi.useRealTimers();});
 const eth:SwapToken={id:'1-eth',symbol:'ETH',name:'Ether',chain:'Ethereum',chainId:1,balance:2,price:2000};
 const usdc:SwapToken={id:'1-usdc',symbol:'USDC',name:'USD Coin',chain:'Ethereum',chainId:1,keywords:'0xa0b8'};
 const aero:SwapToken={id:'8453-aero',symbol:'AERO',name:'Aerodrome',chain:'Base',chainId:8453};
@@ -20,8 +29,8 @@ describe('ToPickerBlock',()=>{
   const field=screen.getByRole('textbox',{name:'Recipient address'}) as HTMLInputElement;
   // The standard rounded HIG input, not a bespoke field.
   expect(field.className).toContain('hig-input');expect(field.placeholder).toBe('DMzeeN…Xb32');expect(field.getAttribute('autocapitalize')).toBe('none');
-  await userEvent.type(field,'0xabc');expect(document.querySelector('output')?.textContent).toBe('0xabc');
-  await userEvent.click(screen.getByRole('button',{name:'Scan QR code'}));expect(scan).toHaveBeenCalledTimes(1);
+  await user.type(field,'0xabc');expect(document.querySelector('output')?.textContent).toBe('0xabc');
+  await user.click(screen.getByRole('button',{name:'Scan QR code'}));expect(scan).toHaveBeenCalledTimes(1);
   expect(screen.queryByRole('searchbox')).toBeNull();expect(screen.queryByRole('list')).toBeNull();
   cleanup();
   render(<ToPickerBlock address='' onAddressChange={()=>{}}/>);
@@ -35,11 +44,11 @@ describe('ToPickerBlock',()=>{
   for(const element of screen.getAllByRole('list'))expect([...element.children].every(child=>child.getAttribute('role')==='listitem')).toBe(true);
   expect(screen.getByText('Ethereum · Selected')).toBeTruthy();
   const search=screen.getByRole('searchbox',{name:'Search name or paste address'}) as HTMLInputElement;expect(search.className).toContain('hig-input');expect(search.placeholder).toBe('Search name or paste address');
-  await userEvent.click(within(screen.getByRole('radiogroup',{name:'Chains'})).getByRole('radio',{name:'Base'}));expect(rows()).toEqual(['Aerodrome']);
-  await userEvent.click(screen.getByRole('radio',{name:'All'}));await userEvent.type(search,'0xa0b8');expect(rows()).toEqual(['USD Coin']);
-  await userEvent.clear(search);await userEvent.type(search,'zzz');expect(screen.getByRole('status').textContent).toBe('No tokens found');expect(screen.queryByRole('list')).toBeNull();
-  await userEvent.clear(search);await userEvent.type(search,'eth{ArrowDown}{Enter}');expect(select).toHaveBeenLastCalledWith(usdc);
-  await userEvent.click(screen.getAllByRole('listitem')[0].querySelector('button')!);expect(select).toHaveBeenLastCalledWith(eth);
+  await user.click(within(screen.getByRole('radiogroup',{name:'Chains'})).getByRole('radio',{name:'Base'}));expect(rows()).toEqual(['Aerodrome']);
+  await user.click(screen.getByRole('radio',{name:'All'}));await user.type(search,'0xa0b8');expect(rows()).toEqual(['USD Coin']);
+  await user.clear(search);await user.type(search,'zzz');expect(screen.getByRole('status').textContent).toBe('No tokens found');expect(screen.queryByRole('list')).toBeNull();
+  await user.clear(search);await user.type(search,'eth{ArrowDown}{Enter}');expect(select).toHaveBeenLastCalledWith(usdc);
+  await user.click(screen.getAllByRole('listitem')[0].querySelector('button')!);expect(select).toHaveBeenLastCalledWith(eth);
  });
  it('leaves the chain filter out when asked, or when there is only one chain',()=>{
   const view=render(<ToPickerBlock tokens={tokens} chainFilter={false} onSelect={()=>{}}/>);
@@ -53,13 +62,13 @@ describe('FromPickerBlock',()=>{
   const connect=vi.fn(),generate=vi.fn(),select=vi.fn();
   const view=render(<FromPickerBlock wallet={{connected:false}} onConnect={connect} generateAddress={false} onGenerateAddressChange={generate} tokens={tokens} onSelect={select}/>);
   expect(screen.getByRole('group',{name:'From'})).toBeTruthy();
-  await userEvent.click(screen.getByRole('button',{name:'Connect wallet'}));expect(connect).toHaveBeenCalledTimes(1);
+  await user.click(screen.getByRole('button',{name:'Connect wallet'}));expect(connect).toHaveBeenCalledTimes(1);
   const toggle=screen.getByRole('switch',{name:'Generate address'}) as HTMLInputElement;expect(toggle.checked).toBe(false);
   // The switch only reports: the host owns the state, and nothing is selected by toggling it.
-  await userEvent.click(toggle);expect(generate).toHaveBeenCalledWith(true);expect(select).not.toHaveBeenCalled();
+  await user.click(toggle);expect(generate).toHaveBeenCalledWith(true);expect(select).not.toHaveBeenCalled();
   view.rerender(<FromPickerBlock wallet={{connected:false}} onConnect={connect} generateAddress onGenerateAddressChange={generate} tokens={tokens} onSelect={select}/>);
   expect((screen.getByRole('switch',{name:'Generate address'}) as HTMLInputElement).checked).toBe(true);
-  await userEvent.click(screen.getAllByRole('listitem')[2].querySelector('button')!);expect(select).toHaveBeenCalledWith(aero);
+  await user.click(screen.getAllByRole('listitem')[2].querySelector('button')!);expect(select).toHaveBeenCalledWith(aero);
   view.rerender(<FromPickerBlock wallet={{connected:false}} onConnect={connect} tokens={tokens} onSelect={select}/>);expect(screen.queryByRole('switch')).toBeNull();
   view.rerender(<FromPickerBlock wallet={{connected:false}} tokens={tokens} onSelect={select}/>);expect(screen.queryByRole('button',{name:'Connect wallet'})).toBeNull();expect(document.querySelector('.hig-swap-wallet')).toBeNull();
  });
@@ -67,14 +76,14 @@ describe('FromPickerBlock',()=>{
   const disconnect=vi.fn();
   const view=render(<FromPickerBlock wallet={{connected:true,address:'DMzeeNq7UYBu4tYbJdc3bVzBhXb32'}} onDisconnect={disconnect} onConnect={()=>{}} onGenerateAddressChange={()=>{}} tokens={tokens} onSelect={()=>{}}/>);
   expect(document.querySelector('.hig-swap-wallet-id')?.textContent).toBe('DMzeeN…Xb32');expect(screen.queryByRole('button',{name:'Connect wallet'})).toBeNull();expect(screen.queryByRole('switch')).toBeNull();
-  await userEvent.click(screen.getByRole('button',{name:'Disconnect wallet'}));expect(disconnect).toHaveBeenCalledTimes(1);
+  await user.click(screen.getByRole('button',{name:'Disconnect wallet'}));expect(disconnect).toHaveBeenCalledTimes(1);
   // Balances show for held tokens.
   const drawn=(element:Element)=>{const copy=element.cloneNode(true) as Element;for(const visual of copy.querySelectorAll('.hig-animated-number-visual'))visual.remove();return copy.textContent;};
   expect(drawn(screen.getAllByRole('listitem')[0])).toBe('ETHEtherEthereum2$4,000.00');
   // A balance that changes while the list is open rolls its changed places.
-  Object.defineProperty(HTMLElement.prototype,'animate',{value:()=>({cancel(){}}),configurable:true});
+  setProp(HTMLElement.prototype,'animate',()=>({cancel(){}}));
   view.rerender(<FromPickerBlock wallet={{connected:true,address:'DMzeeNq7UYBu4tYbJdc3bVzBhXb32'}} onDisconnect={disconnect} onConnect={()=>{}} onGenerateAddressChange={()=>{}} tokens={[{...tokens[0],balance:3},...tokens.slice(1)]} onSelect={()=>{}}/>);
-  expect(drawn(screen.getAllByRole('listitem')[0])).toBe('ETHEtherEthereum3$6,000.00');expect(screen.getAllByRole('listitem')[0].querySelectorAll('.hig-number-flow-strip').length).toBeGreaterThan(1);delete (HTMLElement.prototype as {animate?:unknown}).animate;
+  expect(drawn(screen.getAllByRole('listitem')[0])).toBe('ETHEtherEthereum3$6,000.00');expect(screen.getAllByRole('listitem')[0].querySelectorAll('.hig-number-flow-strip').length).toBeGreaterThan(1);
   view.rerender(<FromPickerBlock wallet={{connected:true,address:'DMzeeNq7UYBu4tYbJdc3bVzBhXb32'}} tokens={tokens} onSelect={()=>{}}/>);
   expect(screen.queryByRole('button',{name:'Disconnect wallet'})).toBeNull();expect(document.querySelector('.hig-swap-wallet-id')).toBeTruthy();
  });

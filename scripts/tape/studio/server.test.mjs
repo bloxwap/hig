@@ -22,6 +22,7 @@ describe('tape studio server', () => {
   let base;
   let outDir;
   let release;
+  let onJobSettled;
   const recorded = [];
 
   before(async () => {
@@ -36,17 +37,25 @@ describe('tape studio server', () => {
       await writeFile(options.out, 'mp4');
       return { out: options.out, poster: options.out.replace(/\.mp4$/, '.jpg') };
     };
-    server = createStudioServer({ port: 0, outDir, record });
-    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const log = (line) => {
+      if (/\] (?:wrote |failed:)/.test(line)) onJobSettled?.();
+    };
+    server = createStudioServer({ port: 0, outDir, record, log });
+    await new Promise((resolve, reject) => {
+      server.once('error', reject);
+      server.listen(0, '127.0.0.1', () => {
+        server.off('error', reject);
+        resolve();
+      });
+    });
     const { port } = server.address();
-    // Host and Origin checks are keyed to the port the server was created with.
-    server.close();
-    server = createStudioServer({ port, outDir, record });
-    await new Promise((resolve) => server.listen(port, '127.0.0.1', resolve));
     base = `http://127.0.0.1:${port}`;
   });
   after(async () => {
-    server.close();
+    if (server) {
+      server.closeAllConnections?.();
+      await new Promise((resolve) => server.close(resolve));
+    }
     await rm(outDir, { recursive: true, force: true });
   });
 
@@ -99,13 +108,12 @@ describe('tape studio server', () => {
     assert.equal(recorded[0].headed, false);
     assert.equal((await (await fetch(`${base}/api/record/${started.id}`)).json()).state, 'running');
 
+    const settled = new Promise((resolve) => {
+      onJobSettled = resolve;
+    });
     release();
-    let job;
-    for (let i = 0; i < 50; i += 1) {
-      job = await (await fetch(`${base}/api/record/${started.id}`)).json();
-      if (job.state !== 'running') break;
-      await new Promise((resolve) => setTimeout(resolve, 10));
-    }
+    await settled;
+    const job = await (await fetch(`${base}/api/record/${started.id}`)).json();
     assert.equal(job.state, 'done');
     assert.match(job.file, /^studio-test-[a-z0-9]+\.mp4$/);
     const video = await fetch(`${base}/api/record/${started.id}/video`);

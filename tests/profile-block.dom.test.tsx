@@ -8,7 +8,14 @@ import {HIGProvider} from '../packages/hig/react/src/provider';
 import {ProfileBlock,type ProfileSection} from '../packages/hig/react/src/blocks/profile-block';
 import * as blocks from '../packages/hig/react/src/blocks';
 import {ListRow} from '../packages/hig/react/src/list-group';
-afterEach(cleanup);
+const restore:(()=>void)[]=[];
+function setProp(target:object,key:PropertyKey,value:unknown){
+ const had=Object.prototype.hasOwnProperty.call(target,key);
+ const desc=Object.getOwnPropertyDescriptor(target,key);
+ Object.defineProperty(target,key,{configurable:true,writable:true,value});
+ restore.push(()=>{if(had&&desc)Object.defineProperty(target,key,desc);else delete (target as Record<PropertyKey,unknown>)[key];});
+}
+afterEach(()=>{cleanup();for(const undo of restore.splice(0).reverse())undo();});
 const sections=(handlers:{accounts?:()=>void;live?:(value:boolean)=>void}={}):ProfileSection[]=>[
  {id:'money',rows:[{id:'accounts',label:'Accounts',value:'$1,042.09',onSelect:handlers.accounts??(()=>{})},{id:'history',label:'History',value:'Demo',onSelect:()=>{}}]},
  {id:'empty',title:'Nothing',rows:[]},
@@ -100,10 +107,9 @@ describe('ProfileBlock host slots',()=>{
   expect(screen.getByRole('button',{name:/Accounts.*\$1,042\.09/})).toBeTruthy();
   expect(values[1].querySelector<HTMLElement>('.hig-profile-value')!.dataset.tone).toBe('positive');expect(values[2].querySelector<HTMLElement>('.hig-profile-value')!.dataset.tone).toBe('warning');
   expect(values[3].innerHTML).toBe('1.0');
-  Object.defineProperty(HTMLElement.prototype,'animate',{value:()=>({cancel(){}}),configurable:true});
+  setProp(HTMLElement.prototype,'animate',()=>({cancel(){}}));
   view.rerender(<ProfileBlock name='Joe' sections={[{id:'money',rows:[{id:'accounts',label:'Accounts',value:{value:1043.5,options:{style:'currency',currency:'USD'}},onSelect:()=>{}}]}]}/>);
   expect(document.querySelectorAll('.hig-profile-value .hig-number-flow-strip').length).toBeGreaterThan(0);
-  delete (HTMLElement.prototype as {animate?:unknown}).animate;
   const css=readFileSync('packages/hig/react/src/styles.css','utf8');for(const tone of ['positive','warning','negative','muted'])expect(css).toContain(`.hig-profile-value[data-tone='${tone}'] { color:var(--hig-${tone}); }`);
  });
  it('makes the whole switch row the target as ListRow\'s switch row, its name drawn and read once (Unreleased)',async()=>{

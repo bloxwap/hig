@@ -26,15 +26,38 @@ it('keeps deployment defaults and environment reads in the shared module',()=>{
 });
 it('preview serves the configured base and rejects paths outside it',async()=>{
  const {spawn}=await import('node:child_process');
- const {createServer}=await import('node:net');
- const port=await new Promise<number>(resolve=>{const server=createServer();server.listen(0,'127.0.0.1',()=>{const address=server.address() as {port:number};server.close(()=>resolve(address.port));});});
- const child=spawn(process.execPath,['scripts/preview-docs.mjs'],{env:{...process.env,HIG_DOCS_PORT:String(port)},stdio:'pipe'});
+ const child=spawn(process.execPath,['scripts/preview-docs.mjs'],{env:{...process.env,HIG_DOCS_PORT:'0'},stdio:'pipe'});
  try{
-  const url=`http://127.0.0.1:${port}`;
-  let response:Response|undefined;
-  for(let i=0;i<100;i++){try{response=await fetch(`${url}${basePath}/`);break;}catch{await new Promise(r=>setTimeout(r,50));}}
-  expect(response?.status).toBe(200);
+  const url=await new Promise<string>((resolveUrl,reject)=>{
+   let stdout='',stderr='';
+   const cleanup=()=>{
+    child.stdout?.off('data',onData);
+    child.stderr?.off('data',onStderr);
+    child.off('error',onError);
+    child.off('exit',onExit);
+   };
+   const onData=(chunk:Buffer)=>{
+    stdout+=chunk.toString('utf8');
+    const match=/^(http:\/\/127\.0\.0\.1:\d+)/m.exec(stdout);
+    if(match){cleanup();resolveUrl(match[1]);}
+   };
+   const onStderr=(chunk:Buffer)=>{stderr+=chunk.toString('utf8');};
+   const onError=(error:Error)=>{cleanup();reject(error);};
+   const onExit=(code:number|null,signal:NodeJS.Signals|null)=>{cleanup();reject(new Error(`preview-docs.mjs exited before listening (code=${code}, signal=${signal}): ${stderr.trim()}`));};
+   child.stdout?.on('data',onData);
+   child.stderr?.on('data',onStderr);
+   child.once('error',onError);
+   child.once('exit',onExit);
+  });
+  const response=await fetch(`${url}${basePath}/`);
+  expect(response.status).toBe(200);
   if(basePath)expect((await fetch(`${url}/outside/`)).status).toBe(404);
   expect(origin).toMatch(/^https?:\/\//);
- }finally{child.kill();await new Promise<void>(resolve=>child.once('exit',()=>resolve()));}
+ }finally{
+  if(child.exitCode===null&&child.signalCode===null){
+   const exited=new Promise<void>(resolve=>child.once('exit',()=>resolve()));
+   child.kill();
+   await exited;
+  }
+ }
 });

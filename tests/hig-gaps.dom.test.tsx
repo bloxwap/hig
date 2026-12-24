@@ -6,7 +6,7 @@ import {act,cleanup,render,screen} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {HIGProvider} from '../packages/hig/react/src/provider';
 import {Field,Input} from '../packages/hig/react/src/field';
-afterEach(cleanup);
+afterEach(()=>{cleanup();vi.useRealTimers();vi.restoreAllMocks();});
 
 describe('Input prefix',()=>{
  it('draws the prefix before the text, outside the value, and names it in the description before the help and error',async()=>{

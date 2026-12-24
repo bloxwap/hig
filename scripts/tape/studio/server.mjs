@@ -87,8 +87,11 @@ export function createStudioServer(config) {
   const jobs = new Map();
   let running = null;
   let counter = 0;
-  const origins = new Set([`http://127.0.0.1:${config.port}`, `http://localhost:${config.port}`]);
-  const hosts = new Set([`127.0.0.1:${config.port}`, `localhost:${config.port}`]);
+  const allowedFor = (port) => ({
+    origins: new Set([`http://127.0.0.1:${port}`, `http://localhost:${port}`]),
+    hosts: new Set([`127.0.0.1:${port}`, `localhost:${port}`]),
+  });
+  let { origins, hosts } = allowedFor(config.port);
 
   const CSP = "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self' https://api.hyperliquid.xyz; img-src 'self'; media-src 'self'; object-src 'none'; base-uri 'none'";
   const send = (res, status, body, type = 'application/json; charset=utf-8') => {
@@ -145,7 +148,7 @@ export function createStudioServer(config) {
     return job;
   }
 
-  return createServer(async (req, res) => {
+  const server = createServer(async (req, res) => {
     try {
       // A page on another site, or a rebound DNS name, must not reach a server that launches browsers.
       if (!hosts.has(String(req.headers.host))) return fail(res, 421, 'unexpected host');
@@ -204,6 +207,11 @@ export function createStudioServer(config) {
       return fail(res, status, error instanceof Error ? error.message : String(error));
     }
   });
+  server.on('listening', () => {
+    const addr = server.address();
+    if (addr && typeof addr === 'object') ({ origins, hosts } = allowedFor(addr.port));
+  });
+  return server;
 }
 
 const isMain = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);

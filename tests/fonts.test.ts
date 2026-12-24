@@ -1,6 +1,6 @@
-import {describe,it,expect} from 'vitest';
+import {afterEach,describe,it,expect} from 'vitest';
 import {spawnSync} from 'node:child_process';
-import {mkdtempSync,mkdirSync,writeFileSync,readFileSync} from 'node:fs';
+import {mkdtempSync,mkdirSync,rmSync,writeFileSync,readFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
 import {nativeFont} from '../packages/hig/contracts/src/index';
@@ -9,9 +9,13 @@ import {fontManifest as ogManifest,ogFonts} from '../packages/hig/og-fonts/src/i
 // @ts-expect-error Executable JavaScript gate tested through its public functions.
 import {fontGeneratorRequirements,generatedFontDirectories,generatedFontStatus,generatedFontsMessage} from '../scripts/font-preflight.mjs';
 
+const tempDirs:string[]=[];
+afterEach(()=>{while(tempDirs.length)rmSync(tempDirs.pop()!,{recursive:true,force:true});});
+
 // A checkout with the committed manifests but no generated TTFs, as on a fresh clone before `npm run generate:fonts`.
 function checkoutWithoutFonts(){
  const root=mkdtempSync(join(tmpdir(),'hig-no-fonts-'));
+ tempDirs.push(root);
  for(const directory of generatedFontDirectories as string[]){mkdirSync(join(root,directory),{recursive:true});writeFileSync(join(root,directory,'manifest.json'),readFileSync(join(directory,'manifest.json')));}
  return root;
 }
