@@ -104,15 +104,9 @@ jobs:
 
       - name: Check docs behavior and types in parallel
         if: github.event_name != 'pull_request' || steps.filter.outputs.docs == 'true'
-        env:
-          HIG_TEST_DOCS_DIST: '1'
         run: |
           set -euo pipefail
-          if node --input-type=module -e 'import { readFileSync } from "node:fs"; process.exit(JSON.parse(readFileSync("package.json", "utf8")).scripts?.["test:docs"] ? 0 : 1)'; then
-            bun run test:docs &
-          else
-            bun run test:web -- tests/docs.test.ts tests/docs-site-config.test.ts &
-          fi
+          bun run test:docs &
           tests=$!
           bun run --filter hig-docs check &
           types=$!

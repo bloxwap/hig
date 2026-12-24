@@ -842,7 +842,7 @@ import {ScreenHeader} from '@bloxwap/hig/react/blocks/screen-header';
 - **Hidden title.** `hideTitle` hides the title visually while it stays the accessible heading, with its `headingId`, so a dialog whose own visible title is drawn elsewhere is not read twice. The header keeps its height and both sides keep their places.
 - **Heading id.** On web `headingId` sets the `id` of the `h2`, so a `Dialog` or sheet around the pane can name itself with `aria-labelledby` and the title is read once. On native it sets `nativeID` on the title, for `accessibilityLabelledBy` (Android). Without it the heading has no id.
 - **Title ref (native).** `titleRef` reaches the heading's accessible element (the title, or the title and badge together), so the host can move accessibility focus to it when the pane opens, for example with `AccessibilityInfo.setAccessibilityFocus(findNodeHandle(ref.current))`.
-- **Test IDs (native).** `testID` prefixes `<testID>-header`, `<testID>-back` and `<testID>-title`; without it the header sets none. `SettingHeader`, the name the settings blocks use inside HIG, is the same component.
+- **Test IDs (native).** `testID` prefixes `<testID>-header`, `<testID>-back` and `<testID>-title`; without it the header sets none.
 - **Targets.** On native the Back control and every other header `IconButton` is drawn at 44dp and reaches 48dp on every side through `hitSlop`.
 
 #### Pinned headers

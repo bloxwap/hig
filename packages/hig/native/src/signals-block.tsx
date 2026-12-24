@@ -5,7 +5,8 @@ import {useColors,useHIG} from './provider.js';
 import {Text} from './surface.js';
 import {SwapCapsule} from './swap-parts.js';
 import {SeverityIcon} from './icons.js';
-import {SettingCard,SettingHeader,SettingSwitch} from './setting-switch.js';
+import {ScreenHeader} from './screen-header.js';
+import {SettingCard,SettingSwitch} from './setting-switch.js';
 /** One signal the viewer can turn on. */
 export interface SignalsItem {
  id:string;label:string;description?:string;checked:boolean;onCheckedChange:(checked:boolean)=>void;disabled?:boolean;
@@ -81,7 +82,7 @@ export function SignalsBlock({title,description,groups,verifiedLabel,verifiedMar
    </SettingCard>)}</View>:null}
   </View>;
  });
- const header=<SettingHeader testID='signals' title={title} onBack={onBack} action={headerAction}/>;
+ const header=<ScreenHeader testID='signals' title={title} onBack={onBack} action={headerAction}/>;
  const body=<>
   {description?<Text testID='signals-description' style={{...note,color:colors.muted,marginTop:16,paddingHorizontal:4}}>{description}</Text>:null}
   {sections}

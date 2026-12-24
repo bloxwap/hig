@@ -138,7 +138,7 @@ describe('the roll, as the UI thread runs it',()=>{
   const roll=start(createNumberFlowRoll(1,1000,linear),8.6,0,{type:'timing',toValue:9});expect(roll.toValue).toBe(10);
   const snap=start(createNumberFlowRoll(3,0,linear),4,0,null);expect(snap.current).toBe(7);expect(snap.onFrame(snap,1)).toBe(true);expect(snap.current).toBe(7);
  });
- it('keeps each in-flight turn on its own easing curve, supports turns without samples, and guards non-finite inputs',()=>{
+ it('keeps each in-flight turn on its own easing curve, handles pre-start frames, and guards non-finite inputs',()=>{
   const easeIn=numberFlowEasingSamples('ease-in');
   const first=start(createNumberFlowRoll(4,1000,linear),0,0,null);
   first.onFrame(first,500);expect(first.current).toBeCloseTo(2,6);
@@ -147,13 +147,13 @@ describe('the roll, as the UI thread runs it',()=>{
   const expectedFirst=4*(1-sampleNumberFlowEasing(linear,0.75));
   const expectedSecond=2*(1-sampleNumberFlowEasing(easeIn,0.25));
   expect(joined.current).toBeCloseTo(6-expectedFirst-expectedSecond,6);
-  // Backward-compatible turn without `samples` and with `now < turn.start` (progress < 0).
-  const legacy=start(createNumberFlowRoll(3,1000,linear),0,0,null);
-  legacy.turns.length=0;legacy.toValue=2;legacy.turns.push({delta:2,start:100,duration:1000});
-  expect(legacy.onFrame(legacy,50)).toBe(false);expect(legacy.current).toBe(0);
-  expect(legacy.onFrame(legacy,600)).toBe(false);expect(legacy.current).toBeCloseTo(1,6);
+  // Turn whose start time is still in the future (`now < turn.start`, progress < 0).
+  const future=start(createNumberFlowRoll(3,1000,linear),0,0,null);
+  future.turns.length=0;future.toValue=2;future.turns.push({delta:2,start:100,duration:1000,samples:linear});
+  expect(future.onFrame(future,50)).toBe(false);expect(future.current).toBe(0);
+  expect(future.onFrame(future,600)).toBe(false);expect(future.current).toBeCloseTo(1,6);
   // Non-finite previous.toValue and non-finite starting value stay finite.
-  const badPrev=start(createNumberFlowRoll(2,1000,linear),3,0,{type:'hig-number-flow',toValue:Number.NaN,turns:[{delta:1,start:0,duration:1000}]});
+  const badPrev=start(createNumberFlowRoll(2,1000,linear),3,0,{type:'hig-number-flow',toValue:Number.NaN,turns:[{delta:1,start:0,duration:1000,samples:linear}]});
   expect(badPrev.toValue).toBe(5);expect(badPrev.current).toBe(3);expect(badPrev.turns).toHaveLength(1);
   const badVal=start(createNumberFlowRoll(2,1000,linear),Number.NaN,0,null);
   expect(badVal.toValue).toBe(2);expect(badVal.current).toBe(0);

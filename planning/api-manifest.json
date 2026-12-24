@@ -3202,7 +3202,7 @@
       },
       "NumberFlowTurn": {
         "entry": "animated-number-model",
-        "signature": "export type NumberFlowTurn = {\n    delta: number;\n    start: number;\n    duration: number;\n    samples?: readonly number[];\n};"
+        "signature": "export type NumberFlowTurn = {\n    delta: number;\n    start: number;\n    duration: number;\n    samples: readonly number[];\n};"
       },
       "NumberFlowRoll": {
         "entry": "animated-number-model",
@@ -3379,10 +3379,6 @@
       "validateFeedWsUrl": {
         "entry": "safe-url",
         "signature": "export declare function validateFeedWsUrl(wsUrl: string, allowDevLoopback: boolean): string | null;"
-      },
-      "SettingHeader": {
-        "entry": "screen-header",
-        "signature": "export declare function ScreenHeader({ title, onBack, backDisabled, backProps, action, testID, headingId, titleRef, badge, eyebrow, hideTitle, description, stickyHeader, scrolled, stickyHeaderBackground, inset, style, sideWidth }: ScreenHeaderProps): React.JSX.Element;"
       },
       "SettingSwitchProps": {
         "entry": "setting-switch",

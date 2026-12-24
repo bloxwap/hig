@@ -297,7 +297,7 @@ export function sampleReelEasing(samples:readonly number[],progress:number):numb
  const scaled=Math.max(0,Math.min(1,progress))*(samples.length-1),index=Math.floor(scaled),start=samples[index],end=index+1<samples.length?samples[index+1]:start;
  return start+(end-start)*(scaled-index);
 }
-export type NumberFlowTurn={delta:number;start:number;duration:number;samples?:readonly number[]};
+export type NumberFlowTurn={delta:number;start:number;duration:number;samples:readonly number[]};
 /** A Reanimated animation object: one reel position, which is its target less what every turn still in flight has left to go. */
 export type NumberFlowRoll={type:'hig-number-flow';current:number;toValue:number;turns:NumberFlowTurn[];reduceMotion:false;
  onStart:(animation:NumberFlowRoll,value:number,now:number,previous?:{type?:string;toValue?:unknown;turns?:NumberFlowTurn[]}|null)=>void;
@@ -336,7 +336,7 @@ export function createNumberFlowRoll(delta:number,duration:number,samples:readon
     if(progress>=1)continue;
     if(progress<0)remaining+=turn.delta;
     else{
-     const curve=turn.samples??samples,steps=curve.length-1,scaled=progress*steps;
+     const curve=turn.samples,steps=curve.length-1,scaled=progress*steps;
      const sample=Math.min(steps-1,Math.floor(scaled)),start=curve[sample],diff=curve[sample+1]-start;
      remaining+=turn.delta*(1-(start+diff*(scaled-sample)));
      if(speed)rate+=turn.delta*diff*steps/turn.duration;
