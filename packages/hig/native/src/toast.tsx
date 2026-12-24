@@ -36,7 +36,7 @@ interface ToastValue {variant?:NotificationVariant;message:string;description?:s
 type Entry=ToastEntry<ToastValue>;
 // One store for the app, so `toast()` works from anywhere, not only from components. Mounted hosts subscribe; the last one mounted draws.
 let entries:readonly Entry[]=[],sequence=0;
-const listeners=new Set<()=>void>(),hosts:object[]=[];
+const listeners=/* @__PURE__ */ new Set<()=>void>(),hosts:object[]=[];
 const emit=()=>{for(const listener of [...listeners])listener();};
 const subscribe=(listener:()=>void)=>{listeners.add(listener);return()=>{listeners.delete(listener);};};
 const snapshot=()=>entries;
@@ -75,19 +75,19 @@ const as=(severity:ToastSeverity)=>(message:string,options?:Omit<ToastOptions,'s
  * `toast.error`, `toast.warning` and `toast.info` set the severity; `toast.dismiss` is `dismissToast`. The same call,
  * options and names work in `@bloxwap/hig/react/toast`.
  */
-export const toast:ToastCall<ToastOptions>=Object.assign(raise,{success:as('success'),error:as('error'),warning:as('warning'),info:as('info'),dismiss:dismissToast});
+export const toast:ToastCall<ToastOptions>=/* @__PURE__ */ Object.assign(raise,{success:as('success'),error:as('error'),warning:as('warning'),info:as('info'),dismiss:dismissToast});
 
 // The provider decides reduced motion (it already follows the OS setting), so these timings never defer to the system on their own.
-const MOVE={duration:TOAST_MOTION.duration,easing:Easing.bezier(...TOAST_MOTION.curve),reduceMotion:ReduceMotion.Never};
-const EXIT={duration:TOAST_EXIT.duration,easing:Easing.bezier(...TOAST_EXIT.curve),reduceMotion:ReduceMotion.Never};
-const FADE={duration:TOAST_REDUCED_FADE,easing:Easing.bezier(...TOAST_EXIT.curve),reduceMotion:ReduceMotion.Never};
+const MOVE={duration:TOAST_MOTION.duration,easing:/* @__PURE__ */ Easing.bezier(...TOAST_MOTION.curve),reduceMotion:ReduceMotion.Never};
+const EXIT={duration:TOAST_EXIT.duration,easing:/* @__PURE__ */ Easing.bezier(...TOAST_EXIT.curve),reduceMotion:ReduceMotion.Never};
+const FADE={duration:TOAST_REDUCED_FADE,easing:/* @__PURE__ */ Easing.bezier(...TOAST_EXIT.curve),reduceMotion:ReduceMotion.Never};
 const NO_INSETS={top:0,right:0,bottom:0,left:0} as const;
 /** What the UI thread lays out, measured notices only and newest first: the stack, and the pinned notices, whose first holds the pin. */
 interface Stack {keys:number[];heights:number[];pins:number[];pinHeights:number[]}
 const EMPTY:Stack={keys:[],heights:[],pins:[],pinHeights:[]};
 const same=(a:readonly number[],b:readonly number[])=>a.length===b.length&&a.every((value,index)=>value===b[index]);
 // A card renders again when its place in the stack changes how it takes touches; what it shows has not changed then, so the capsule is skipped.
-const Capsule=memo(ToastNotice);
+const Capsule=/* @__PURE__ */ memo(ToastNotice);
 interface CardProps {
  entry:Entry;pinned:boolean;front:boolean;hidden:boolean;interactive:boolean;lift:1|-1;gap:number;visible:number;reduce:boolean;
  left:boolean;right:boolean;up:boolean;down:boolean;narrow:boolean;catalogWidth:number;testID?:string;
@@ -103,7 +103,7 @@ interface CardProps {
  * expanded: the newest holds the pin, drawn in full, and the next waits behind it. The stack of every other notice starts
  * past the one that holds the pin (`toastLead`), so the two are never drawn over each other.
  */
-const Card=memo(function Card({entry,pinned,front,hidden,interactive,lift,gap,visible,reduce,left,right,up,down,narrow,catalogWidth,testID,stack,expanded,held,report,hold}:CardProps){
+const Card=/* @__PURE__ */ memo(function Card({entry,pinned,front,hidden,interactive,lift,gap,visible,reduce,left,right,up,down,narrow,catalogWidth,testID,stack,expanded,held,report,hold}:CardProps){
  const id=entry.key,{leaving,value}=entry,colors=useColors();
  const y=useSharedValue(0),scaleX=useSharedValue(1),scaleY=useSharedValue(1),opacity=useSharedValue(0),content=useSharedValue(1),dragX=useSharedValue(0),dragY=useSharedValue(0);
  // 0: laid out but not placed yet. 1: in the stack. 2: leaving, so nothing may pull it back.
@@ -312,7 +312,7 @@ export function Toaster({position='bottom-center',expand=false,visibleToasts=TOA
  </View>;
 }
 
-const styles=StyleSheet.create({
+const styles=/* @__PURE__ */ StyleSheet.create({
  layer:{direction:'ltr'},
  rail:{position:'absolute'},
  // The notice's frame (`toastFrame`: border, glow, fill, radius) sits on the moving view, so the content inside can fade without the frame going with it.

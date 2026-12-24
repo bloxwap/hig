@@ -1,4 +1,4 @@
-import {tokens} from '@bloxwap/hig/tokens';
+import {nativeMetrics as tokens} from '@bloxwap/hig/tokens/native-metrics';
 
 /** Coalesce noisy crossings into at most one burst per cooldown, with no queued effects. */
 export {ALTIMETER_BURST_COOLDOWN_MS} from './altimeter-core.js';

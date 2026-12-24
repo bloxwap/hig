@@ -1042,6 +1042,10 @@
         "entry": "provider",
         "signature": "export declare function useMessageOverrides(): Readonly<Partial<HIGMessages>>;"
       },
+      "resolveMessage": {
+        "entry": "provider",
+        "signature": "export declare function resolveMessage<T>(override: T | undefined, fallback: T): T;"
+      },
       "useMessages": {
         "entry": "provider",
         "signature": "export declare function useMessages(): HIGMessages;"
@@ -1058,33 +1062,13 @@
         "entry": "qr-code",
         "signature": "export declare function QRCode({ value, size, arena, errorCorrection, color, background, quietZone, tilePadding, label, decorative, className, style, ...rest }: QRCodeProps): React.JSX.Element;"
       },
-      "Choice": {
-        "entry": "selection",
-        "signature": "export interface Choice {\n    value: string;\n    label: string;\n    disabled?: boolean;\n}"
-      },
       "Checkbox": {
         "entry": "selection",
         "signature": "export declare function Checkbox({ label, checked, defaultChecked, disabled, onCheckedChange }: CheckedProps): React.JSX.Element;"
       },
-      "SwitchProps": {
+      "Filter": {
         "entry": "selection",
-        "signature": "export interface SwitchProps extends CheckedProps {\n    hideLabel?: boolean;\n}"
-      },
-      "Switch": {
-        "entry": "selection",
-        "signature": "export declare function Switch({ label, checked, defaultChecked, disabled, hideLabel, onCheckedChange }: SwitchProps): React.JSX.Element;"
-      },
-      "ChoicesProps": {
-        "entry": "selection",
-        "signature": "export interface ChoicesProps {\n    label: string;\n    options: readonly Choice[];\n    value?: string;\n    defaultValue?: string;\n    disabled?: boolean;\n    onValueChange?: (value: string) => void;\n}"
-      },
-      "SegmentedControlOption": {
-        "entry": "selection",
-        "signature": "export interface SegmentedControlOption extends Choice {\n    testID?: string;\n}"
-      },
-      "SegmentedControlProps": {
-        "entry": "selection",
-        "signature": "export interface SegmentedControlProps extends Omit<ChoicesProps, 'options'> {\n    options: readonly SegmentedControlOption[]; /** Keeps `label` as the group's accessible name but does not draw it, for a control whose heading or row already names it. */\n    hideLabel?: boolean; /** The group's `data-testid`; each segment's radio then takes `<testID>-<value>` unless the option sets its own `testID`, as on native. Omitted, only options with a `testID` set one. */\n    testID?: string;\n}"
+        "signature": "export declare function Filter({ label, options, value, defaultValue, disabled, onValueChange, bleed }: FilterProps): React.JSX.Element;"
       },
       "RadioGroup": {
         "entry": "selection",
@@ -1094,6 +1078,18 @@
         "entry": "selection",
         "signature": "export declare function SegmentedControl({ label, options, value, defaultValue, disabled, hideLabel, testID, onValueChange }: SegmentedControlProps): React.JSX.Element;"
       },
+      "Switch": {
+        "entry": "selection",
+        "signature": "export declare function Switch({ label, checked, defaultChecked, disabled, hideLabel, onCheckedChange }: SwitchProps): React.JSX.Element;"
+      },
+      "Choice": {
+        "entry": "selection",
+        "signature": "export interface Choice {\n    value: string;\n    label: string;\n    disabled?: boolean;\n}"
+      },
+      "ChoicesProps": {
+        "entry": "selection",
+        "signature": "export interface ChoicesProps {\n    label: string;\n    options: readonly Choice[];\n    value?: string;\n    defaultValue?: string;\n    disabled?: boolean;\n    onValueChange?: (value: string) => void;\n}"
+      },
       "FilterOption": {
         "entry": "selection",
         "signature": "export interface FilterOption extends Choice {\n    icon?: string;\n}"
@@ -1102,9 +1098,17 @@
         "entry": "selection",
         "signature": "export interface FilterProps {\n    label: string;\n    options: readonly FilterOption[];\n    value?: string;\n    defaultValue?: string;\n    disabled?: boolean;\n    onValueChange?: (value: string) => void; /** Pixels the row scrolls out past its container on each side (`--hig-filter-bleed`), so the capsules are cut by the container's edge, while the first and last capsule rest this far in: pass the container's side padding. Default 0, or what an ancestor sets in `--hig-filter-bleed`. */\n    bleed?: number;\n}"
       },
-      "Filter": {
+      "SegmentedControlOption": {
         "entry": "selection",
-        "signature": "export declare function Filter({ label, options, value, defaultValue, disabled, onValueChange, bleed }: FilterProps): React.JSX.Element;"
+        "signature": "export interface SegmentedControlOption extends Choice {\n    testID?: string;\n}"
+      },
+      "SegmentedControlProps": {
+        "entry": "selection",
+        "signature": "export interface SegmentedControlProps extends Omit<ChoicesProps, 'options'> {\n    options: readonly SegmentedControlOption[]; /** Keeps `label` as the group's accessible name but does not draw it, for a control whose heading or row already names it. */\n    hideLabel?: boolean; /** The group's `data-testid`; each segment's radio then takes `<testID>-<value>` unless the option sets its own `testID`, as on native. Omitted, only options with a `testID` set one. */\n    testID?: string;\n}"
+      },
+      "SwitchProps": {
+        "entry": "selection",
+        "signature": "export interface SwitchProps extends CheckedProps {\n    hideLabel?: boolean;\n}"
       },
       "Select": {
         "entry": "selection",
@@ -1125,6 +1129,26 @@
       "PresetOption": {
         "entry": "selection",
         "signature": "export interface PresetOption<T extends string | number = string> {\n    value: T;\n    label: string;\n    disabled?: boolean;\n    testID?: string;\n}"
+      },
+      "ToastAction": {
+        "entry": "status",
+        "signature": "export declare function ToastAction({ children, icon, onClick, ...props }: React.ButtonHTMLAttributes<HTMLButtonElement> & {\n    icon?: React.ReactNode;\n}): React.JSX.Element;"
+      },
+      "ToastNotice": {
+        "entry": "status",
+        "signature": "export declare function ToastNotice({ message, description, severity, action, secondaryAction, icon, accent, layout, onPress, pressName, dismissName, onDismiss }: ToastNoticeProps): React.JSX.Element;"
+      },
+      "Notice": {
+        "entry": "status",
+        "signature": "export interface Notice {\n    id: string;\n    message: string;\n    severity: 'info' | 'success' | 'warning' | 'error';\n    action?: React.ReactNode;\n}"
+      },
+      "ToastNoticeAccent": {
+        "entry": "status",
+        "signature": "export type ToastNoticeAccent = 'up' | 'down';"
+      },
+      "ToastNoticeProps": {
+        "entry": "status",
+        "signature": "export interface ToastNoticeProps {\n    message: React.ReactNode;\n    /** A second line under the message, smaller and muted. With one the capsule keeps a fixed corner radius, not a full pill. */\n    description?: React.ReactNode;\n    severity?: Notice['severity'];\n    /** The primary action, usually a `ToastAction`: inline before the close control, or in the action row of a stacked notice. */\n    action?: React.ReactNode;\n    /** A second, quieter action beside the primary one; the notice is then stacked. */\n    secondaryAction?: React.ReactNode;\n    /** Replaces the severity symbol in the tile (a spinner, a clock, a coin logo); `null` draws no tile. */\n    icon?: React.ReactNode;\n    /** Takes the market direction's colour (`up`, `down`) for the border, glow and tile instead of the severity's. */\n    accent?: ToastNoticeAccent;\n    /** `stacked` moves the actions to a full-width row under the message. Default `inline`. */\n    layout?: 'inline' | 'stacked';\n    /** Makes the tile and message one button. */\n    onPress?: () => void;\n    /** Accessible name of the `onPress` button. */\n    pressName?: string;\n    /** Accessible name of the close button. */\n    dismissName?: string;\n    /** Omit for a notice the host closes itself; the close button is then not drawn. */\n    onDismiss?: () => void;\n}"
       },
       "BadgeTone": {
         "entry": "status",
@@ -1157,26 +1181,6 @@
       "InlineNotice": {
         "entry": "status",
         "signature": "export declare function InlineNotice({ severity, icon, title, description }: InlineNoticeProps): React.JSX.Element;"
-      },
-      "Notice": {
-        "entry": "status",
-        "signature": "export interface Notice {\n    id: string;\n    message: string;\n    severity: 'info' | 'success' | 'warning' | 'error';\n    action?: React.ReactNode;\n}"
-      },
-      "ToastNoticeAccent": {
-        "entry": "status",
-        "signature": "export type ToastNoticeAccent = 'up' | 'down';"
-      },
-      "ToastNoticeProps": {
-        "entry": "status",
-        "signature": "export interface ToastNoticeProps {\n    message: React.ReactNode;\n    /** A second line under the message, smaller and muted. With one the capsule keeps a fixed corner radius, not a full pill. */\n    description?: React.ReactNode;\n    severity?: Notice['severity'];\n    /** The primary action, usually a `ToastAction`: inline before the close control, or in the action row of a stacked notice. */\n    action?: React.ReactNode;\n    /** A second, quieter action beside the primary one; the notice is then stacked. */\n    secondaryAction?: React.ReactNode;\n    /** Replaces the severity symbol in the tile (a spinner, a clock, a coin logo); `null` draws no tile. */\n    icon?: React.ReactNode;\n    /** Takes the market direction's colour (`up`, `down`) for the border, glow and tile instead of the severity's. */\n    accent?: ToastNoticeAccent;\n    /** `stacked` moves the actions to a full-width row under the message. Default `inline`. */\n    layout?: 'inline' | 'stacked';\n    /** Makes the tile and message one button. */\n    onPress?: () => void;\n    /** Accessible name of the `onPress` button. */\n    pressName?: string;\n    /** Accessible name of the close button. */\n    dismissName?: string;\n    /** Omit for a notice the host closes itself; the close button is then not drawn. */\n    onDismiss?: () => void;\n}"
-      },
-      "ToastNotice": {
-        "entry": "status",
-        "signature": "export declare function ToastNotice({ message, description, severity, action, secondaryAction, icon, accent, layout, onPress, pressName, dismissName, onDismiss }: ToastNoticeProps): React.JSX.Element;"
-      },
-      "ToastAction": {
-        "entry": "status",
-        "signature": "export declare function ToastAction({ children, icon, onClick, ...props }: React.ButtonHTMLAttributes<HTMLButtonElement> & {\n    icon?: React.ReactNode;\n}): React.JSX.Element;"
       },
       "Toast": {
         "entry": "status",
@@ -1404,7 +1408,7 @@
       },
       "flatKey": {
         "entry": "animated-number-model",
-        "signature": "export declare function flatKey(v: unknown): string;"
+        "signature": "export declare function flatKey(v: unknown, seen?: WeakSet<object>): string;"
       },
       "animatedNumberReading": {
         "entry": "animated-number-model",
@@ -1509,6 +1513,10 @@
       "SelectWindow": {
         "entry": "select-window",
         "signature": "export declare function SelectWindow({ options, active, list, renderOption }: {\n    options: ChoicesProps['options'];\n    active: number;\n    list: React.RefObject<HTMLDivElement | null>;\n    renderOption: (option: ChoicesProps['options'][number], index: number) => React.ReactElement;\n}): React.JSX.Element;"
+      },
+      "noticeSymbol": {
+        "entry": "toast-notice",
+        "signature": "export declare const noticeSymbol: {\n    info: import(\"@bloxwap/icons/react/create-icon\").IconComponent;\n    success: import(\"@bloxwap/icons/react/create-icon\").IconComponent;\n    warning: import(\"@bloxwap/icons/react/create-icon\").IconComponent;\n    error: import(\"@bloxwap/icons/react/create-icon\").IconComponent;\n};"
       },
       "useBusySpinner": {
         "entry": "use-busy-spinner",
@@ -2648,6 +2656,10 @@
         "entry": "provider",
         "signature": "export declare function useMessageOverrides(): Readonly<Partial<HIGMessages>>;"
       },
+      "resolveMessage": {
+        "entry": "provider",
+        "signature": "export declare function resolveMessage<T>(override: T | undefined, fallback: T): T;"
+      },
       "useMessages": {
         "entry": "provider",
         "signature": "export declare function useMessages(): HIGMessages;"
@@ -2796,17 +2808,17 @@
         "entry": "status",
         "signature": "export type AlertSeverity = keyof typeof severityRole | 'default';"
       },
-      "BadgeTone": {
+      "Badge": {
         "entry": "status",
-        "signature": "export type BadgeTone = 'neutral' | 'positive' | 'negative' | 'warning' | 'info';"
+        "signature": "export declare function Badge({ children, tone, dot, testID }: BadgeProps): React.JSX.Element;"
       },
       "BadgeProps": {
         "entry": "status",
         "signature": "export interface BadgeProps {\n    children?: React.ReactNode; /** `positive`, `negative`, `warning` or `info` draws the label in that token role over a 15% wash of it, like web `.hig-badge[data-tone]`; `neutral` (default) keeps the well fill. */\n    tone?: BadgeTone; /** A 6dp status dot in the label colour on the leading edge, hidden from assistive technology. */\n    dot?: boolean;\n    testID?: string;\n}"
       },
-      "Badge": {
+      "BadgeTone": {
         "entry": "status",
-        "signature": "export declare function Badge({ children, tone, dot, testID }: BadgeProps): React.JSX.Element;"
+        "signature": "export type BadgeTone = 'neutral' | 'positive' | 'negative' | 'warning' | 'info';"
       },
       "Alert": {
         "entry": "status",

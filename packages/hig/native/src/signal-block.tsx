@@ -6,7 +6,8 @@ import Svg, {Circle, Path} from 'react-native-svg';
 import {ArrowDown} from '@bloxwap/icons/native/arrow-down';
 import {ArrowUp} from '@bloxwap/icons/native/arrow-up';
 import {X} from '@bloxwap/icons/native/x';
-import {nativeMetrics, withAlpha} from '@bloxwap/hig/tokens';
+import {nativeMetrics} from '@bloxwap/hig/tokens/native-metrics';
+import {withAlpha} from '@bloxwap/hig/tokens/with-alpha';
 import {useColors, useFills, useMessageOverrides, useReducedMotion} from './provider.js';
 
 export type SignalBlockState = 0 | 1 | 2 | 3;

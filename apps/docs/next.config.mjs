@@ -33,6 +33,10 @@ const config=createMDX()({
    config.plugins.push(new webpack.NormalModuleReplacementPlugin(/^(?:\.\.\/)+(?:components\/)?ui\/popover\.js$/,request=>{
     if(request.context.split(sep).join('/').includes('/fumadocs-ui/dist/'))request.request=fileURLToPath(new URL('./components/docs-popover.tsx',import.meta.url));
    }));
+   // SearchProvider always receives StaticSearch; drop Fumadocs's unused default dialog (zbsearch/Orama/Algolia/micromark).
+   config.plugins.push(new webpack.NormalModuleReplacementPlugin(/^\.\.\/components\/dialog\/search-default\.js$/,request=>{
+    if(request.context.split(sep).join('/').endsWith('/fumadocs-ui/dist/contexts'))request.request=fileURLToPath(new URL('./components/empty-search-dialog.ts',import.meta.url));
+   }));
   }
   if(!dev && !isServer){
    config.plugins.push(shareRadixResolution(webpack),hintRuntimeCompilation(webpack));

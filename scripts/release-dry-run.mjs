@@ -43,14 +43,18 @@ const artifacts=[];const report=await qualityReport({includeDocs:false});
  artifacts.push({package:manifest.name,version:artifactVersion,file:packed.filename,bytes:bytes.length,unpackedBytes:packed.unpackedSize,sha256:createHash('sha256').update(bytes).digest('hex'),files:packed.files.map(f=>f.path),fileSizes:Object.fromEntries(packed.files.map(f=>[f.path,f.size])),dependencies:manifest.dependencies,peers:Object.keys(manifest.peerDependencies??{}),optionalPeers:Object.keys(manifest.peerDependenciesMeta??{}).filter(k=>manifest.peerDependenciesMeta[k]?.optional)});
 }
 const [artifact]=artifacts,stagingDirectory=join(output,"staging","hig");
-// Web consumers load fonts from @bloxwap/font; native faces ship only under native-fonts/fonts (#64) and the
-// OG/Satori subset of those faces only under og-fonts/fonts (#99). Web entries resolve neither directory.
-const fontFile=/\.(?:ttf|otf|woff2?)$/i,fontDirectories=['native-fonts/fonts/','og-fonts/fonts/'];
+// Web consumers load fonts from @bloxwap/font; native faces ship once under native-fonts/fonts (#64) and the
+// OG/Satori subset (#99) reuses those same five files via package exports. Web entries resolve neither directory.
+const fontFile=/\.(?:ttf|otf|woff2?)$/i,fontDirectories=['native-fonts/fonts/'];
 const strayFonts=artifact.files.filter(f=>fontFile.test(f)&&!fontDirectories.some(d=>f.startsWith(d)));
 if(strayFonts.length)throw Error(`Font binaries outside the font entries: ${strayFonts.join(', ')}`);
-const sizeOf=prefix=>{const files=artifact.files.filter(f=>f.startsWith(prefix));if(!files.length)throw Error(`Missing ${prefix} in the release artifact`);return {entry:`@bloxwap/hig/${prefix.replace(/\/$/,'')}`,files:files.length,unpackedBytes:files.reduce((sum,f)=>sum+artifact.fileSizes[f],0),gzipBytes:files.reduce((sum,f)=>sum+gzipSync(readFileSync(join(stagingDirectory,f)),{level:9}).length,0),fontFiles:files.filter(f=>fontFile.test(f)).length};};
+const sizeOfFiles=(entry,files)=>{if(!files.length)throw Error(`Missing ${entry} in the release artifact`);return {entry,files:files.length,unpackedBytes:files.reduce((sum,f)=>sum+artifact.fileSizes[f],0),gzipBytes:files.reduce((sum,f)=>sum+gzipSync(readFileSync(join(stagingDirectory,f)),{level:9}).length,0),fontFiles:files.filter(f=>fontFile.test(f)).length};};
+const sizeOf=prefix=>sizeOfFiles(`@bloxwap/hig/${prefix.replace(/\/$/,'')}`,artifact.files.filter(f=>f.startsWith(prefix)));
+const ogManifest=JSON.parse(readFileSync(join(stagingDirectory,'og-fonts/fonts/manifest.json'),'utf8'));
+const ogFiles=[...artifact.files.filter(f=>f.startsWith('og-fonts/')),...Object.keys(ogManifest.outputs).map(asset=>`native-fonts/fonts/${asset}`)];
+for(const f of ogFiles){if(!Object.hasOwn(artifact.fileSizes,f))throw Error(`Missing ${f} for @bloxwap/hig/og-fonts in the release artifact`);}
 const ogFontsLimit=1_000_000;
-const packedSizes={package:{file:artifact.file,bytes:artifact.bytes,unpackedBytes:artifact.unpackedBytes},webTokens:sizeOf('tokens/'),nativeFonts:sizeOf('native-fonts/'),ogFonts:{...sizeOf('og-fonts/'),limit:ogFontsLimit}};
+const packedSizes={package:{file:artifact.file,bytes:artifact.bytes,unpackedBytes:artifact.unpackedBytes},webTokens:sizeOf('tokens/'),nativeFonts:sizeOf('native-fonts/'),ogFonts:{...sizeOfFiles('@bloxwap/hig/og-fonts',ogFiles),limit:ogFontsLimit}};
 if(packedSizes.webTokens.fontFiles!==0)throw Error('Web tokens entry ships font files');
 if(packedSizes.ogFonts.gzipBytes>=ogFontsLimit)throw Error(`@bloxwap/hig/og-fonts compresses to ${packedSizes.ogFonts.gzipBytes} B, over the ${ogFontsLimit} B OG budget (#99)`);
 // #96: @bloxwap/chart is a required peer only. An optional @bloxwap/chart peer makes npm 11 drop a host's workspace

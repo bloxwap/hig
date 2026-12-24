@@ -4,7 +4,7 @@ import {ChevronDown} from '@bloxwap/icons/react/chevron-down';
 import {formatNumber} from '@bloxwap/hig/contracts/format';
 import {useNumberLocale} from '../provider.js';
 import {Button} from '../button.js';
-import {RadioGroup,type Choice} from '../selection.js';
+import {RadioGroup,type Choice} from '../selection-controls.js';
 import {ScreenHeader} from './screen-header.js';
 import {SettingSwitch,type SettingAction} from './setting-switch.js';
 export type {SettingAction} from './setting-switch.js';

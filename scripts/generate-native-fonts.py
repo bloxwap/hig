@@ -96,12 +96,11 @@ shutil.copyfile(pkg / 'LICENSE', native / 'OFL.txt')
 (native / 'manifest.json').write_text(json.dumps(manifest, indent=2) + '\n')
 og = ROOT / 'packages/hig/og-fonts/fonts'
 og.mkdir(parents=True, exist_ok=True)
-for stale in og.glob('*.ttf'):
-    if stale.name not in OG_FACES:
+# OG faces share the byte-identical TTFs and OFL.txt in packages/hig/native-fonts/fonts/
+# via package exports and relative URLs so the published @bloxwap/hig tarball does not ship duplicates.
+for stale in (*og.glob('*.ttf'), og / 'OFL.txt'):
+    if stale.exists():
         stale.unlink()
 og_manifest = {'package': manifest['package'], 'version': manifest['version'], 'derivedFrom': '@bloxwap/hig/native-fonts', 'sources': manifest['sources'], 'faces': [face for face in manifest['faces'] if face['asset'] in OG_FACES], 'outputs': {asset: manifest['outputs'][asset] for asset in OG_FACES}}
-for asset in OG_FACES:
-    shutil.copyfile(native / asset, og / asset)
-shutil.copyfile(pkg / 'LICENSE', og / 'OFL.txt')
 (og / 'manifest.json').write_text(json.dumps(og_manifest, indent=2) + '\n')
-print(f'Generated {len(manifest["faces"])} static faces from pinned @bloxwap/font {PACKAGE_VERSION}; copied {len(OG_FACES)} OG faces')
+print(f'Generated {len(manifest["faces"])} static faces from pinned @bloxwap/font {PACKAGE_VERSION}; indexed {len(OG_FACES)} OG faces')

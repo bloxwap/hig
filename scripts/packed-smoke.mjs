@@ -47,15 +47,20 @@ try{
    throw new Error(`Missing export target in tarball: ${target}`);
   }
  }
- // Web consumers load fonts from @bloxwap/font; font binaries ship only under native-fonts/fonts/ and og-fonts/fonts/.
+ // Web consumers load fonts from @bloxwap/font; font binaries ship once under native-fonts/fonts/ (og-fonts shares them).
  const fontFile=/\.(?:ttf|otf|woff2?)$/i;
- const fontDirectories=['native-fonts/fonts/','og-fonts/fonts/'];
+ const fontDirectories=['native-fonts/fonts/'];
  const strayFonts=files.filter(file=>fontFile.test(file)&&!fontDirectories.some(prefix=>file.startsWith(prefix)));
  if(strayFonts.length)throw new Error(`Font binaries outside font entries: ${strayFonts.join(', ')}`);
  const ogFontFiles=files.filter(file=>file.startsWith('og-fonts/'));
  if(!ogFontFiles.length)throw new Error('Missing og-fonts/ in packed tarball');
+ const ogManifest=JSON.parse(readFileSync(join(root,'og-fonts/fonts/manifest.json'),'utf8'));
+ const ogSharedFaces=Object.keys(ogManifest.outputs).map(asset=>`native-fonts/fonts/${asset}`);
+ for(const face of ogSharedFaces){
+  if(!fileSet.has(face))throw new Error(`Missing shared OG face in tarball: ${face}`);
+ }
  const ogFontsLimit=1_000_000;
- const ogFontsGzip=ogFontFiles.reduce((sum,file)=>sum+gzipSync(readFileSync(join(root,file)),{level:9}).length,0);
+ const ogFontsGzip=[...ogFontFiles,...ogSharedFaces].reduce((sum,file)=>sum+gzipSync(readFileSync(join(root,file)),{level:9}).length,0);
  if(ogFontsGzip>=ogFontsLimit)throw new Error(`@bloxwap/hig/og-fonts compresses to ${ogFontsGzip} B, over the ${ogFontsLimit} B OG budget (#99)`);
  // Viewport native module files must ship in @bloxwap/hig while compiled staticlibs/target dirs stay excluded.
  const requiredViewportFiles=[

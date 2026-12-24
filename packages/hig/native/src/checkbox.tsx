@@ -1,7 +1,7 @@
 import { Check } from '@bloxwap/icons/native/check';
 import React from 'react';
 import {Pressable,View} from 'react-native';
-import {nativeMetrics as tokens} from '@bloxwap/hig/tokens';
+import {nativeMetrics as tokens} from '@bloxwap/hig/tokens/native-metrics';
 import {useColors,useControllable,useLayoutDirection} from './provider.js';
 import {Text} from './surface.js';
 import type {CheckedProps} from './selection-types.js';

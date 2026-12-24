@@ -4,14 +4,15 @@ import {SeverityIcon} from './icons.js';
 import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {Animated,BackHandler,Easing,Platform,Pressable,StyleSheet,View,type StyleProp,type ViewStyle} from 'react-native';
 import {formatNumber} from './number-format.js';
-import {Raised,useColors,useControllable,useHIG,useMessages,useNumberLocale,usePresentNumber} from './provider.js';
+import {Raised,useColors,useControllable,useHIG,useMessageOverrides, resolveMessage,useNumberLocale,usePresentNumber} from './provider.js';
+import * as en from '@bloxwap/hig/contracts/messages';
 import {Text} from './surface.js';
 import {Button,IconButton} from './button.js';
 import {NumberFlow} from './animated-number.js';
 import {figureProps} from './figure.js';
 import {Toast,useTransientNotice} from './status.js';
 import {VerticalAddress,addressKind} from './data.js';
-import {withAlpha} from '@bloxwap/hig/tokens';
+import {withAlpha} from '@bloxwap/hig/tokens/with-alpha';
 import {DownIcon,FlipIcon,MenuIcon,ResetIcon,SmallChevron,SwapCapsule,SwapKeypad,SwapNumberText,TokenArt} from './swap-parts.js';
 import {ScreenHeader} from './screen-header.js';
 import {HeaderInfo} from './header-info.js';
@@ -132,7 +133,7 @@ export interface SwapBlockProps {
  * Presentation only. The host owns tokens, balances, prices, the quote, the wallet and the transaction.
  */
 export function SwapBlock({tokens,fromTokens,fromTokensLoading,chains,hotTokenIds,from:fromProp,to:toProp,defaultFrom=null,defaultTo=null,onFromChange,onToChange,amount,onAmountChange,received,fee,fees,quoteLoading,slippage=0.005,onSlippageChange,denomination,onDenominationChange,wallet,onConnect,onDisconnect,recipient,onRecipientChange,onScanRecipient,receive,receiving,onReceivingChange,onSubmit,submitting=false,submittingLabel,onReset,keypad='auto',destination,details,note,noteTone='muted',noteInfo,title,onBack,headingId,controls=true,actionIcon,lockFrom=false,lockTo=false,actionLabel,actionDisabled=false,actionStatus,actionIntent='primary',limitToBalance=false,banner,footer,oneWay:oneWayProp=false,denominationSwitch=true,settings,view:viewProp,onViewChange,style}:SwapBlockProps){
- const env=useHIG();const {direction}=env;const locale=useNumberLocale();const present=usePresentNumber();const colors=useColors();const t=useMessages();
+ const env=useHIG();const {direction}=env;const locale=useNumberLocale();const present=usePresentNumber();const colors=useColors();const t=useMessageOverrides();
  const [from,setFrom]=useControllable<SwapToken|null>(fromProp,defaultFrom,onFromChange);const [to,setTo]=useControllable<SwapToken|null>(toProp,defaultTo,onToChange);
  const boundedUnits=(raw:string)=>{const canonical=decimal(raw,from?.decimals??100);return limitToBalance&&from?.balance!=null&&Number.isFinite(from.balance)&&from.balance>=0&&decimalCompare(canonical,from.balance)>0?decimal(from.balance,from?.decimals??100):canonical;};
  const [defaultMode,setDefaultMode]=useControllable<SwapDenomination>(denomination,'usd',onDenominationChange);
@@ -163,9 +164,9 @@ export function SwapBlock({tokens,fromTokens,fromTokensLoading,chains,hotTokenId
  // A destination or a details card stands in for the To token: one way, and ready from the From side alone.
  const fixed=!!destination||(!!details&&!to);const oneWay=oneWayProp||fixed;
  const eligible=!!from&&(!!to||fixed)&&!destination?.pending&&Number.isFinite(units)&&units>0&&!insufficient;const ready=eligible&&!actionDisabled;
- const readyText=actionLabel??(action==='swap'&&!fixed?t.swapActionSwap:action==='bridge'&&!fixed?t.swapActionBridge:t.swapActionSend);
+ const readyText=actionLabel??(action==='swap'&&!fixed?resolveMessage(t.swapActionSwap, en.swapActionSwap):action==='bridge'&&!fixed?resolveMessage(t.swapActionBridge, en.swapActionBridge):resolveMessage(t.swapActionSend, en.swapActionSend));
  // While the host's submit is in flight the amount may already be cleared: the action keeps its name rather than asking for an amount.
- const actionText=showReceive?t.swapSendFromWallet:!from||(!to&&!fixed)?t.swapChooseToken:destination?.pending?t.swapChooseDestination:submitting?submittingLabel??(actionDisabled&&actionStatus?actionStatus:readyText):units<=0?t.swapEnterAmount:insufficient?t.swapInsufficient(from.symbol):actionDisabled&&actionStatus?actionStatus:readyText;
+ const actionText=showReceive?resolveMessage(t.swapSendFromWallet, en.swapSendFromWallet):!from||(!to&&!fixed)?resolveMessage(t.swapChooseToken, en.swapChooseToken):destination?.pending?resolveMessage(t.swapChooseDestination, en.swapChooseDestination):submitting?submittingLabel??(actionDisabled&&actionStatus?actionStatus:readyText):units<=0?resolveMessage(t.swapEnterAmount, en.swapEnterAmount):insufficient?resolveMessage(t.swapInsufficient, en.swapInsufficient)(from.symbol):actionDisabled&&actionStatus?actionStatus:readyText;
  const pristine=(lockFrom||!from)&&(lockTo||!to)&&input===0;
  // Updater form: several keys can land before the next render, and each must build on the last.
  const latest=useRef(fromMode);latest.current=fromMode;
@@ -184,7 +185,7 @@ export function SwapBlock({tokens,fromTokens,fromTokensLoading,chains,hotTokenId
  const submit=()=>{if(submitting)return;if(showReceive){onConnect?.();return;}if(ready)onSubmit(fixed?'send':action);};
  // A copied address shows as a transient toast capsule (about 4s, dismissible), announced the way Toast announces any notice.
  const beginCopy=useAsyncResult(receive?.address);
- const copyAddress=()=>{const current=beginCopy();if(!receive?.onCopy)return;Promise.resolve().then(receive.onCopy).then(()=>{if(current())showNotice(t.addressCopied);}).catch(()=>{/* The host adapter reports its own failure. */});};
+ const copyAddress=()=>{const current=beginCopy();if(!receive?.onCopy)return;Promise.resolve().then(receive.onCopy).then(()=>{if(current())showNotice(resolveMessage(t.addressCopied, en.addressCopied));}).catch(()=>{/* The host adapter reports its own failure. */});};
  const chainList=useMemo(()=>{if(chains)return chains;const seen=new Map<string|number,SwapChain>();for(const token of tokens)if(!seen.has(token.chainId))seen.set(token.chainId,{chainId:token.chainId,name:token.chain,icon:typeof token.chainIcon==='string'?token.chainIcon:undefined});return [...seen.values()];},[chains,tokens]);
  const usdText=(value:number)=>formatNumber(value,locale,present({style:'currency',currency:'USD'}));
  const fraction=entry.includes('.')?Math.min(entry.length-entry.indexOf('.')-1,fromMode==='usd'?2:8):0;
@@ -200,7 +201,7 @@ export function SwapBlock({tokens,fromTokens,fromTokensLoading,chains,hotTokenId
     {typeof token.caption==='object'?<NumberFlow testID='swap-caption' {...figureProps(token.caption)} tone='muted' style={smallType}/>:<Text style={small}>{token.caption}</Text>}
    </View>
   </View>
-  {side==='from'&&(token.balance??0)>0?<SwapCapsule disabled={submitting} testID='swap-max' onPress={()=>typed(unitsToEntry(token.balance??0,fromMode,fromPrice))}><Text style={small}>{t.swapMax}</Text></SwapCapsule>:null}
+  {side==='from'&&(token.balance??0)>0?<SwapCapsule disabled={submitting} testID='swap-max' onPress={()=>typed(unitsToEntry(token.balance??0,fromMode,fromPrice))}><Text style={small}>{resolveMessage(t.swapMax, en.swapMax)}</Text></SwapCapsule>:null}
  </>;
  const header=(side:'from'|'to',token:SwapToken)=><>
   <View pointerEvents='none' style={{flex:1,minWidth:0,flexDirection:'row',alignItems:'flex-start',gap:12}}>
@@ -211,24 +212,24 @@ export function SwapBlock({tokens,fromTokens,fromTokensLoading,chains,hotTokenId
   </View>
   {side==='from'?((token.balance??0)>0?<View pointerEvents='box-none' style={{alignItems:'flex-end',gap:8,maxWidth:'60%'}}>
     <View pointerEvents='box-none' style={{flexDirection:'row',flexWrap:'wrap',justifyContent:'flex-end',gap:8}}>
-     <SwapCapsule disabled={submitting} testID='swap-test' onPress={()=>typed(unitsToEntry(testAmount(token),fromMode,fromPrice))}><Text style={small}>{t.swapTest}</Text></SwapCapsule>
-     <SwapCapsule disabled={submitting} testID='swap-max' onPress={()=>typed(unitsToEntry(token.balance??0,fromMode,fromPrice))}><Text style={small}>{t.swapMax}</Text></SwapCapsule>
+     <SwapCapsule disabled={submitting} testID='swap-test' onPress={()=>typed(unitsToEntry(testAmount(token),fromMode,fromPrice))}><Text style={small}>{resolveMessage(t.swapTest, en.swapTest)}</Text></SwapCapsule>
+     <SwapCapsule disabled={submitting} testID='swap-max' onPress={()=>typed(unitsToEntry(token.balance??0,fromMode,fromPrice))}><Text style={small}>{resolveMessage(t.swapMax, en.swapMax)}</Text></SwapCapsule>
     </View>
     <View pointerEvents='none'><NumberFlow testID='swap-balance' value={token.balance} options={{maximumFractionDigits:6}} suffix={` ${token.symbol}`} tone='muted' style={smallType}/></View>
    </View>:null)
    :<View pointerEvents='box-none' style={{alignItems:'flex-end',gap:8,maxWidth:'60%'}}>
-    <SwapCapsule disabled={submitting} testID='swap-slippage' label={t.swapSlippage(slippageText)} onPress={()=>!submitting&&show(onSlippageChange?'slippage':'settings')}><SwapNumberText template={t.swapSlippage} text={slippageText} value={slippage*100} formattedValue={slippageText.slice(0,-1)} suffix='%'/></SwapCapsule>
-    <View pointerEvents='none'><SwapNumberText testID='swap-fee' template={t.swapFee} text={feeAmount} value={feeKnown?fee:null} options={usdOptions}/></View>
+    <SwapCapsule disabled={submitting} testID='swap-slippage' label={resolveMessage(t.swapSlippage, en.swapSlippage)(slippageText)} onPress={()=>!submitting&&show(onSlippageChange?'slippage':'settings')}><SwapNumberText template={resolveMessage(t.swapSlippage, en.swapSlippage)} text={slippageText} value={slippage*100} formattedValue={slippageText.slice(0,-1)} suffix='%'/></SwapCapsule>
+    <View pointerEvents='none'><SwapNumberText testID='swap-fee' template={resolveMessage(t.swapFee, en.swapFee)} text={feeAmount} value={feeKnown?fee:null} options={usdOptions}/></View>
    </View>}
  </>;
  const receiveView=(view:{address:string;qr?:React.ReactNode;onCopy?:()=>Promise<void>|void})=>{
   const body=<>{view.qr?<View style={{width:132,height:132,padding:8,borderRadius:16,backgroundColor:colors.background}}>{view.qr}</View>:null}
    <View accessible={false} accessibilityElementsHidden importantForAccessibility='no-hide-descendants'><VerticalAddress address={view.address} rowHeight={addressKind(view.address)==='ethereum'?22:16}/></View></>;
   const layout:ViewStyle={flexDirection:'row',alignItems:'center',justifyContent:'space-evenly',gap:12,paddingTop:8,paddingHorizontal:16,paddingBottom:20};
-  return view.onCopy?<Pressable accessibilityRole='button' accessibilityLabel={`${t.copyAddress}: ${view.address}`} testID='swap-receive' onPress={copyAddress} style={({pressed})=>[layout,{opacity:pressed?0.8:1}]}>{body}</Pressable>:<View accessible accessibilityLabel={view.address} testID='swap-receive' style={layout}>{body}</View>;
+  return view.onCopy?<Pressable accessibilityRole='button' accessibilityLabel={`${resolveMessage(t.copyAddress, en.copyAddress)}: ${view.address}`} testID='swap-receive' onPress={copyAddress} style={({pressed})=>[layout,{opacity:pressed?0.8:1}]}>{body}</Pressable>:<View accessible accessibilityLabel={view.address} testID='swap-receive' style={layout}>{body}</View>;
  };
  const card=(side:'from'|'to')=>{
-  const token=side==='from'?from:to,label=side==='from'?t.swapFrom:t.swapTo,mode=side==='from'?fromMode:toMode,locked=side==='from'?lockFrom:lockTo;
+  const token=side==='from'?from:to,label=side==='from'?resolveMessage(t.swapFrom, en.swapFrom):resolveMessage(t.swapTo, en.swapTo),mode=side==='from'?fromMode:toMode,locked=side==='from'?lockFrom:lockTo;
   const cardUnits=side==='from'?units:receivedUnits,cardUsd=side==='from'?usd:receivedUsd;
   const shown=side==='from'?input:mode==='token'?receivedUnits:receivedUsd;
   const options={minimumFractionDigits:side==='from'?fraction:0,maximumFractionDigits:mode==='usd'?2:8,useGrouping:false};
@@ -237,7 +238,7 @@ export function SwapBlock({tokens,fromTokens,fromTokensLoading,chains,hotTokenId
   return <View testID={`swap-card-${side}`} style={{backgroundColor:colors.surface,borderRadius:24,overflow:'hidden'}}><Raised>
    <View>
     {/* A locked side shows its token but offers no picker. */}
-    {locked?null:<Pressable accessibilityRole='button' accessibilityLabel={t.swapSelectToken(label)} disabled={submitting} testID={`swap-slot-${side}`} onPress={()=>!submitting&&show(side)} style={StyleSheet.absoluteFill}/>}
+    {locked?null:<Pressable accessibilityRole='button' accessibilityLabel={resolveMessage(t.swapSelectToken, en.swapSelectToken)(label)} disabled={submitting} testID={`swap-slot-${side}`} onPress={()=>!submitting&&show(side)} style={StyleSheet.absoluteFill}/>}
     <View pointerEvents='box-none' style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:12,minHeight:84,padding:16}}>
      {token?token.caption!==undefined?account(side,token,locked):header(side,token):<View pointerEvents='none'><Text accessible={false} style={{fontSize:40,lineHeight:46,fontWeight:'500',letterSpacing:-0.8,color:colors.faint}}>{label}…</Text></View>}
     </View>
@@ -246,10 +247,10 @@ export function SwapBlock({tokens,fromTokens,fromTokensLoading,chains,hotTokenId
     {/* The slot above is the accessible control for the picker; this larger target is for touch only. */}
     {locked?null:<Pressable accessible={false} importantForAccessibility='no' testID={`swap-area-${side}`} onPress={()=>!submitting&&show(side)} style={StyleSheet.absoluteFill}/>}
     <View pointerEvents='box-none' style={{alignItems:'center',gap:8,paddingTop:4,paddingHorizontal:16,paddingBottom:20}}>
-     <View pointerEvents='none' accessible accessibilityLabel={t.swapAmount(label)} accessibilityValue={{text:formattedEntry??`${prefix}${formatNumber(shown,locale,options)}${suffix}`}} testID={`swap-amount-${side}`}>
+     <View pointerEvents='none' accessible accessibilityLabel={resolveMessage(t.swapAmount, en.swapAmount)(label)} accessibilityValue={{text:formattedEntry??`${prefix}${formatNumber(shown,locale,options)}${suffix}`}} testID={`swap-amount-${side}`}>
       <NumberFlow value={shown} formattedValue={formattedEntry} prefix={prefix} suffix={side==='from'&&mode==='token'?'':suffix} options={options} tone={side==='to'?'muted':'text'} maxFontSizeMultiplier={1.5} style={{fontSize:44,lineHeight:50,fontWeight:'700',letterSpacing:-0.9,textAlign:'center'}}/>
      </View>
-     {denominationSwitch&&<SwapCapsule disabled={submitting} label={t.swapSwitchDenomination} testID={`swap-mode-${side}`} onPress={()=>!submitting&&(side==='from'?switchFromMode(fromMode==='usd'?'token':'usd'):applyToMode(toMode==='usd'?'token':'usd'))}>
+     {denominationSwitch&&<SwapCapsule disabled={submitting} label={resolveMessage(t.swapSwitchDenomination, en.swapSwitchDenomination)} testID={`swap-mode-${side}`} onPress={()=>!submitting&&(side==='from'?switchFromMode(fromMode==='usd'?'token':'usd'):applyToMode(toMode==='usd'?'token':'usd'))}>
       <Text accessible={false} style={[small,{opacity:0.5}]}>=</Text>
       {mode==='token'?<NumberFlow testID={`swap-conversion-${side}`} value={cardUsd} options={usdOptions} tone='muted' style={smallType}/>:<NumberFlow testID={`swap-conversion-${side}`} value={cardUnits} options={{maximumFractionDigits:8,useGrouping:false}} suffix={token?` ${token.symbol}`:''} tone='muted' style={smallType}/>}
       <FlipIcon color={colors.muted} size={14}/>
@@ -266,7 +267,7 @@ export function SwapBlock({tokens,fromTokens,fromTokensLoading,chains,hotTokenId
    <View accessible={false} accessibilityElementsHidden importantForAccessibility='no-hide-descendants'>{art}</View>
    <View style={{flex:1,minWidth:0}}><Text testID='swap-destination-title' style={{fontWeight:destination.pending?'500':'600',lineHeight:21}}>{destination.title}</Text>{destination.subtitle?<Text style={small}>{destination.subtitle}</Text>:null}{destination.address?<Text style={small}>{shortAddress(destination.address)}</Text>:null}</View>
    {destination.detail||fee!==undefined||destination.onPress?<View style={{flexDirection:'row',alignItems:'center',gap:8,maxWidth:'60%'}}>
-    <View style={{alignItems:'flex-end',gap:8,flexShrink:1}}>{typeof destination.detail==='object'?<NumberFlow testID='swap-destination-detail' {...figureProps(destination.detail)} tone='muted' style={{...smallType,textAlign:'right'}}/>:destination.detail?<Text style={[small,{textAlign:'right'}]}>{destination.detail}</Text>:null}{fee!==undefined?<SwapNumberText testID='swap-destination-fee' align='right' template={t.swapFee} text={feeAmount} value={feeKnown?fee:null} options={usdOptions}/>:null}</View>
+    <View style={{alignItems:'flex-end',gap:8,flexShrink:1}}>{typeof destination.detail==='object'?<NumberFlow testID='swap-destination-detail' {...figureProps(destination.detail)} tone='muted' style={{...smallType,textAlign:'right'}}/>:destination.detail?<Text style={[small,{textAlign:'right'}]}>{destination.detail}</Text>:null}{fee!==undefined?<SwapNumberText testID='swap-destination-fee' align='right' template={resolveMessage(t.swapFee, en.swapFee)} text={feeAmount} value={feeKnown?fee:null} options={usdOptions}/>:null}</View>
     {destination.onPress?<View testID='swap-destination-chevron'><SmallChevron color={colors.muted} trailing/></View>:null}
    </View>:null}
   </View>:null;
@@ -286,17 +287,17 @@ export function SwapBlock({tokens,fromTokens,fromTokensLoading,chains,hotTokenId
   <View style={{height:8,zIndex:1,alignItems:'center'}}>
    {/* A disc in the page colour breaks the seam between the cards; the control sits on it. */}
    <View style={{position:'absolute',top:-15,width:38,height:38,borderRadius:19,backgroundColor:colors.background,alignItems:'center',justifyContent:'center'}}>
-    {oneWay?<View testID='swap-one-way' style={{width:32,height:32,borderRadius:16,alignItems:'center',justifyContent:'center',backgroundColor:colors.nested}}><DownIcon color={colors.muted}/></View>:<Pressable accessibilityRole='button' accessibilityLabel={t.swapFlip} accessibilityState={{disabled:submitting||!from||!to}} disabled={submitting||!from||!to} testID='swap-flip' onPress={flip} hitSlop={6} style={({pressed})=>({width:32,height:32,borderRadius:16,alignItems:'center',justifyContent:'center',backgroundColor:!from||!to?colors.surface:colors.nested,opacity:pressed?0.85:1})}><FlipIcon color={!from||!to?colors.faint:colors.muted}/></Pressable>}
+    {oneWay?<View testID='swap-one-way' style={{width:32,height:32,borderRadius:16,alignItems:'center',justifyContent:'center',backgroundColor:colors.nested}}><DownIcon color={colors.muted}/></View>:<Pressable accessibilityRole='button' accessibilityLabel={resolveMessage(t.swapFlip, en.swapFlip)} accessibilityState={{disabled:submitting||!from||!to}} disabled={submitting||!from||!to} testID='swap-flip' onPress={flip} hitSlop={6} style={({pressed})=>({width:32,height:32,borderRadius:16,alignItems:'center',justifyContent:'center',backgroundColor:!from||!to?colors.surface:colors.nested,opacity:pressed?0.85:1})}><FlipIcon color={!from||!to?colors.faint:colors.muted}/></Pressable>}
    </View>
   </View>
   {toCard}
   {note&&!info?<View testID='swap-note' style={tone?{marginTop:8,flexDirection:'row',alignItems:'flex-start',gap:8,paddingVertical:12,paddingHorizontal:16,borderRadius:16,backgroundColor:withAlpha(tone,0.1)}:{marginTop:8,paddingHorizontal:4}}>{tone&&<View accessibilityElementsHidden importantForAccessibility='no-hide-descendants'><SeverityIcon kind={noteTone==='warning'?'warning':'error'} color={tone}/></View>}<Text style={{flexShrink:1,fontSize:14,lineHeight:21,color:tone?colors.text:colors.muted}}>{note}</Text></View>:null}
-  {!showReceive&&keypad!=='never'?<SwapKeypad onKey={press} label={t.swapKeypad} deleteLabel={t.swapDelete}/>:null}
+  {!showReceive&&keypad!=='never'?<SwapKeypad onKey={press} label={resolveMessage(t.swapKeypad, en.swapKeypad)} deleteLabel={resolveMessage(t.swapDelete, en.swapDelete)}/>:null}
   <View style={{flexDirection:'row',alignItems:'center',gap:8,marginTop:16}}>
-   {controls?<IconButton intent='secondary' label={t.swapSettings} suppressFeedback testID='swap-settings-button' disabled={submitting} onPress={()=>!submitting&&show('settings')}><MenuIcon color={colors.text}/></IconButton>:null}
+   {controls?<IconButton intent='secondary' label={resolveMessage(t.swapSettings, en.swapSettings)} suppressFeedback testID='swap-settings-button' disabled={submitting} onPress={()=>!submitting&&show('settings')}><MenuIcon color={colors.text}/></IconButton>:null}
    {/* Button lays its children in a row: the decorative icon rides before the label and adds nothing to the name. */}
    <Button intent={actionIntent} busy={submitting} disabled={!showReceive&&!ready} testID='swap-action' onPress={submit} style={{flex:1,alignSelf:'auto'}}>{actionIcon?<View key='icon' testID='swap-action-icon' accessible={false} accessibilityElementsHidden importantForAccessibility='no-hide-descendants'>{actionIcon}</View>:null}{actionText}</Button>
-   {controls?<IconButton intent='secondary' label={t.swapReset} disabled={pristine||submitting} testID='swap-reset' onPress={reset}><ResetIcon color={colors.text}/></IconButton>:null}
+   {controls?<IconButton intent='secondary' label={resolveMessage(t.swapReset, en.swapReset)} disabled={pristine||submitting} testID='swap-reset' onPress={reset}><ResetIcon color={colors.text}/></IconButton>:null}
   </View>
   {notice?<View style={{marginTop:8,alignItems:'center'}}><Toast notices={[notice]} onDismiss={dismissNotice}/></View>:null}
   {footer?<View testID='swap-footer' style={{marginTop:16}}>{footer}</View>:null}

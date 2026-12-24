@@ -1,5 +1,5 @@
 import {execFile} from 'node:child_process';
-import {mkdirSync,copyFileSync,existsSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
+import {mkdirSync,existsSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
 import {promisify} from 'node:util';
 import {transform} from 'esbuild';
 import {compilerCommand} from './compiler.mjs';
@@ -40,7 +40,9 @@ const compileEntry=async p=>{
  await execInherited(compilerCommand[0],[...compilerCommand.slice(1),'-p',`packages/hig/${p}/tsconfig.json`]);
  if(p==='tokens'){
   mkdirSync('packages/hig/tokens/dist',{recursive:true});
-  for(const f of ['tokens.css','manifest.json'])copyFileSync(`packages/hig/tokens/generated/${f}`,`packages/hig/tokens/dist/${f}`);
+  const {code}=await transform(readFileSync('packages/hig/tokens/generated/tokens.css','utf8'),{loader:'css',minify:true});
+  writeFileSync('packages/hig/tokens/dist/tokens.css',code);
+  writeFileSync('packages/hig/tokens/dist/manifest.json',JSON.stringify(JSON.parse(readFileSync('packages/hig/tokens/generated/manifest.json','utf8'))));
  }else if(p==='react'){
   for(const css of ['styles.css','base.css']){
    const src=`packages/hig/react/src/${css}`;

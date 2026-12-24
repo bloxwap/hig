@@ -18,8 +18,11 @@ const notices=[{id:'1',message:'Copié',severity:'success' as const}];
 
 describe('translated built-in strings (web)',()=>{
  it('renders English defaults without a provider',()=>{
-  render(<Dialog open onOpenChange={()=>{}} title='Review' description='Verify amount'><p/></Dialog>);
-  expect(within(screen.getByRole('dialog')).getByRole('button',{name:'Close'})).toBeTruthy();
+  function Probe(){return <output>{useMessages().close}</output>;}
+  render(<Dialog open onOpenChange={()=>{}} title='Review' description='Verify amount'><Probe/></Dialog>);
+  const dialog=screen.getByRole('dialog');
+  expect(within(dialog).getByRole('status').textContent).toBe('Close');
+  expect(within(dialog).getByRole('button',{name:'Close'})).toBeTruthy();
   cleanup();
   render(<><Toast notices={[{id:'1',message:'Copied',severity:'success'}]} onDismiss={()=>{}}/><Button busy>Confirm</Button></>);
   // The close control draws a symbol; its wording lives in the accessible name only.

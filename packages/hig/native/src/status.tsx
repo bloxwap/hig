@@ -2,7 +2,7 @@ import {StaticLoadingRing} from './static-loading-ring.js';
 import {useBusySpinner} from './use-busy-spinner.js';
 import {progressValue} from '@bloxwap/hig/contracts/invariants';
 import React,{useEffect,useRef,useState} from 'react';
-import {tokens,nativeMetrics} from '@bloxwap/hig/tokens';
+import {nativeMetrics} from '@bloxwap/hig/tokens/native-metrics';
 import {capsuleRadius} from './modal-radius.js';
 import {CloseIcon,EmptyIcon,SeverityIcon} from './icons.js';
 import {notificationDelta} from '@bloxwap/hig/contracts/announcements';
@@ -19,14 +19,7 @@ export type {AccentRole} from './roles.js';
 const severityRole={info:'info',note:'info',success:'positive',tip:'positive',warning:'warning',error:'negative'} as const;
 /** `note` and `tip` are documentation callout severities that reuse the info and positive token roles; `default` is the neutral variant (a faint `text` tint, title in `text`). */
 export type AlertSeverity=keyof typeof severityRole|'default';
-/** A badge's meaning, as on web: explicit, never inferred from text or a number's sign. */
-export type BadgeTone='neutral'|'positive'|'negative'|'warning'|'info';
-export interface BadgeProps {children?:React.ReactNode;/** `positive`, `negative`, `warning` or `info` draws the label in that token role over a 15% wash of it, like web `.hig-badge[data-tone]`; `neutral` (default) keeps the well fill. */tone?:BadgeTone;/** A 6dp status dot in the label colour on the leading edge, hidden from assistive technology. */dot?:boolean;testID?:string}
-/** Neutral chip in the dark well fill (one step lighter inside a Surface, Dialog or sheet). */
-export function Badge({children,tone='neutral',dot,testID}:BadgeProps){const fills=useFills();const colors=useColors();const accent=tone==='positive'||tone==='negative'||tone==='warning'||tone==='info'?colors[tone]:undefined;
- /* 15% of the role over whatever is behind, as web color-mix with transparent. */
- const fill=accent?`${accent}26`:fills.well;const chip={alignSelf:'flex-start' as const,maxWidth:'100%' as const,backgroundColor:fill,overflow:'hidden' as const,borderRadius:9999,paddingVertical:4,paddingHorizontal:10};const label=accent?{color:accent}:null;
- return dot?<View testID={testID} style={[chip,{flexDirection:'row',alignItems:'center',gap:6}]}><View accessibilityElementsHidden importantForAccessibility='no-hide-descendants' style={{width:6,height:6,borderRadius:3,backgroundColor:accent??colors.text}}/><Text style={[label,{flexShrink:1}]}>{children}</Text></View>:<Text testID={testID} style={label?[chip,label]:chip}>{children}</Text>;}
+export {Badge,type BadgeProps,type BadgeTone} from './badge.js';
 /** Opaque sRGB blend of `tone` into `base` (both `#rrggbb`): the native counterpart of CSS `color-mix`. */
 const tint=(tone:string,base:string,amount:number)=>'#'+[1,3,5].map(i=>Math.round(parseInt(base.slice(i,i+2),16)*(1-amount)+parseInt(tone.slice(i,i+2),16)*amount).toString(16).padStart(2,'0')).join('');
 /** Severity tints the fill 10% and colours the title from a token role (info/note → info, success/tip → positive, warning, error → negative; default → 6% of `text`), with no stroke or glow; `tone` swaps in another approved token role, never a raw colour. A non-string title renders inside the Heading, so pass strings or inline Text; its visible text is announced. A string or number child is drawn in a HIG `Text`. `announce` (default true) speaks the title and body when they appear or change; pass `false` for guidance that is present from the start. */
@@ -102,7 +95,7 @@ export function toastFrame(colors:Readonly<Record<string,string>>,{severity='inf
  return {accent:color,style:{borderWidth:2,borderColor:color,backgroundColor:colors.background,borderRadius:stacked?32:described?16:9999,boxShadow:hex(color)?`0 0 24px ${alphaOf(color,0.55)}`:undefined}};
 }
 export type NotificationVariant='notification-pill'|'inline-action'|'dual-action'|'dismissible-panel';
-const ToastActionContext=React.createContext<{accent:string;rank:'primary'|'secondary';fullWidth?:boolean}|null>(null);
+const ToastActionContext=/* @__PURE__ */ React.createContext<{accent:string;rank:'primary'|'secondary';fullWidth?:boolean}|null>(null);
 export interface ToastNoticeProps {
  /** Uses the matching HIG notification gallery presentation. */
  variant?:NotificationVariant;
@@ -186,7 +179,7 @@ export function ToastAction({children,icon,onPress,accessibilityLabel,testID}:To
   {typeof children==='string'?<Text style={{fontWeight:'800',fontSize:14,color}}>{children}</Text>:children}
  </Button>;
 }
-const PersistentNotice = React.memo(function PersistentNotice({
+const PersistentNotice = /* @__PURE__ */ React.memo(function PersistentNotice({
  id, message, severity, action, dismiss, formatDismiss, onDismiss, description, closable
 }: Notice & {dismiss:string; formatDismiss:typeof en.dismissNotice; onDismiss?:(id:string)=>void}) {
  return <ToastNotice message={message} severity={severity} action={action} description={description}
@@ -281,11 +274,11 @@ export function EmptyState({title,description,action,illustration,titleStyle,des
  {action}
 </Surface>;}
 const statusRole={online:'positive',stale:'warning',offline:'muted'} as const;
-const ringEasing=Easing.out(Easing.quad);
+const ringEasing=/* @__PURE__ */ Easing.out(Easing.quad);
 /** The dot carries the state colour. Online and stale emit a ring that grows and fades in that colour; offline and reduced motion stay still. */
 export function StatusIndicator({label,state}: {label:string;state:'online'|'offline'|'stale'}){const messages=useMessageOverrides();const reducedMotion=useReducedMotion();const direction=useLayoutDirection();const colors=useColors();const text={online:messages.statusOnline??en.statusOnline,offline:messages.statusOffline??en.statusOffline,stale:messages.statusStale??en.statusStale}[state]??state;const color=colors[statusRole[state]??'muted'];const live=!reducedMotion&&(state==='online'||state==='stale');const ring=useLoop(live,1600,ringEasing);
  const motion=React.useMemo(()=>ring?{
   opacity:ring.interpolate({inputRange:[0,1],outputRange:[.6,0]}),
   transform:[{scale:ring.interpolate({inputRange:[0,1],outputRange:[1,3]})}],
  }:null,[ring]);
- return <View style={{direction,flexDirection:'row',alignItems:'center',gap:tokens.space.sm}}><View accessible={false} accessibilityElementsHidden importantForAccessibility='no-hide-descendants' style={{width:7,height:7}}>{motion&&<Animated.View style={[{position:'absolute',width:7,height:7,borderRadius:4,backgroundColor:color},motion]}/>}<View style={{width:7,height:7,borderRadius:4,backgroundColor:color}}/></View><Text style={{flexShrink:1,minWidth:0}}>{label}: {text}</Text></View>;}
+ return <View style={{direction,flexDirection:'row',alignItems:'center',gap:nativeMetrics.space.sm}}><View accessible={false} accessibilityElementsHidden importantForAccessibility='no-hide-descendants' style={{width:7,height:7}}>{motion&&<Animated.View style={[{position:'absolute',width:7,height:7,borderRadius:4,backgroundColor:color},motion]}/>}<View style={{width:7,height:7,borderRadius:4,backgroundColor:color}}/></View><Text style={{flexShrink:1,minWidth:0}}>{label}: {text}</Text></View>;}

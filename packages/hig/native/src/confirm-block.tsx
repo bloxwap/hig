@@ -2,7 +2,8 @@ import {InlineNotice} from './status.js';
 import {AddressReadout} from './address-readout.js';
 import React from 'react';
 import {View,type ScrollViewProps} from 'react-native';
-import {useColors,useHIG,useMessages} from './provider.js';
+import {useColors,useHIG,useMessageOverrides, resolveMessage} from './provider.js';
+import * as en from '@bloxwap/hig/contracts/messages';
 import {Text} from './surface.js';
 import {Button} from './button.js';
 import {NumberFlow} from './animated-number.js';
@@ -95,9 +96,9 @@ export function ConfirmBlock({amount,symbol,amountOptions=amountFormat,amountLab
  // What busy holds besides the confirming action: Back, Cancel and the tertiary action, unless the host lets them leave the wait (Back alone with backWhileBusy).
  const held=!!busy&&!cancelWhileBusy;
  const backHeld=held&&!backWhileBusy;
- const colors=useColors(),t=useMessages(),{direction}=useHIG();
+ const colors=useColors(),t=useMessageOverrides(),{direction}=useHIG();
  const id=(part:string)=>`${testID}-${part}`;
- const note=warning===undefined?(address!==undefined?t.sendWarning(symbol??'',network??''):null):warning;
+ const note=warning===undefined?(address!==undefined?resolveMessage(t.sendWarning, en.sendWarning)(symbol??'',network??''):null):warning;
  // Read-only lines, each read as one: "To, 0x…".
  // With oneLineDetails every line but the address is one line: the label keeps its width, the value truncates.
  // A value that is not text is set inside the one-line Text too, so its text content truncates with an ellipsis as on web.
@@ -107,8 +108,8 @@ export function ConfirmBlock({amount,symbol,amountOptions=amountFormat,amountLab
  </View>;};
  const toPart='to',networkPart='network',
   shown=address===undefined?null:<AddressReadout address={address}/>,
-  lines=[...(address!==undefined?[line(toPart,t.sendTo,shown,address)]:[]),...(network!==undefined?[line(networkPart,t.sendNetwork,network)]:[]),...(details??[]).map((detail,index)=>line(`detail-${index}`,detail.label,detail.value,detail.valueLabel))];
- const header=<ScreenHeader title={title??t.confirmSend} onBack={onBack} backDisabled={backHeld} backProps={backProps} action={headerAction} headingId={headingId} testID={testID}/>;
+  lines=[...(address!==undefined?[line(toPart,resolveMessage(t.sendTo, en.sendTo),shown,address)]:[]),...(network!==undefined?[line(networkPart,resolveMessage(t.sendNetwork, en.sendNetwork),network)]:[]),...(details??[]).map((detail,index)=>line(`detail-${index}`,detail.label,detail.value,detail.valueLabel))];
+ const header=<ScreenHeader title={title??resolveMessage(t.confirmSend, en.confirmSend)} onBack={onBack} backDisabled={backHeld} backProps={backProps} action={headerAction} headingId={headingId} testID={testID}/>;
  const hasBody=(children!=null&&children!==false)||!!points?.length;
  const tertiaryInert=held||!!tertiaryAction?.disabled;
  const body=<>
@@ -126,11 +127,11 @@ export function ConfirmBlock({amount,symbol,amountOptions=amountFormat,amountLab
     <Text style={{flexShrink:1,fontSize:16,lineHeight:24,color:colors.muted}}>{point}</Text>
    </View>)}</View>:null}
   </View>:null}
-  {note!=null&&note!==false?<InlineNotice accessible testID={id('warning')} severity='warning' title={warningTitle??t.sendWarningTitle} description={note}/>:null}
+  {note!=null&&note!==false?<InlineNotice accessible testID={id('warning')} severity='warning' title={warningTitle??resolveMessage(t.sendWarningTitle, en.sendWarningTitle)} description={note}/>:null}
   {notice}
   <View testID={id('actions')} style={{direction,flexDirection:'row',gap:8}}>
-   {onCancel?<Button testID={cancelTestID??id('cancel')} intent='secondary' disabled={held||!!cancelDisabled} onPress={onCancel} style={{flex:1,alignSelf:'auto'}}>{cancelLabel??t.cancel}</Button>:null}
-   <Button testID={confirmTestID??id('confirm')} intent={confirmIntent} busy={busy} disabled={confirmDisabled} onPress={onConfirm} style={{flex:1,alignSelf:'auto'}}>{confirmLabel??t.confirmSend}</Button>
+   {onCancel?<Button testID={cancelTestID??id('cancel')} intent='secondary' disabled={held||!!cancelDisabled} onPress={onCancel} style={{flex:1,alignSelf:'auto'}}>{cancelLabel??resolveMessage(t.cancel, en.cancel)}</Button>:null}
+   <Button testID={confirmTestID??id('confirm')} intent={confirmIntent} busy={busy} disabled={confirmDisabled} onPress={onConfirm} style={{flex:1,alignSelf:'auto'}}>{confirmLabel??resolveMessage(t.confirmSend, en.confirmSend)}</Button>
   </View>
   {tertiaryAction?<Button testID={tertiaryAction.testID??id('tertiary')} intent='ghost' fullWidth disabled={tertiaryInert} onPress={tertiaryAction.onSelect} accessibilityLabel={tertiaryAction.label} contentMode='custom' style={{marginTop:-8}}>
    <Text style={{fontSize:16,fontWeight:'600',textAlign:'center',color:tertiaryInert?colors.faint:tertiaryAction.tone==='destructive'?colors.negative:colors.muted}}>{tertiaryAction.label}</Text>

@@ -8,7 +8,7 @@ import {AccessibilityInfo,BackHandler,findNodeHandle,Keyboard,PixelRatio,Platfor
 import Reanimated,{cancelAnimation,ReduceMotion,runOnJS,scrollTo,useAnimatedProps,useAnimatedReaction,useAnimatedRef,useAnimatedScrollHandler,useAnimatedStyle,useDerivedValue,useSharedValue,withTiming,type DerivedValue,type SharedValue} from 'react-native-reanimated';
 import {Gesture,GestureDetector,type GestureType} from 'react-native-gesture-handler';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
-import {nativeMetrics as tokens} from '@bloxwap/hig/tokens';
+import {nativeMetrics as tokens} from '@bloxwap/hig/tokens/native-metrics';
 import * as en from '@bloxwap/hig/contracts/messages';
 import {Raised,useColors,useLayoutDirection,useMessageOverrides,useReducedMotion} from './provider.js';
 import {Heading,Text,Stack} from './surface.js';

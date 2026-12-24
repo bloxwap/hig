@@ -3,7 +3,8 @@ import {QrCode} from '@bloxwap/icons/native/qr-code';
 import {depositIcon} from '@bloxwap/hig/tokens/deposit-icons';
 import {View} from 'react-native';
 import {SvgXml} from 'react-native-svg';
-import {useColors, useMessages} from './provider.js';
+import {useColors, useMessageOverrides, resolveMessage} from './provider.js';
+import * as en from '@bloxwap/hig/contracts/messages';
 import {Text} from './surface.js';
 import {ListGroup, ListRow} from './list-group.js';
 import {ScreenHeader} from './screen-header.js';
@@ -27,12 +28,12 @@ export interface DepositBlockProps {
 }
 
 export function DepositBlock({title, description, methods, onSelect, onBack, headerAction, headingId}: DepositBlockProps) {
-  const messages = useMessages();
+  const messages = useMessageOverrides();
   const colors = useColors();
   const qr = methods.find(method => method.id === 'qr');
   const orderedMethods = qr ? [qr, ...methods.filter(method => method.id !== 'qr')] : methods;
   return <View style={{gap: 12}}>
-    <ScreenHeader title={title ?? messages.deposit} onBack={onBack} action={headerAction} headingId={headingId}/>
+    <ScreenHeader title={title ?? resolveMessage(messages.deposit, en.deposit)} onBack={onBack} action={headerAction} headingId={headingId}/>
     {description && <Text style={{color: colors.muted, fontSize: 14, textAlign: 'center'}}>{description}</Text>}
     <ListGroup>{orderedMethods.map(method => {
       const svg = depositIcon(method.id);

@@ -3,7 +3,7 @@ import {formatCountdown,watchCountdown} from '@bloxwap/hig/contracts/format';
 import {Image,Pressable,View,type FlatListProps,type ScrollViewProps,type ViewStyle} from 'react-native';
 import {openSafeUrl} from './safe-url.js';
 import {formatNumber} from './number-format.js';
-import {withAlpha} from '@bloxwap/hig/tokens';
+import {withAlpha} from '@bloxwap/hig/tokens/with-alpha';
 import {useColors,useFills,useLayoutDirection,useMonoFontFamily,useNumberLocale,usePresentNumber} from './provider.js';
 import {Surface,Text} from './surface.js';
 import {Button} from './button.js';

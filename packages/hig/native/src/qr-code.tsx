@@ -2,7 +2,8 @@ import React,{memo,useMemo} from 'react';
 import {Image,StyleSheet,View,type StyleProp,type ViewStyle} from 'react-native';
 import Svg,{Path,Rect} from 'react-native-svg';
 import {QR_QUIET_ZONE,qrCodeGeometry,qrFrame,qrTileAttributes,type QRErrorCorrection} from '@bloxwap/hig/contracts/qr';
-import {useColors,useMessages} from './provider.js';
+import {useColors,useMessageOverrides, resolveMessage} from './provider.js';
+import * as en from '@bloxwap/hig/contracts/messages';
 export type {QRErrorCorrection} from '@bloxwap/hig/contracts/qr';
 export interface QRCodeProps {
  /** The text to encode: an address, a payment URI, a link. Digits pack tightest, then upper-case alphanumerics, then UTF-8. A value too long for a QR code draws an empty square. */
@@ -39,12 +40,12 @@ const styles=StyleSheet.create({centre:{position:'absolute',top:0,right:0,bottom
  * per `value`, `errorCorrection` and arena; `size`, the colours and the quiet zone only change props of the drawing.
  */
 const MemoQRCode=memo(function QRCodeInner({value,size=196,arena,errorCorrection,color,background,quietZone=QR_QUIET_ZONE,tilePadding,label,decorative=false,testID,style}:QRCodeProps){
- const colors=useColors();const t=useMessages();const withArena=drawn(arena);
+ const colors=useColors();const t=useMessageOverrides();const withArena=drawn(arena);
  const geometry=useMemo(()=>qrCodeGeometry(value,{errorCorrection,arena:withArena}),[value,errorCorrection,withArena]);
  const frame=useMemo(()=>geometry?qrFrame(geometry,size,quietZone):null,[geometry,size,quietZone]);
  const tile=background==='none'||background==='transparent'?null:background??colors.background;
  const named=!decorative&&geometry!==null;const box=frame?.arena;
- const access=named?{accessible:true,accessibilityRole:'image' as const,accessibilityLabel:label??t.qrCode}:hidden;
+ const access=named?{accessible:true,accessibilityRole:'image' as const,accessibilityLabel:label??resolveMessage(t.qrCode, en.qrCode)}:hidden;
  const codeID=testID?`${testID}-code`:undefined,arenaID=testID?`${testID}-arena`:undefined;
  const boxStyle=box?{width:box.edge,height:box.edge,borderRadius:box.corner}:undefined;
  return <View {...access} testID={testID} style={[{width:size,height:size},style]}>

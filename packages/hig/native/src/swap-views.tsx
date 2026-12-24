@@ -1,7 +1,8 @@
 import React,{useState} from 'react';
 import {Pressable,View} from 'react-native';
 import {formatNumber} from './number-format.js';
-import {useColors,useFills,useHIG,useMessages,useNumberLocale,usePresentNumber} from './provider.js';
+import {useColors,useFills,useHIG,useMessageOverrides, resolveMessage,useNumberLocale,usePresentNumber} from './provider.js';
+import * as en from '@bloxwap/hig/contracts/messages';
 import {Text} from './surface.js';
 import {Field,Input} from './field.js';
 import {SegmentedControl} from './radio-group.js';
@@ -22,8 +23,8 @@ export interface SwapPickerProps {
 }
 /** The panel's pushed picker view: the sub-view header over the From or To picker block. Choosing a token pops back; the Generate address switch does not. */
 export function SwapPicker({side,onBack,selected,onSelect,wallet,onConnect,onDisconnect,receiving,onReceivingChange,recipient,onRecipientChange,onScanRecipient,...list}:SwapPickerProps){
- const t=useMessages();const choose=(token:SwapToken)=>{onSelect(token);onBack();};
- return <SwapSubview title={side==='from'?t.swapFrom:t.swapTo} onBack={onBack} testID={`swap-picker-${side}`}>
+ const t=useMessageOverrides();const choose=(token:SwapToken)=>{onSelect(token);onBack();};
+ return <SwapSubview title={side==='from'?resolveMessage(t.swapFrom, en.swapFrom):resolveMessage(t.swapTo, en.swapTo)} onBack={onBack} testID={`swap-picker-${side}`}>
   {side==='from'
    ?<FromPickerBlock {...list} selected={selected} onSelect={choose} wallet={wallet??{connected:false}} onConnect={onConnect} onDisconnect={onDisconnect} generateAddress={!!receiving} onGenerateAddressChange={onReceivingChange}/>
    :<ToPickerBlock {...list} selected={selected} onSelect={choose} address={recipient} onAddressChange={onRecipientChange} addressPlaceholder={wallet?.address?shortAddress(wallet.address):undefined} onScan={onScanRecipient}/>}
@@ -40,10 +41,10 @@ export interface SwapSettingsProps {
 }
 /** The settings views. Slippage and the fee breakdown push from the settings list, and Back returns to it. */
 export function SwapSettings({view,onViewChange,onBack,denomination,onDenominationChange,slippage,onSlippageChange,fee,fees,quoteLoading,children}:SwapSettingsProps){
- const {direction}=useHIG();const locale=useNumberLocale();const colors=useColors();const fills=useFills();const t=useMessages();const present=usePresentNumber();
+ const {direction}=useHIG();const locale=useNumberLocale();const colors=useColors();const fills=useFills();const t=useMessageOverrides();const present=usePresentNumber();
  const usd=(value:number)=>formatNumber(value,locale,present({style:'currency',currency:'USD'}));
  const [custom,setCustom]=useState<string|null>(null);
- const title=view==='slippage'?t.swapSlippageTitle:view==='fees'?t.swapFees:t.swapSettings;
+ const title=view==='slippage'?resolveMessage(t.swapSlippageTitle, en.swapSlippageTitle):view==='fees'?resolveMessage(t.swapFees, en.swapFees):resolveMessage(t.swapSettings, en.swapSettings);
  const feeText=quoteLoading?'…':fee!=null?usd(fee):'—';
  const preset=slippagePresets.find(value=>Math.abs(value-slippage)<1e-9);
  const usdOptions={style:'currency',currency:'USD'} as const,feeKnown=!quoteLoading&&fee!=null;
@@ -52,18 +53,18 @@ export function SwapSettings({view,onViewChange,onBack,denomination,onDenominati
   <Text style={{fontWeight:'600'}}>{name}</Text><View style={{flexDirection:'row',alignItems:'center',gap:6}}>{live??<Text style={{color:colors.muted}}>{value}</Text>}<View style={{transform:[{rotate:direction==='rtl'?'90deg':'-90deg'}]}}><ChevronIcon color={colors.muted}/></View></View>
  </Pressable>;
  const feeRow=(name:string,amount:number|null,total?:boolean)=><View key={name} style={{flexDirection:'row',justifyContent:'space-between',gap:12,paddingTop:total?12:0}}><Text style={{color:total?colors.text:colors.muted,fontWeight:total?'600':'400'}}>{name}</Text>{amount!=null?<NumberFlow testID={total?'swap-fee-total':undefined} value={amount} options={usdOptions} style={{fontWeight:total?'600':'400'}}/>:<Text testID={total?'swap-fee-total':undefined} style={{fontWeight:total?'600':'400'}}>{feeText}</Text>}</View>;
- const slippageRow=onSlippageChange?row(t.swapSlippageTitle,formatPercent(slippage),'slippage',<NumberFlow value={slippage*100} formattedValue={formatPercent(slippage).slice(0,-1)} suffix='%' tone='muted'/>):null,feesRow=row(t.swapFees,feeText,'fees',feeKnown?<NumberFlow value={fee} options={usdOptions} tone='muted'/>:undefined);
+ const slippageRow=onSlippageChange?row(resolveMessage(t.swapSlippageTitle, en.swapSlippageTitle),formatPercent(slippage),'slippage',<NumberFlow value={slippage*100} formattedValue={formatPercent(slippage).slice(0,-1)} suffix='%' tone='muted'/>):null,feesRow=row(resolveMessage(t.swapFees, en.swapFees),feeText,'fees',feeKnown?<NumberFlow value={fee} options={usdOptions} tone='muted'/>:undefined);
  return <SwapSubview title={title} onBack={onBack} testID={`swap-view-${view}`}>
   {view==='settings'?<View style={{gap:12}}>
-   {onDenominationChange&&<SegmentedControl label={t.swapDenomination} options={[{value:'usd',label:t.swapDollars},{value:'token',label:t.swapUnits}]} value={denomination} onValueChange={value=>onDenominationChange(value as SwapDenomination)}/>}
+   {onDenominationChange&&<SegmentedControl label={resolveMessage(t.swapDenomination, en.swapDenomination)} options={[{value:'usd',label:resolveMessage(t.swapDollars, en.swapDollars)},{value:'token',label:resolveMessage(t.swapUnits, en.swapUnits)}]} value={denomination} onValueChange={value=>onDenominationChange(value as SwapDenomination)}/>}
    {slippageRow}
    {feesRow}
    {children}
   </View>:null}
   {view==='slippage'&&onSlippageChange?<View style={{gap:12}}>
-   <SegmentedControl label={t.swapSlippageTitle} options={slippagePresets.map(value=>({value:String(value),label:formatPercent(value)}))} value={preset===undefined?'':String(preset)} onValueChange={value=>{setCustom(null);onSlippageChange(Number(value));}}/>
-   <Field label={t.swapSlippageCustom}><Input keyboardType='decimal-pad' value={custom??String(Number((slippage*100).toFixed(4)))} onChangeText={entered=>{const raw=entered.replace(/[^0-9.]/g,'');setCustom(raw);const percent=Number.parseFloat(raw);if(Number.isFinite(percent)&&percent>=0&&percent<=50)onSlippageChange(percent/100);}}/></Field>
+   <SegmentedControl label={resolveMessage(t.swapSlippageTitle, en.swapSlippageTitle)} options={slippagePresets.map(value=>({value:String(value),label:formatPercent(value)}))} value={preset===undefined?'':String(preset)} onValueChange={value=>{setCustom(null);onSlippageChange(Number(value));}}/>
+   <Field label={resolveMessage(t.swapSlippageCustom, en.swapSlippageCustom)}><Input keyboardType='decimal-pad' value={custom??String(Number((slippage*100).toFixed(4)))} onChangeText={entered=>{const raw=entered.replace(/[^0-9.]/g,'');setCustom(raw);const percent=Number.parseFloat(raw);if(Number.isFinite(percent)&&percent>=0&&percent<=50)onSlippageChange(percent/100);}}/></Field>
   </View>:null}
-  {view==='fees'?<View style={{gap:12}}>{fees?.map(item=>feeRow(item.label,item.usd))}{feeRow(t.swapFeeTotal,feeKnown?fee:null,true)}</View>:null}
+  {view==='fees'?<View style={{gap:12}}>{fees?.map(item=>feeRow(item.label,item.usd))}{feeRow(resolveMessage(t.swapFeeTotal, en.swapFeeTotal),feeKnown?fee:null,true)}</View>:null}
  </SwapSubview>;
 }

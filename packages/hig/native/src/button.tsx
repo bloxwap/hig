@@ -1,4 +1,4 @@
-import {primaryButtonInk} from '@bloxwap/hig/tokens';
+import {primaryButtonInk} from '@bloxwap/hig/tokens/theme';
 import {buttonTint,translucent} from './button-tint.js';
 import React,{forwardRef,useId,useRef} from 'react';
 import {ActivityIndicator,Pressable,Platform,View,type PressableProps} from 'react-native';

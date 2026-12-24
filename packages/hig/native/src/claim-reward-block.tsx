@@ -1,7 +1,7 @@
 import {useBlockHorizontalInset} from './sheet-header-glow.js';
 import React,{useEffect,useRef} from 'react';
 import {Platform,View,type ScrollViewProps} from 'react-native';
-import {nativeMetrics as tokens} from '@bloxwap/hig/tokens';
+import {nativeMetrics as tokens} from '@bloxwap/hig/tokens/native-metrics';
 import {NumberFlow} from './animated-number.js';
 import {speak} from './announce.js';
 import {Button,Link} from './button.js';

@@ -1,4 +1,4 @@
-import {tokens} from '@bloxwap/hig/tokens';
+import {nativeMetrics as tokens} from '@bloxwap/hig/tokens/native-metrics';
 import {ALTIMETER_TICK_PX,easeInOut} from './altimeter-model.js';
 import {capsuleCenters,labelBounds,type TargetLabelInsets} from './outcome-model.js';
 

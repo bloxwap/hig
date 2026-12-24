@@ -4,8 +4,8 @@ import {Toaster as SonnerToaster,toast as sonner,type ToasterProps} from 'sonner
 import * as en from '@bloxwap/hig/contracts/messages';
 import {TOAST_DURATION,TOAST_GAP,TOAST_MOTION,TOAST_NARROW_OFFSET,TOAST_OFFSET,TOAST_VISIBLE,toastDuration,toastEdge,toastLead,type ToastBaseOptions,type ToastCall,type ToastId,type ToastPosition,type ToastSeverity} from '@bloxwap/hig/contracts/toast';
 import {useHIG} from './provider.js';
-import {ToastNotice} from './status.js';
-export {ToastAction} from './status.js';
+import {ToastNotice} from './toast-notice.js';
+export {ToastAction} from './toast-notice.js';
 import {registerNotifier} from './notify.js';
 export type {ToasterProps} from 'sonner';
 export type {ToastAccent,ToastBaseOptions,ToastCall,ToastId,ToastLayout,ToastPosition,ToastSeverity,ToastSwipeDirection} from '@bloxwap/hig/contracts/toast';
@@ -53,4 +53,4 @@ const as=(severity:ToastSeverity)=>(message:string,options?:Omit<ToastOptions,'s
  * `Toaster`). `toast.success`, `toast.error`, `toast.warning` and `toast.info` set the severity; `toast.dismiss` is
  * `dismissToast`. The same call, options and names work in `@bloxwap/hig/native/toast`.
  */
-export const toast:ToastCall<ToastOptions>=Object.assign(raise,{success:as('success'),error:as('error'),warning:as('warning'),info:as('info'),dismiss:dismissToast});
+export const toast:ToastCall<ToastOptions>=/* @__PURE__ */ Object.assign(raise,{success:as('success'),error:as('error'),warning:as('warning'),info:as('info'),dismiss:dismissToast});

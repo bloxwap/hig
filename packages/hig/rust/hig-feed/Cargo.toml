@@ -9,5 +9,5 @@ description = "Native mobile Hyperliquid market-data engine backed by bloxwap-hy
 [dependencies]
 bloxwap-hyperliquid = { version = "0.14", default-features = false }
 parking_lot.workspace = true
-tokio = { version = "1", features = ["rt-multi-thread", "sync", "time", "macros"] }
+tokio = { version = "1", features = ["rt-multi-thread", "sync", "time"] }
 url = "2"

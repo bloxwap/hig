@@ -1,6 +1,7 @@
 import React from 'react';
 import {StyleSheet, View} from 'react-native';
-import {useMessages} from './provider.js';
+import {useMessageOverrides, resolveMessage} from './provider.js';
+import * as en from '@bloxwap/hig/contracts/messages';
 import {Text} from './surface.js';
 import {WalletAddress} from './wallet-address.js';
 import {SegmentedControl} from './radio-group.js';
@@ -33,18 +34,18 @@ const styles = StyleSheet.create({
 });
 
 export function ReceiveBlock({mode = 'both', solanaAddress, ethereumAddress, title, onBack, headingId, onCopy}: ReceiveBlockProps) {
-  const messages = useMessages();
+  const messages = useMessageOverrides();
   const [selected, setSelected] = React.useState<ReceiveNetwork>('ethereum');
   const network = mode === 'both' ? selected : mode;
   const address = network === 'solana' ? solanaAddress : ethereumAddress;
   return <View style={styles.block}>
-    <ScreenHeader title={title ?? messages.receive} onBack={onBack} headingId={headingId}/>
+    <ScreenHeader title={title ?? resolveMessage(messages.receive, en.receive)} onBack={onBack} headingId={headingId}/>
     <View style={styles.network}>
       {mode !== 'both' && <Text accessibilityRole="header" style={styles.label}>{names[network]}</Text>}
       {address && <WalletAddress key={network} kind={network} address={address} size={144}
         onCopy={onCopy && (() => onCopy(network, address))}/>}
     </View>
-    {mode === 'both' && <SegmentedControl hideLabel label={messages.sendNetwork} options={options}
+    {mode === 'both' && <SegmentedControl hideLabel label={resolveMessage(messages.sendNetwork, en.sendNetwork)} options={options}
       value={network} onValueChange={value => setSelected(value as ReceiveNetwork)}/>}
   </View>;
 }

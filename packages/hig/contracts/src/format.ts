@@ -1,12 +1,12 @@
 // Display formatting for numbers, clocks and countdowns. Components that draw figures import this module; `./environment.js` holds
 // what every provider needs.
-const defNum: Intl.NumberFormatOptions = Object.freeze({});
-const defLev: Intl.NumberFormatOptions = Object.freeze({style: 'decimal', maximumFractionDigits: 2});
-const defTick: Intl.NumberFormatOptions = Object.freeze({style: 'decimal'});
-const defDig: Intl.NumberFormatOptions = Object.freeze({maximumFractionDigits: 0, useGrouping: false});
-const numFmts = new Map<string, Intl.NumberFormat>();
+const defNum: Intl.NumberFormatOptions = /* @__PURE__ */ Object.freeze({});
+const defLev: Intl.NumberFormatOptions = /* @__PURE__ */ Object.freeze({style: 'decimal', maximumFractionDigits: 2});
+const defTick: Intl.NumberFormatOptions = /* @__PURE__ */ Object.freeze({style: 'decimal'});
+const defDig: Intl.NumberFormatOptions = /* @__PURE__ */ Object.freeze({maximumFractionDigits: 0, useGrouping: false});
+const numFmts = /* @__PURE__ */ new Map<string, Intl.NumberFormat>();
 interface CachedFormat {l: string; o: number; z: boolean; n: string[]; v: unknown[]; f: Intl.NumberFormat}
-let objFmts = new WeakMap<object, CachedFormat>();
+let objFmts = /* @__PURE__ */ new WeakMap<object, CachedFormat>();
 let numCtor: typeof Intl.NumberFormat | undefined;
 
 function put<K, V>(m: Map<K, V>, k: K, v: V, n = 64): V {
@@ -81,7 +81,7 @@ export function formatNumber(value: number | null | undefined, locale = 'en-US',
 }
 /** `Intl.NumberFormatOptions['signDisplay']`, with ES2023's `negative`, which the TypeScript lib in use may not list. */
 export type SignDisplay = NonNullable<Intl.NumberFormatOptions['signDisplay']> | 'negative';
-const signOk = new Map<string, boolean>();
+const signOk = /* @__PURE__ */ new Map<string, boolean>();
 /** Whether this runtime's `Intl.NumberFormat` draws `signDisplay` (each mode is checked once, in decimal, currency and percent). */
 export function intlSignDisplaySupported(mode: SignDisplay): boolean {
  const known = signOk.get(mode);
@@ -104,7 +104,7 @@ export function intlSignDisplaySupported(mode: SignDisplay): boolean {
  signOk.set(mode, ok);
  return ok;
 }
-const zeros = new WeakMap<Intl.NumberFormat, {p?: string; n?: string}>();
+const zeros = /* @__PURE__ */ new WeakMap<Intl.NumberFormat, {p?: string; n?: string}>();
 const minusSign = /[-−‐-―﹣－]/u;
 /**
  * `Intl.NumberFormat` with `signDisplay`, composed without asking Intl to draw the sign: the magnitude and the locale's own negative
@@ -154,7 +154,7 @@ export function formatTicker(value: number | null | undefined, ticker: string, l
  const amount = formatNumber(value, locale, options === undefined ? defTick : {...options, style: 'decimal'});
  return amount === '—' ? amount : `${amount}\u00a0${ticker}`;
 }
-const clkFmts = new Map<string, Intl.DateTimeFormat>();
+const clkFmts = /* @__PURE__ */ new Map<string, Intl.DateTimeFormat>();
 let clkCtor: typeof Intl.DateTimeFormat | undefined;
 function clkFmt(l: string, tz: string, o?: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
  const C = Intl.DateTimeFormat;
@@ -178,7 +178,7 @@ function fmtUnit(v: number, u: 'day' | 'hour' | 'minute' | 'second', l: string, 
 }
 interface CountdownWords {spoken: string; dayPrefix: string}
 interface CountdownLocale {list: Intl.ListFormat | null; readings: Map<number, CountdownWords>}
-const cdLocs = new Map<string, CountdownLocale>();
+const cdLocs = /* @__PURE__ */ new Map<string, CountdownLocale>();
 let cdNumCtor: typeof Intl.NumberFormat | undefined;
 let cdListCtor: typeof Intl.ListFormat | undefined;
 

@@ -1,8 +1,9 @@
-import {primaryButtonInk} from '@bloxwap/hig/tokens';
+import {primaryButtonInk} from '@bloxwap/hig/tokens/theme';
 import React,{useContext,useEffect,useMemo,useState} from 'react';
 import {createPickerSearch} from '@bloxwap/hig/contracts/picker-search';
 import {FlatList,Pressable,View,useWindowDimensions,type FlatListProps,type StyleProp,type TextInput,type TextInputProps,type ViewStyle} from 'react-native';
-import {useColors,useFills,useHIG,useMessages} from './provider.js';
+import {useColors,useFills,useHIG,useMessageOverrides, resolveMessage} from './provider.js';
+import * as en from '@bloxwap/hig/contracts/messages';
 import {Text} from './surface.js';
 import {Button,IconButton} from './button.js';
 import {Field,Input,SearchInput} from './field.js';
@@ -55,19 +56,19 @@ const showBalance=(token:SwapToken,zero?:boolean)=>token.balance!=null&&Number.i
 const minimumTokenRowHeight=64; // 44-point icon, 16 points of padding and a 4-point gap.
 const TokenPickerRow=React.memo(function TokenPickerRow({token,isSelected,heading,onSelect,tokenRowProps,zeroBalances}:
  Pick<PickerListProps,'onSelect'|'tokenRowProps'|'zeroBalances'>&{token:SwapToken;isSelected:boolean;heading?:string}){
- const {direction}=useHIG();const colors=useColors();const fills=useFills();const t=useMessages();
+ const {direction}=useHIG();const colors=useColors();const fills=useFills();const t=useMessageOverrides();
  const balance=token.balance??0,price=token.price??0,host=tokenRowProps?.(token);
  return <View>
   {heading!==undefined&&<Text accessibilityRole='header' style={{paddingHorizontal:8,paddingTop:12,paddingBottom:6,fontSize:12,lineHeight:18,fontWeight:'600',letterSpacing:1,textTransform:'uppercase',color:colors.muted}}>{heading}</Text>}
   <Pressable nativeID={host?.nativeID} accessibilityHint={host?.accessibilityHint} accessibilityRole='button' accessibilityState={{selected:isSelected}} testID={host?.testID??`swap-token-${token.id}`} onPress={()=>onSelect(token)} style={({pressed})=>({direction,flexDirection:'row',alignItems:'center',gap:12,marginBottom:4,paddingVertical:8,paddingStart:8,paddingEnd:16,borderRadius:9999,backgroundColor:pressed?fills.well:'transparent',opacity:isSelected?0.5:1})}>
    <TokenIcon token={token}/>
-   <View style={{flex:1,minWidth:0}}><Text style={{fontWeight:'600'}}>{token.name}</Text><Text style={{fontSize:14,lineHeight:21,color:colors.muted}}>{token.detail??token.chain}{isSelected?` · ${t.swapSelected}`:''}</Text></View>
+   <View style={{flex:1,minWidth:0}}><Text style={{fontWeight:'600'}}>{token.name}</Text><Text style={{fontSize:14,lineHeight:21,color:colors.muted}}>{token.detail??token.chain}{isSelected?` · ${resolveMessage(t.swapSelected, en.swapSelected)}`:''}</Text></View>
    {showBalance(token,zeroBalances)?<View style={{alignItems:'flex-end'}}><NumberFlow testID={`swap-token-balance-${token.id}`} value={balance} options={{maximumFractionDigits:6}} suffix={token.unitsSuffix} style={{fontWeight:'600',textAlign:'right'}}/>{price>0?<NumberFlow testID={`swap-token-value-${token.id}`} value={balance*price} options={{style:'currency',currency:'USD'}} tone='muted' style={{fontSize:14,lineHeight:21,textAlign:'right'}}/>:null}</View>:null}
   </Pressable>
  </View>;
 });
 const TokenList=React.memo(function TokenList({tokens,chains,chainFilter=true,hotTokenIds,selected=null,onSelect,loading,search=true,zeroBalances,searchLabel,searchRef,searchInputProps,listComponent,tokenRowProps,side,title}:PickerListProps&{side:'from'|'to';title:string}){
- const colors=useColors();const t=useMessages();const window=useWindowDimensions();
+ const colors=useColors();const t=useMessageOverrides();const window=useWindowDimensions();
  // A sheet passes its backend's list, through the prop or the host context, so drags hand off to the sheet.
  const host=useContext(SwapHostContext).listComponent;const List=listComponent??host??FlatList;
  const [query,setQuery]=useState('');const [chain,pickChain]=useState('');
@@ -103,10 +104,10 @@ const TokenList=React.memo(function TokenList({tokens,chains,chainFilter=true,ho
  },[chainId,onSelect]);
  const chainOptions=useMemo(()=>{
   if(!chainFilter||options.length<2)return null;
-  return [{value:'',label:t.swapAllChains},...options.map(item=>({value:String(item.chainId),label:item.name,icon:item.icon}))];
- },[chainFilter,options,t.swapAllChains]);
- const chainControl=useMemo(()=>chainOptions&&<Filter label={t.swapChains} options={chainOptions} value={chain} onValueChange={pickChain}/>,
-  [chainOptions,t.swapChains,chain]);
+  return [{value:'',label:resolveMessage(t.swapAllChains, en.swapAllChains)},...options.map(item=>({value:String(item.chainId),label:item.name,icon:item.icon}))];
+ },[chainFilter,options,resolveMessage(t.swapAllChains, en.swapAllChains)]);
+ const chainControl=useMemo(()=>chainOptions&&<Filter label={resolveMessage(t.swapChains, en.swapChains)} options={chainOptions} value={chain} onValueChange={pickChain}/>,
+  [chainOptions,resolveMessage(t.swapChains, en.swapChains),chain]);
  const listHeight=Math.max(240,Math.round(window.height*0.5));
  // A token has a 44-point icon, two text lines (24 and 21), vertical padding and a bottom gap.
  // Use this stride for overscan only. FlatList measures the actual wrapped rows and section headings.
@@ -115,17 +116,17 @@ const TokenList=React.memo(function TokenList({tokens,chains,chainFilter=true,ho
  const selectedId=selected?.id;
  const busy=loading||waiting;
  const list=useMemo(()=>{
-  const empty=<Text accessibilityLiveRegion='polite' testID={`swap-empty-${side}`} style={{paddingVertical:32,textAlign:'center',fontSize:14,lineHeight:21,color:colors.muted}}>{loading?`${t.loading}…`:t.swapNoTokens}</Text>;
+  const empty=<Text accessibilityLiveRegion='polite' testID={`swap-empty-${side}`} style={{paddingVertical:32,textAlign:'center',fontSize:14,lineHeight:21,color:colors.muted}}>{loading?`${resolveMessage(t.loading, en.loading)}…`:resolveMessage(t.swapNoTokens, en.swapNoTokens)}</Text>;
   return <List style={{height:listHeight}} data={rows} accessibilityState={{busy}} keyExtractor={token=>token.id} keyboardShouldPersistTaps='handled' accessibilityLabel={title} testID={`swap-list-${side}`} initialNumToRender={large?Math.ceil(listHeight/minimumTokenRowHeight)+4:12} ListEmptyComponent={empty}
    // Reserve the minimum scroll range so a fling can land beyond the measured cells.
    contentContainerStyle={large?{minHeight:rows.length*minimumTokenRowHeight}:undefined}
    windowSize={large?1+8*rowEstimate/listHeight:undefined} maxToRenderPerBatch={large?4:undefined} updateCellsBatchingPeriod={large?16:undefined}
    renderItem={({item,index})=><TokenPickerRow token={item} isSelected={selectedId===item.id}
-    heading={hotCount>0&&index===0?t.swapHot:hotCount>0&&index===hotCount?t.swapAllTokens:undefined}
+    heading={hotCount>0&&index===0?resolveMessage(t.swapHot, en.swapHot):hotCount>0&&index===hotCount?resolveMessage(t.swapAllTokens, en.swapAllTokens):undefined}
     onSelect={selectVisible} tokenRowProps={tokenRowProps} zeroBalances={zeroBalances}/>}/>;
- },[List,listHeight,large,rowEstimate,rows,busy,title,side,colors.muted,loading,t.loading,t.swapNoTokens,selectedId,hotCount,t.swapHot,t.swapAllTokens,selectVisible,tokenRowProps,zeroBalances]);
+ },[List,listHeight,large,rowEstimate,rows,busy,title,side,colors.muted,loading,resolveMessage(t.loading, en.loading),resolveMessage(t.swapNoTokens, en.swapNoTokens),selectedId,hotCount,resolveMessage(t.swapHot, en.swapHot),resolveMessage(t.swapAllTokens, en.swapAllTokens),selectVisible,tokenRowProps,zeroBalances]);
  // A visible label names the field through the Field context instead of the built-in name.
- const field=<SearchInput ref={searchRef} accessibilityLabel={searchLabel?undefined:t.swapSearchTokens} placeholder={t.swapSearchTokens} testID={`swap-search-${side}`} autoCapitalize='none' autoCorrect={false} autoComplete='off' spellCheck={false} {...searchInputProps} value={query} onChangeText={editQuery} onSubmitEditing={event=>{setPreviousQuery(null);searchInputProps?.onSubmitEditing?.(event);}}/>;
+ const field=<SearchInput ref={searchRef} accessibilityLabel={searchLabel?undefined:resolveMessage(t.swapSearchTokens, en.swapSearchTokens)} placeholder={resolveMessage(t.swapSearchTokens, en.swapSearchTokens)} testID={`swap-search-${side}`} autoCapitalize='none' autoCorrect={false} autoComplete='off' spellCheck={false} {...searchInputProps} value={query} onChangeText={editQuery} onSubmitEditing={event=>{setPreviousQuery(null);searchInputProps?.onSubmitEditing?.(event);}}/>;
  return <>
   {search?searchLabel?<Field label={searchLabel}>{field}</Field>:field:null}
   {chainControl}
@@ -150,21 +151,21 @@ export interface FromPickerBlockProps extends PickerListProps {
  * The host owns the wallet, the token data and the generated address.
  */
 export function FromPickerBlock({wallet,onConnect,onDisconnect,generateAddress=false,onGenerateAddressChange,style,...list}:FromPickerBlockProps){
- const colors=useColors();const fills=useFills();const t=useMessages();
- return <View accessibilityLabel={t.swapFrom} testID='from-picker' style={[{gap:16},style]}>
+ const colors=useColors();const fills=useFills();const t=useMessageOverrides();
+ return <View accessibilityLabel={resolveMessage(t.swapFrom, en.swapFrom)} testID='from-picker' style={[{gap:16},style]}>
   {wallet?.connected?
    <View testID='picker-wallet' style={{flexDirection:'row',alignItems:'stretch',gap:8}}>
     <View style={{flex:1,flexDirection:'row',alignItems:'center',gap:12,minHeight:48,paddingVertical:8,paddingHorizontal:16,borderRadius:9999,backgroundColor:fills.well}}><View style={{width:28,height:28,borderRadius:14,backgroundColor:addressColor(wallet.address??'')}}/><Text numberOfLines={1} style={{flex:1,fontWeight:'600'}}>{wallet.address?shortAddress(wallet.address):''}</Text><LockIcon color={colors.muted}/></View>
-    {onDisconnect?<IconButton intent='secondary' label={t.swapDisconnect} testID='picker-disconnect' onPress={onDisconnect} style={{minWidth:48,minHeight:48}}><LeaveIcon color={colors.text}/></IconButton>:null}
+    {onDisconnect?<IconButton intent='secondary' label={resolveMessage(t.swapDisconnect, en.swapDisconnect)} testID='picker-disconnect' onPress={onDisconnect} style={{minWidth:48,minHeight:48}}><LeaveIcon color={colors.text}/></IconButton>:null}
    </View>
    :wallet&&(onConnect||onGenerateAddressChange)?<View testID='picker-connect-row' style={{flexDirection:'row',alignItems:'stretch',gap:8}}>
-    {onConnect?<Button testID='picker-connect' onPress={onConnect} style={{flex:1,alignSelf:'auto'}}><View key='icon' accessible={false} accessibilityElementsHidden importantForAccessibility='no-hide-descendants'><WalletIcon color={primaryButtonInk(colors)}/></View>{t.swapConnectWallet}</Button>:null}
+    {onConnect?<Button testID='picker-connect' onPress={onConnect} style={{flex:1,alignSelf:'auto'}}><View key='icon' accessible={false} accessibilityElementsHidden importantForAccessibility='no-hide-descendants'><WalletIcon color={primaryButtonInk(colors)}/></View>{resolveMessage(t.swapConnectWallet, en.swapConnectWallet)}</Button>:null}
     {/* One named switch: the label and the drawn track inside the capsule are decoration. */}
-    {onGenerateAddressChange?<SwitchRow label={t.swapGenerateAddress} checked={generateAddress} onCheckedChange={onGenerateAddressChange} testID='picker-generate' style={{flex:onConnect?undefined:1,minHeight:44,alignItems:'center',paddingStart:16,paddingEnd:12,borderRadius:9999,backgroundColor:fills.well}}>
-     <View style={{flex:1,flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:12}}><Text numberOfLines={1} style={{fontWeight:'500'}}>{t.swapGenerateAddress}</Text><View style={{width:40,height:24,borderRadius:12,padding:3,backgroundColor:generateAddress?colors.action:colors.border,alignItems:generateAddress?'flex-end':'flex-start'}}><View style={{width:18,height:18,borderRadius:9,backgroundColor:generateAddress?colors.onAction:colors.text}}/></View></View>
+    {onGenerateAddressChange?<SwitchRow label={resolveMessage(t.swapGenerateAddress, en.swapGenerateAddress)} checked={generateAddress} onCheckedChange={onGenerateAddressChange} testID='picker-generate' style={{flex:onConnect?undefined:1,minHeight:44,alignItems:'center',paddingStart:16,paddingEnd:12,borderRadius:9999,backgroundColor:fills.well}}>
+     <View style={{flex:1,flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:12}}><Text numberOfLines={1} style={{fontWeight:'500'}}>{resolveMessage(t.swapGenerateAddress, en.swapGenerateAddress)}</Text><View style={{width:40,height:24,borderRadius:12,padding:3,backgroundColor:generateAddress?colors.action:colors.border,alignItems:generateAddress?'flex-end':'flex-start'}}><View style={{width:18,height:18,borderRadius:9,backgroundColor:generateAddress?colors.onAction:colors.text}}/></View></View>
     </SwitchRow>:null}
    </View>:null}
-  <TokenList {...list} side='from' title={t.swapFrom}/>
+  <TokenList {...list} side='from' title={resolveMessage(t.swapFrom, en.swapFrom)}/>
  </View>;
 }
 export interface ToPickerBlockProps extends Partial<PickerListProps> {
@@ -187,14 +188,14 @@ export interface ToPickerBlockProps extends Partial<PickerListProps> {
  * searchable token list, with the chain filter or, with `chainFilter={false}`, without it.
  */
 export function ToPickerBlock({address,onAddressChange,addressPlaceholder,onScan,addressLabel,addressRef,addressInputProps,style,tokens,onSelect,...list}:ToPickerBlockProps){
- const colors=useColors();const t=useMessages();
+ const colors=useColors();const t=useMessageOverrides();
  const row=onAddressChange?<View testID='picker-address-row' style={{flexDirection:'row',alignItems:'center',gap:8}}>
-   <View style={{flex:1}}><Input ref={addressRef} accessibilityLabel={addressLabel?undefined:t.swapRecipient} placeholder={addressPlaceholder??t.swapRecipient} testID='picker-address' autoCapitalize='none' autoCorrect={false} autoComplete='off' spellCheck={false} {...addressInputProps} value={address??''} onChangeText={onAddressChange}/></View>
-   {onScan?<IconButton intent='secondary' label={t.swapScan} testID='picker-scan' onPress={onScan} style={{minWidth:48,minHeight:48}}><ScanIcon color={colors.text}/></IconButton>:null}
+   <View style={{flex:1}}><Input ref={addressRef} accessibilityLabel={addressLabel?undefined:resolveMessage(t.swapRecipient, en.swapRecipient)} placeholder={addressPlaceholder??resolveMessage(t.swapRecipient, en.swapRecipient)} testID='picker-address' autoCapitalize='none' autoCorrect={false} autoComplete='off' spellCheck={false} {...addressInputProps} value={address??''} onChangeText={onAddressChange}/></View>
+   {onScan?<IconButton intent='secondary' label={resolveMessage(t.swapScan, en.swapScan)} testID='picker-scan' onPress={onScan} style={{minWidth:48,minHeight:48}}><ScanIcon color={colors.text}/></IconButton>:null}
   </View>:null;
- return <View accessibilityLabel={t.swapTo} testID='to-picker' style={[{gap:16},style]}>
+ return <View accessibilityLabel={resolveMessage(t.swapTo, en.swapTo)} testID='to-picker' style={[{gap:16},style]}>
   {row&&addressLabel?<Field label={addressLabel}>{row}</Field>:row}
-  {tokens&&onSelect?<TokenList {...list} tokens={tokens} onSelect={onSelect} side='to' title={t.swapTo}/>:null}
+  {tokens&&onSelect?<TokenList {...list} tokens={tokens} onSelect={onSelect} side='to' title={resolveMessage(t.swapTo, en.swapTo)}/>:null}
  </View>;
 }
 

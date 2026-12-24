@@ -6,7 +6,7 @@ import {RowWindow} from '../row-window.js';
 import {PressDecoration,useHIG} from '../provider.js';
 import {Button,IconButton} from '../button.js';
 import {Field,Input,SearchInput} from '../field.js';
-import {Filter} from '../selection.js';
+import {Filter} from '../selection-controls.js';
 import {SwapIcon,SwapNumber,TokenIcon,usdNumber,addressGradient,chainsOf,shortAddress,type SwapChain,type SwapToken} from './swap/shared.js';
 export type {SwapChain,SwapToken} from './swap/shared.js';
 export interface SwapWallet {connected:boolean;address?:string|null}

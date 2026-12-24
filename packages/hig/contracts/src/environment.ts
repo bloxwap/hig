@@ -8,8 +8,8 @@ export const defaultEnvironment: Environment = {density:'comfortable',locale:'en
 /** A host-supplied locale: a BCP 47 tag (`ar-EG`), a Java/Android identifier (`ar_EG`, `az_IR_#Arab`), or a locale object that may carry its own `textDirection`, such as expo-localization's `getLocales()[0]`. */
 export type HostLocale = string | {readonly textDirection?: Direction | null; readonly languageTag?: string | null};
 // Scripts written right to left (ISO 15924), and languages whose default script is one of them when no script subtag is given.
-const rtlScripts = new Set(['adlm','arab','aran','armi','avst','chrs','cprt','elym','hatr','hebr','hung','khar','lydi','mand','mani','mend','merc','mero','narb','nbat','nkoo','orkh','ougr','palm','phli','phlp','phnx','prti','rohg','samr','sarb','sogd','sogo','syrc','thaa','yezi']);
-const rtlLanguages = new Set(['ar','arc','azb','bal','bqi','ckb','dv','fa','glk','he','iw','ji','khw','ks','lrc','mzn','nqo','pnb','prs','ps','rhg','sd','sdh','skr','syr','ug','ur','yi']);
+const rtlScripts = /* @__PURE__ */ new Set(['adlm','arab','aran','armi','avst','chrs','cprt','elym','hatr','hebr','hung','khar','lydi','mand','mani','mend','merc','mero','narb','nbat','nkoo','orkh','ougr','palm','phli','phlp','phnx','prti','rohg','samr','sarb','sogd','sogo','syrc','thaa','yezi']);
+const rtlLanguages = /* @__PURE__ */ new Set(['ar','arc','azb','bal','bqi','ckb','dv','fa','glk','he','iw','ji','khw','ks','lrc','mzn','nqo','pnb','prs','ps','rhg','sd','sdh','skr','syr','ug','ur','yi']);
 /**
  * Writing direction of a host-supplied locale, or `undefined` when the value names no language (empty, `und`, malformed).
  * An explicit `textDirection` wins; otherwise a script subtag decides, then the language. Pass the result to `HIGProvider direction`

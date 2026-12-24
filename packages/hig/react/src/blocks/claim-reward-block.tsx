@@ -2,7 +2,7 @@
 import React,{useId} from 'react';
 import {NumberFlow} from '../animated-number.js';
 import {Button,Link} from '../button.js';
-import {Checkbox} from '../selection.js';
+import {Checkbox} from '../selection-controls.js';
 import {Alert} from '../status.js';
 import {ScreenHeader,type ScreenHeaderControlProps} from './screen-header.js';
 import {AddressReadout} from './address-readout.js';

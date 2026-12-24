@@ -30,17 +30,18 @@ describe('generated font preflight (#98)',()=>{
  it('the release dry run names the missing generate:fonts step instead of a raw ENOENT',()=>{
   const result=spawnSync(process.execPath,[resolve('scripts/release-dry-run.mjs'),'--channel','candidate'],{cwd:checkoutWithoutFonts(),encoding:'utf8'});
   expect(result.status).toBe(1);
-  expect(result.stderr).toMatch(/^The release dry run needs the generated native and OG TTF faces\. 20 generated font file\(s\) are missing/);
+  expect(result.stderr).toMatch(/^The release dry run needs the generated native and OG TTF faces\. 15 generated font file\(s\) are missing/);
   expectActionable(result.stderr);
  });
  it('reports faces whose bytes no longer match the manifest and rejects unexpected files',()=>{
-  const root=checkoutWithoutFonts();writeFileSync(join(root,'packages/hig/og-fonts/fonts/BloxwapSans.ttf'),'stale');
+  const root=checkoutWithoutFonts();writeFileSync(join(root,'packages/hig/native-fonts/fonts/BloxwapSans.ttf'),'stale');
   writeFileSync(join(root,'packages/hig/native-fonts/fonts/injected.txt'),'extra');
+  writeFileSync(join(root,'packages/hig/og-fonts/fonts/BloxwapSans.ttf'),'duplicate');
   const status=generatedFontStatus(root);
-  expect(status.stale).toEqual(['packages/hig/og-fonts/fonts/BloxwapSans.ttf']);
-  expect(status.unexpected).toEqual(['packages/hig/native-fonts/fonts/injected.txt']);
-  expect(generatedFontsMessage(status,'Test')).toContain('1 generated font file(s) do not match their manifest SHA-256: packages/hig/og-fonts/fonts/BloxwapSans.ttf');
-  expect(generatedFontsMessage(status,'Test')).toContain('1 unexpected file(s) found in generated font directories: packages/hig/native-fonts/fonts/injected.txt');
+  expect(status.stale).toEqual(['packages/hig/native-fonts/fonts/BloxwapSans.ttf']);
+  expect(status.unexpected).toEqual(['packages/hig/native-fonts/fonts/injected.txt','packages/hig/og-fonts/fonts/BloxwapSans.ttf']);
+  expect(generatedFontsMessage(status,'Test')).toContain('1 generated font file(s) do not match their manifest SHA-256: packages/hig/native-fonts/fonts/BloxwapSans.ttf');
+  expect(generatedFontsMessage(status,'Test')).toContain('2 unexpected file(s) found in generated font directories: packages/hig/native-fonts/fonts/injected.txt, packages/hig/og-fonts/fonts/BloxwapSans.ttf');
  });
  it('names the same Python pins as the generator, CI and the setup guide',()=>{
   expect(fontGeneratorRequirements).toEqual(['fonttools[woff]==4.61.1','brotli==1.2.1']);
@@ -86,7 +87,7 @@ describe('OG/Satori fonts package (#99)',()=>{
  it('names every face with its own literal asset URL so Turbopack and webpack bundle all five',async()=>{
   // A template URL (`../fonts/${asset}`) made Turbopack, the Next 16 default, read one file for every face (#99).
   const source=readFileSync('packages/hig/og-fonts/src/node.ts','utf8');
-  const literals=[...source.matchAll(/new URL\('\.\.\/fonts\/([^']+)', import\.meta\.url\)/g)].map(m=>m[1]);
+  const literals=[...source.matchAll(/new URL\('\.\.\/\.\.\/native-fonts\/fonts\/([^']+)', import\.meta\.url\)/g)].map(m=>m[1]);
   expect(literals).toEqual(Object.keys(ogManifest.outputs));
   expect(source.match(/new URL\(/g)).toHaveLength(literals.length);
   expect(source).not.toMatch(/new URL\(`/);
@@ -100,6 +101,6 @@ describe('OG/Satori fonts package (#99)',()=>{
   expect(ogManifest.faces.reduce((sum,f)=>sum+f.bytes,0)).toBeLessThan(2_300_000);
   const pkg=JSON.parse(readFileSync('packages/hig/package.json','utf8'));
   expect(pkg.name).toBe('@bloxwap/hig');expect(pkg.version).toBe(JSON.parse(readFileSync('package.json','utf8')).version);
-  expect(Object.keys(pkg.exports).filter(k=>k.startsWith('./og-fonts'))).toEqual(['./og-fonts','./og-fonts/node','./og-fonts/manifest','./og-fonts/fonts/*']);
+  expect(Object.keys(pkg.exports).filter(k=>k.startsWith('./og-fonts'))).toEqual(['./og-fonts','./og-fonts/node','./og-fonts/manifest','./og-fonts/fonts/manifest.json','./og-fonts/fonts/*']);
  });
 });

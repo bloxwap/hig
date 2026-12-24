@@ -1,7 +1,8 @@
 "use client";
 import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {appendTrailSample,appendLiveTail,beginTrail,fillTrail,historyPath,visibleFrames} from './chart-renderer.js';
-import {tokens} from '@bloxwap/hig/tokens';
+import {nativeMetrics as tokens} from '@bloxwap/hig/tokens/native-metrics';
+import {p3ColorChannels} from '@bloxwap/hig/tokens';
 import * as en from '@bloxwap/hig/contracts/messages';
 import {useHIG,useColors} from '@bloxwap/hig/react/provider';
 import {NumberFlow} from '@bloxwap/hig/react/animated-number';
@@ -51,12 +52,12 @@ const EDGE=8;
 /** Trailing copies of the ladder for its motion blur. A canvas draws them cheaply, and five close together read as a smear where two far apart read as a double image. */
 const LADDER_BLUR_COPIES=5;
 const NO_TARGETS:readonly AltimeterTarget[]=[];
-const gainP3=`color(display-p3 ${tokens.colors.positive.p3.join(' ')})`;
-const lossP3=`color(display-p3 ${tokens.colors.negative.p3.join(' ')})`;
+const gainP3=`color(display-p3 ${p3ColorChannels.positive.join(' ')})`;
+const lossP3=`color(display-p3 ${p3ColorChannels.negative.join(' ')})`;
 const transparent=(color:string)=>/^#[0-9a-f]{6}$/i.test(color)?`${color}00`:'transparent';
-const RETURN_RATIO_OPTIONS:Intl.NumberFormatOptions=Object.freeze({style:'percent',minimumFractionDigits:2,maximumFractionDigits:2,signDisplay:'exceptZero'});
+const RETURN_RATIO_OPTIONS:Intl.NumberFormatOptions=/* @__PURE__ */ Object.freeze({style:'percent',minimumFractionDigits:2,maximumFractionDigits:2,signDisplay:'exceptZero'});
 type BreakEvenShade={tip:number;bottom:number;color:string;gradient:CanvasGradient};
-const breakEvenShades=new WeakMap<CanvasRenderingContext2D,BreakEvenShade>();
+const breakEvenShades=/* @__PURE__ */ new WeakMap<CanvasRenderingContext2D,BreakEvenShade>();
 const breakEvenGradient=(ctx:CanvasRenderingContext2D,tip:number,bottom:number,color:string)=>{
  const y0=Math.round(tip),y1=Math.round(bottom);
  const cached=breakEvenShades.get(ctx);

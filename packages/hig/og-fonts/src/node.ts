@@ -13,18 +13,18 @@ export interface LoadedOgFont { readonly name: OgFont['name']; readonly weight: 
 // server output, so the route also works from `output: 'standalone'`. Never build these paths from a variable: a template
 // URL made Turbopack read one file for every face.
 const fontUrls: Readonly<Record<OgFontAsset, () => URL>> = {
-  "BloxwapSans.ttf": () => new URL('../fonts/BloxwapSans.ttf', import.meta.url),
-  "BloxwapSans-Medium.ttf": () => new URL('../fonts/BloxwapSans-Medium.ttf', import.meta.url),
-  "BloxwapSans-Bold.ttf": () => new URL('../fonts/BloxwapSans-Bold.ttf', import.meta.url),
-  "BloxwapSans-Black.ttf": () => new URL('../fonts/BloxwapSans-Black.ttf', import.meta.url),
-  "BloxwapMono-Medium.ttf": () => new URL('../fonts/BloxwapMono-Medium.ttf', import.meta.url),
+  "BloxwapSans.ttf": () => new URL('../../native-fonts/fonts/BloxwapSans.ttf', import.meta.url),
+  "BloxwapSans-Medium.ttf": () => new URL('../../native-fonts/fonts/BloxwapSans-Medium.ttf', import.meta.url),
+  "BloxwapSans-Bold.ttf": () => new URL('../../native-fonts/fonts/BloxwapSans-Bold.ttf', import.meta.url),
+  "BloxwapSans-Black.ttf": () => new URL('../../native-fonts/fonts/BloxwapSans-Black.ttf', import.meta.url),
+  "BloxwapMono-Medium.ttf": () => new URL('../../native-fonts/fonts/BloxwapMono-Medium.ttf', import.meta.url),
 };
 
 // webpack (`next build --webpack`) turns the URLs above into /_next/static/media/... paths that fs cannot open. Read the
-// package's own fonts/ directory instead; webpack fixes import.meta.url to this file in node_modules at build time.
+// shared native-fonts/fonts/ directory instead; webpack fixes import.meta.url to this file in node_modules at build time.
 function fontLocation(asset: OgFontAsset): URL | string {
   const url = fontUrls[asset]();
-  return url.protocol === 'file:' ? url : join(dirname(fileURLToPath(import.meta.url)), '..', 'fonts', asset);
+  return url.protocol === 'file:' ? url : join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'native-fonts', 'fonts', asset);
 }
 
 /** Reads one packaged TTF and throws unless its SHA-256 matches the manifest. */

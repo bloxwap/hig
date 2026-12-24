@@ -6,7 +6,7 @@ import {Wallet} from '@bloxwap/icons/react/wallet';
 import {HeaderClose, ScreenHeader} from './screen-header.js';
 import {Info} from '@bloxwap/icons/react/info';
 import {Button, IconButton} from '../button.js';
-import {Switch} from '../selection.js';
+import {Switch} from '../selection-controls.js';
 import {Popover} from '../popover.js';
 import {Badge} from '../status.js';
 import {loginArtwork, loginCopy, loginTermsUrl, loginPrivacyUrl, type LoginBlockProps as SocialLoginProps, type LoginProvider} from '@bloxwap/hig/contracts/login';

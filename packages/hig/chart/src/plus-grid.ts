@@ -1,11 +1,11 @@
-import {tokens} from '@bloxwap/hig/tokens';
+import {fontTokens} from '@bloxwap/hig/tokens';
 import {ALTIMETER_FLOW_PX,ALTIMETER_MARK_ARM} from './altimeter-model.js';
 
 /** The mono face as the page loads it (a font loader's variable, else the family name), for DOM text. */
-export const monoFont=`var(--hig-font-mono, "${tokens.font.mono.family}", ${tokens.font.mono.fallback.join(', ')})`;
+export const monoFont=`var(--hig-font-mono, "${fontTokens.mono.family}", ${fontTokens.mono.fallback.join(', ')})`;
 /** The mono face by name, for a canvas before the page's own font stack is read. */
-export const monoFallback=`"${tokens.font.mono.family}", ${tokens.font.mono.fallback.join(', ')}`;
-const tiles=new WeakMap<CanvasRenderingContext2D,{width:number;height:number;rows?:readonly number[];path:Path2D}>();
+export const monoFallback=`"${fontTokens.mono.family}", ${fontTokens.mono.fallback.join(', ')}`;
+const tiles=/* @__PURE__ */ new WeakMap<CanvasRenderingContext2D,{width:number;height:number;rows?:readonly number[];path:Path2D}>();
 function gridMarks(sink:Path2D|CanvasRenderingContext2D,width:number,height:number,phase:number,rows?:readonly number[]){
  const half=ALTIMETER_FLOW_PX/2,arm=ALTIMETER_MARK_ARM;
  const mark=(x:number,y:number)=>{

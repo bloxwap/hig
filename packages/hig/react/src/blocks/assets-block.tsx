@@ -5,9 +5,10 @@ import { TrendingUp } from '@bloxwap/icons/react/trending-up';
 import {RowWindow} from '../row-window.js';
 import React,{useEffect,useId,useMemo,useRef,useState} from 'react';
 import {formatCountdown} from '@bloxwap/hig/contracts/format';
-import {PressDecoration,useHIG,useMessages} from '../provider.js';
+import {PressDecoration,useHIG,useMessageOverrides, resolveMessage} from '../provider.js';
+import * as en from '@bloxwap/hig/contracts/messages';
 import {SearchInput} from '../field.js';
-import {Filter,SegmentedControl} from '../selection.js';
+import {Filter,SegmentedControl} from '../selection-controls.js';
 import {Badge} from '../status.js';
 import {Button} from '../button.js';
 import {NumberFlow} from '../animated-number.js';
@@ -177,7 +178,7 @@ const opensAtTime=(category:AssetCategory)=>category.opensAt==null?null:+categor
  * markets in sections by category, each with its icon, name, symbol and detail, and its signal disc. The host owns the data.
  */
 export function AssetsBlock({title,onClose,assets,categories,onSelect,selectedId=null,view,defaultView='all',onViewChange,category,defaultCategory='',onCategoryChange,query,defaultQuery='',onQueryChange,categoryFilter,loading,stickyHeader,headingId,clearable,paused=false,now:clock=Date.now,emptyAction,autoFocusSearch,enterChoosesFirst,className,...rest}:AssetsBlockProps){
- const t=useMessages();const {locale}=useHIG();const id=useId();
+ const t=useMessageOverrides();const {locale}=useHIG();const id=useId();
  const [currentView,setView]=useHostState<AssetsView>(view,defaultView,onViewChange);
  const [currentCategory,setCategory]=useHostState(category,defaultCategory,onCategoryChange);
  const [currentQuery,setQuery]=useHostState(query,defaultQuery,onQueryChange);
@@ -196,7 +197,7 @@ export function AssetsBlock({title,onClose,assets,categories,onSelect,selectedId
   const timer=setTimeout(()=>setPending(current=>current===pending?null:current),150);
   return ()=>clearTimeout(timer);
  },[pending,waiting]);
- const viewOptions=useMemo(()=>[{value:'all',label:t.assetsAll},{value:'positions',label:t.assetsPositions},{value:'trend',label:t.assetsTrend}],[t.assetsAll,t.assetsPositions,t.assetsTrend]);
+ const viewOptions=useMemo(()=>[{value:'all',label:resolveMessage(t.assetsAll, en.assetsAll)},{value:'positions',label:resolveMessage(t.assetsPositions, en.assetsPositions)},{value:'trend',label:resolveMessage(t.assetsTrend, en.assetsTrend)}],[resolveMessage(t.assetsAll, en.assetsAll),resolveMessage(t.assetsPositions, en.assetsPositions),resolveMessage(t.assetsTrend, en.assetsTrend)]);
  // Keyboard submission can flush an edit before its timer. Reuse that result on the ensuing render.
  const sectionsFor=useMemo(()=>{
   let cached:{query:string;sections:ReturnType<typeof filterAssets>}|undefined;
@@ -273,18 +274,18 @@ export function AssetsBlock({title,onClose,assets,categories,onSelect,selectedId
   if(event.key==='ArrowUp'&&index<=0){field.current?.focus();return;}
   buttons[event.key==='ArrowDown'?Math.min(buttons.length-1,index+1):index-1]?.focus();
  };
- const heading=title??t.assets;const signalName:Record<AssetSignal,string>={watch:t.signalWatch,up:t.signalUp,down:t.signalDown};
- const empty=loading?`${t.loading}…`:filterQuery.trim()!==''?t.noResults:currentView==='positions'?t.noPositions:currentView==='trend'?t.noTrend:t.noItems;
+ const heading=title??resolveMessage(t.assets, en.assets);const signalName:Record<AssetSignal,string>={watch:resolveMessage(t.signalWatch, en.signalWatch),up:resolveMessage(t.signalUp, en.signalUp),down:resolveMessage(t.signalDown, en.signalDown)};
+ const empty=loading?`${resolveMessage(t.loading, en.loading)}…`:filterQuery.trim()!==''?resolveMessage(t.noResults, en.noResults):currentView==='positions'?resolveMessage(t.noPositions, en.noPositions):currentView==='trend'?resolveMessage(t.noTrend, en.noTrend):resolveMessage(t.noItems, en.noItems);
  const signalLabel=(asset:AssetItem)=>asset.signal?signalName[asset.signal]:undefined;
  const row=(asset:AssetItem,index:number)=><li key={asset.id} data-market-index={rowCount>50?index:undefined}><MarketRow asset={asset} selected={asset.id===selectedId} active={index===active} signalLabel={signalLabel(asset)} onSelect={onSelect}/></li>;
  const showFilter=(categoryFilter??true)&&categories.length>1;
- const categoryOptions=useMemo(()=>showFilter?[{value:'',label:t.assetsAll},...categories.map(entry=>({value:entry.id,label:entry.label}))]:[],[categories,showFilter,t.assetsAll]);
- const categoryControl=useMemo(()=>showFilter?<Filter label={t.marketCategories} options={categoryOptions} value={currentCategory} onValueChange={setCategory}/>:null,
-  [showFilter,t.marketCategories,categoryOptions,currentCategory,setCategory]);
+ const categoryOptions=useMemo(()=>showFilter?[{value:'',label:resolveMessage(t.assetsAll, en.assetsAll)},...categories.map(entry=>({value:entry.id,label:entry.label}))]:[],[categories,showFilter,resolveMessage(t.assetsAll, en.assetsAll)]);
+ const categoryControl=useMemo(()=>showFilter?<Filter label={resolveMessage(t.marketCategories, en.marketCategories)} options={categoryOptions} value={currentCategory} onValueChange={setCategory}/>:null,
+  [showFilter,resolveMessage(t.marketCategories, en.marketCategories),categoryOptions,currentCategory,setCategory]);
  const sectionHeader=(entry:AssetCategory,remaining:number|null)=>{
   const countdown=remaining!=null?formatCountdown(remaining,locale):null;
-  const badge=countdown?{visible:`${t.opensIn} ${countdown.visible}`,spoken:`${t.opensIn} ${countdown.spoken}`,tone:'neutral' as const}:entry.status?{visible:entry.status.label,spoken:entry.status.label,tone:entry.status.tone??'positive'}:null;
-  return <div className='hig-assets-section-header'><h3 id={`${id}-${entry.id}`} aria-label={badge?`${entry.label}, ${badge.spoken}`:undefined}>{entry.label}</h3>{badge&&<Badge aria-hidden='true' className='hig-assets-status' data-countdown={countdown?'':undefined} tone={badge.tone}>{countdown&&remaining!=null?<NumberFlow value={Math.ceil(remaining/1000)} formattedValue={countdown.visible} animateFormatted duration={paused?0:undefined} prefix={`${t.opensIn} `}/>:badge.visible}</Badge>}</div>;
+  const badge=countdown?{visible:`${resolveMessage(t.opensIn, en.opensIn)} ${countdown.visible}`,spoken:`${resolveMessage(t.opensIn, en.opensIn)} ${countdown.spoken}`,tone:'neutral' as const}:entry.status?{visible:entry.status.label,spoken:entry.status.label,tone:entry.status.tone??'positive'}:null;
+  return <div className='hig-assets-section-header'><h3 id={`${id}-${entry.id}`} aria-label={badge?`${entry.label}, ${badge.spoken}`:undefined}>{entry.label}</h3>{badge&&<Badge aria-hidden='true' className='hig-assets-status' data-countdown={countdown?'':undefined} tone={badge.tone}>{countdown&&remaining!=null?<NumberFlow value={Math.ceil(remaining/1000)} formattedValue={countdown.visible} animateFormatted duration={paused?0:undefined} prefix={`${resolveMessage(t.opensIn, en.opensIn)} `}/>:badge.visible}</Badge>}</div>;
  };
  const renderHeading=(entry:AssetCategory)=>{
   const at=opensAtTime(entry);
@@ -292,10 +293,10 @@ export function AssetsBlock({title,onClose,assets,categories,onSelect,selectedId
  };
  let sectionStart=0;
  return <section {...rest} className={`hig-assets-block${className?` ${className}`:''}`}>
-  <ScreenHeader title={heading} headingId={headingId} stickyHeader={stickyHeader} action={onClose?<HeaderClose onClose={onClose} label={t.close}/>:undefined}/>
-  <SearchInput ref={field} aria-label={t.searchMarkets} placeholder={`${t.searchMarkets}…`} value={currentQuery} onChange={event=>editQuery(event.target.value)} onKeyDown={onKeyDown} onClear={clearable?()=>editQuery(''):undefined} enterKeyHint='search' autoComplete='off' autoCapitalize='none' autoCorrect='off' spellCheck={false}/>
+  <ScreenHeader title={heading} headingId={headingId} stickyHeader={stickyHeader} action={onClose?<HeaderClose onClose={onClose} label={resolveMessage(t.close, en.close)}/>:undefined}/>
+  <SearchInput ref={field} aria-label={resolveMessage(t.searchMarkets, en.searchMarkets)} placeholder={`${resolveMessage(t.searchMarkets, en.searchMarkets)}…`} value={currentQuery} onChange={event=>editQuery(event.target.value)} onKeyDown={onKeyDown} onClear={clearable?()=>editQuery(''):undefined} enterKeyHint='search' autoComplete='off' autoCapitalize='none' autoCorrect='off' spellCheck={false}/>
   {categoryControl}
-  <SegmentedControl hideLabel label={t.assetsView} options={viewOptions} value={currentView} onValueChange={next=>setView(next as AssetsView)}/>
+  <SegmentedControl hideLabel label={resolveMessage(t.assetsView, en.assetsView)} options={viewOptions} value={currentView} onValueChange={next=>setView(next as AssetsView)}/>
   {/* Focus stays in the field, so the row the arrows reach is spoken here: the rows are buttons, not options a searchbox could own through aria-activedescendant. */}
   <span className='hig-sr-only hig-assets-cursor' aria-live='polite' aria-atomic='true'>{activeAsset?rowName(activeAsset,secondLine(activeAsset),signalLabel(activeAsset)):''}</span>
   <div ref={list} className='hig-assets-list' aria-busy={loading||undefined} onKeyDown={onListKeyDown}>

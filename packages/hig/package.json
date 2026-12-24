@@ -10,6 +10,26 @@
       "import": "./tokens/dist/index.js",
       "default": "./tokens/dist/index.js"
     },
+    "./tokens/native-colors": {
+      "types": "./tokens/dist/native-colors.d.ts",
+      "import": "./tokens/dist/native-colors.js",
+      "default": "./tokens/dist/native-colors.js"
+    },
+    "./tokens/native-metrics": {
+      "types": "./tokens/dist/native-metrics.d.ts",
+      "import": "./tokens/dist/native-metrics.js",
+      "default": "./tokens/dist/native-metrics.js"
+    },
+    "./tokens/theme": {
+      "types": "./tokens/dist/theme.d.ts",
+      "import": "./tokens/dist/theme.js",
+      "default": "./tokens/dist/theme.js"
+    },
+    "./tokens/with-alpha": {
+      "types": "./tokens/dist/with-alpha.d.ts",
+      "import": "./tokens/dist/with-alpha.js",
+      "default": "./tokens/dist/with-alpha.js"
+    },
     "./tokens/deposit-icons": {
       "types": "./tokens/dist/deposit-icons.d.ts",
       "import": "./tokens/dist/deposit-icons.js",
@@ -168,7 +188,8 @@
       "node": "./og-fonts/dist/node.js"
     },
     "./og-fonts/manifest": "./og-fonts/fonts/manifest.json",
-    "./og-fonts/fonts/*": "./og-fonts/fonts/*",
+    "./og-fonts/fonts/manifest.json": "./og-fonts/fonts/manifest.json",
+    "./og-fonts/fonts/*": "./native-fonts/fonts/*",
     "./feedback": {
       "types": "./feedback/dist/contract.d.ts",
       "import": "./feedback/dist/contract.js",

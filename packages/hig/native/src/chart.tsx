@@ -3,12 +3,13 @@ import {AppState,PixelRatio,StyleSheet,Text as NativeText,View,type ViewProps} f
 import Reanimated,{Easing,ReduceMotion,runOnUI,useAnimatedStyle,useFrameCallback,useSharedValue,withTiming,type FrameInfo,type SharedValue} from 'react-native-reanimated';
 import {motionBlurCopy,motionBlurTravel} from '@bloxwap/hig/contracts/motion-blur';
 import Svg,{Defs,Line,LinearGradient,Path,Rect,Stop,Text as SvgText} from 'react-native-svg';
-import {tokens} from '@bloxwap/hig/tokens';
+import {nativeMetrics as tokens} from '@bloxwap/hig/tokens/native-metrics';
 import {ALTIMETER_BURST_COOLDOWN_MS,ALTIMETER_FLOW_PX,ALTIMETER_SAMPLE_MS,ALTIMETER_TICK_PX,ALTIMETER_TWEEN_IDLE,
  bitcoinPrice,labelDecimalsFor,sparkGeometry,stepPriceTween,targetCrossings,targetLabelTops,targetLayout,tickSpacingFor,trailScroll,trailTiles,trailX,trailY,tweenValue,validTargets,
  type AltimeterFeed,type AltimeterPosition,type AltimeterTarget,type AltimeterTargetLabel,type AltimeterTargetPosition,type AltimeterTweenState,type TargetLabelInsets,
  type TrailArea,type TrailPatch,type TrailSpace,type TrailTile,type TrailView} from '@bloxwap/hig/chart/altimeter-core';
-import {useColors,useReducedMotion,useMonoFontFamily,useMessages,useNumberLocale} from './provider.js';
+import {useColors,useReducedMotion,useMonoFontFamily,useMessageOverrides, resolveMessage,useNumberLocale} from './provider.js';
+import * as en from '@bloxwap/hig/contracts/messages';
 import {Text} from './surface.js';
 import {NumberFlow} from './animated-number.js';
 import type {NumberTone} from './data.js';
@@ -278,7 +279,7 @@ const BurstLayer=memo(function BurstLayer({direction,color,progress,x,y,width}:{
 
 /** Native SVG price ladder, scrolling trail and position readout. Stops drawing and unsubscribes in the background. */
 export function AltimeterChart({summary,paused=false,price,feed=bitcoinPrice,height=320,priceOptions,position,targets=noTargets,targetLabelInsets,degen=false,onTargetCross,motionBlur=true,motionBlurView,borderRadius=tokens.radius.xl,...view}:AltimeterChartProps){
- const colors=useColors(),reducedMotion=useReducedMotion(),monoFontFamily=useMonoFontFamily(),messages=useMessages(),locale=useNumberLocale();
+ const colors=useColors(),reducedMotion=useReducedMotion(),monoFontFamily=useMonoFontFamily(),messages=useMessageOverrides(),locale=useNumberLocale();
  const [width,setWidth]=useState(0),[frame,setFrame]=useState(emptyFrame),[stale,setStale]=useState(false);
  const [active,setActive]=useState(AppState.currentState==null||AppState.currentState==='active');
  useEffect(()=>{const sub=AppState.addEventListener('change',state=>setActive(state==='active'));return ()=>sub.remove();},[]);
@@ -597,7 +598,7 @@ export function AltimeterChart({summary,paused=false,price,feed=bitcoinPrice,hei
  }):[],[frame.targets,frame.levels,display,anchor,spacing,height,pixel]);
  const captions=useMemo(()=>frame.targets.filter(level=>level.label&&frame.levels.get(level.id)?.labelTop!=null),[frame.targets,frame.levels]);
  const id=useId().replace(/[^a-zA-Z0-9_-]/g,''),fade='trail'+id,shadeId='basis'+id;
- const status=stale?messages.stale:messages.loadingChart;
+ const status=stale?resolveMessage(messages.stale, en.stale):resolveMessage(messages.loadingChart, en.loadingChart);
  const label=[summary,mark==null?status:reading,...targetTexts.values()].join('. ');
  // A burst runs on the UI thread from one value, 0 to 1 over its length; at 1 nothing of it shows. The newest burst's colour
  // and direction stay on the layer between bursts, so the next one changes only what differs.

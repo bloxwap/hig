@@ -4,10 +4,10 @@ import React from 'react';
 import {View,type ScrollViewProps} from 'react-native';
 import {StickyHeaderLayout} from './sticky-header.js';
 import {formatNumber} from './number-format.js';
-import {withAlpha} from '@bloxwap/hig/tokens';
+import {withAlpha} from '@bloxwap/hig/tokens/with-alpha';
 import * as en from '@bloxwap/hig/contracts/messages';
 import type {HIGMessages} from '@bloxwap/hig/contracts/messages';
-import {useColors,useHIG,useMessages,useNumberLocale} from './provider.js';
+import {useColors,useHIG,useMessageOverrides, resolveMessage,useNumberLocale} from './provider.js';
 import {Text} from './surface.js';
 import {Button,IconButton} from './button.js';
 import {ChevronIcon} from './icons.js';
@@ -71,7 +71,7 @@ export const tokenActionLabel=(action:TokenAction,messages:Partial<HIGMessages>)
 /** Legend figures inside the block move place by place, like its total. */
 const animatedFigure:BarMarkFigureRenderer=(figure,{testID})=><NumberFlow {...figureProps(figure)} tone='faint' testID={testID} style={{fontSize:14,lineHeight:21}}/>;
 export function TokenActionBlock({symbol,name,value,units,unitsSuffix,unitsOptions=unitsFormat,assets,chains,chainsTitle,actions,onBack,headerAction,note,noteTone='muted',noteInfo,stickyHeader,stickyHeaderBackground,scrollComponent,headingId,testID}:TokenActionBlockProps){
- const colors=useColors(),t=useMessages(),{direction}=useHIG(),locale=useNumberLocale();
+ const colors=useColors(),t=useMessageOverrides(),{direction}=useHIG(),locale=useNumberLocale();
  const total=value!==undefined?value:(assets??[]).reduce((sum,asset)=>sum+(held(asset.value)?asset.value:0),0);
  // With no dollar value the units are the headline, as an AccountBlock row headlines them.
  const showChains=chains!==undefined&&chains.length>1;
@@ -81,14 +81,14 @@ export function TokenActionBlock({symbol,name,value,units,unitsSuffix,unitsOptio
  // With the info button beside a host control, both header sides widen together so the title stays centred.
  const side=info&&headerAction!=null?88:44;
  const header=<View testID='token-header' style={{flexDirection:'row',alignItems:'center',minHeight:44}}>
-  <View style={{minWidth:side,alignItems:'flex-start'}}>{onBack?<IconButton intent='ghost' label={t.back} suppressFeedback testID='token-back' onPress={onBack}><View style={{transform:[{rotate:direction==='rtl'?'-90deg':'90deg'}]}}><ChevronIcon color={colors.text}/></View></IconButton>:null}</View>
+  <View style={{minWidth:side,alignItems:'flex-start'}}>{onBack?<IconButton intent='ghost' label={resolveMessage(t.back, en.back)} suppressFeedback testID='token-back' onPress={onBack}><View style={{transform:[{rotate:direction==='rtl'?'-90deg':'90deg'}]}}><ChevronIcon color={colors.text}/></View></IconButton>:null}</View>
   <Text testID='token-title' nativeID={headingId} accessibilityRole='header' numberOfLines={1} style={{flex:1,textAlign:'center',fontSize:17,lineHeight:24,fontWeight:'600',color:colors.text}}>{symbol}</Text>
   <View style={{minWidth:side,flexDirection:'row',justifyContent:'flex-end',alignItems:'center',zIndex:1}}>{info}{headerAction}</View>
  </View>;
  const body=<>
   {assets||showChains?<BarMarkFigureContext.Provider value={animatedFigure}><View testID='token-bars' style={{gap:20,marginTop:16,paddingHorizontal:4}}>
    {assets?<BarMark testID='token-assets' surface={false} title={name??symbol} elements={assets} description={headline}/>:null}
-   {showChains?<BarMark testID='token-chains' surface={false} title={chainsTitle??t.swapChains} elements={chains} description={formatNumber(chains.filter(chain=>held(chain.value)).length,locale)}/>:null}
+   {showChains?<BarMark testID='token-chains' surface={false} title={chainsTitle??resolveMessage(t.swapChains, en.swapChains)} elements={chains} description={formatNumber(chains.filter(chain=>held(chain.value)).length,locale)}/>:null}
   </View></BarMarkFigureContext.Provider>:null}
   {inlineNote?<View testID='token-note' style={[{marginTop:16},tone?{flexDirection:'row',alignItems:'flex-start',gap:8,paddingVertical:12,paddingHorizontal:16,borderRadius:16,backgroundColor:withAlpha(tone,0.1)}:{paddingHorizontal:4}]}>{tone&&<View accessibilityElementsHidden importantForAccessibility='no-hide-descendants'><SeverityIcon kind={noteTone==='warning'?'warning':'error'} color={tone}/></View>}<Text style={{flexShrink:1,fontSize:14,lineHeight:21,color:tone?colors.text:colors.muted}}>{note}</Text></View>:null}
   {actions.length>0?<View testID='token-actions' style={{gap:8,marginTop:inlineNote?8:16}}>

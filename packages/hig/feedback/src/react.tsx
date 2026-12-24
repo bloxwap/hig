@@ -5,9 +5,9 @@ import {FeedbackController,defaultPreferences} from './contract.js';
 import {loadPreferences,migratePreferences} from './preferences.js';
 interface FeedbackContext {preferences:FeedbackPreferences;update:(next:Partial<FeedbackPreferences>)=>void;sink:FeedbackSink;controller:()=>FeedbackController|null}
 const defaults:FeedbackContext={preferences:defaultPreferences,update:()=>{},sink:{emit:()=>{}},controller:()=>null};
-const Context=createContext(defaults);
-const RuntimeContext=createContext({sink:defaults.sink,controller:defaults.controller,motion:defaultPreferences.motion});
-const HapticsContext=createContext(defaultPreferences.haptics);
+const Context=/* @__PURE__ */ createContext(defaults);
+const RuntimeContext=/* @__PURE__ */ createContext({sink:defaults.sink,controller:defaults.controller,motion:defaultPreferences.motion});
+const HapticsContext=/* @__PURE__ */ createContext(defaultPreferences.haptics);
 function samePreferences(a:FeedbackPreferences,b:FeedbackPreferences){
  return a.sound===b.sound&&a.haptics===b.haptics&&a.volume===b.volume&&a.motion===b.motion;
 }

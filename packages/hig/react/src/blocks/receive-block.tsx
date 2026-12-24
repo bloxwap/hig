@@ -3,7 +3,7 @@ import React from 'react';
 import {receive, sendNetwork} from '@bloxwap/hig/contracts/messages';
 import {useHIG} from '../provider.js';
 import {WalletAddress} from '../wallet-address.js';
-import {SegmentedControl} from '../selection.js';
+import {SegmentedControl} from '../selection-controls.js';
 import {ScreenHeader} from './screen-header.js';
 
 export type ReceiveNetwork = 'solana' | 'ethereum';

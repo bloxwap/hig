@@ -1,7 +1,8 @@
 import React,{useState} from 'react';
 import {Image,Pressable,View,type ScrollViewProps,type ViewStyle} from 'react-native';
 import {StickyHeaderLayout} from './sticky-header.js';
-import {useColors,useFills,useHIG,useMessages,useNumberLocale,usePresentNumber} from './provider.js';
+import {useColors,useFills,useHIG,useMessageOverrides, resolveMessage,useNumberLocale,usePresentNumber} from './provider.js';
+import * as en from '@bloxwap/hig/contracts/messages';
 import {Text} from './surface.js';
 import {IconButton} from './button.js';
 import {ChevronIcon} from './icons.js';
@@ -159,7 +160,7 @@ export function PositionSummaryRow({position,side,labels,pnlOptions,disclosure=f
 }
 /** One open position as a screen: margin and notional under the share left before liquidation, then the liquidation, mark and entry prices as a `BarPnl`, what can be done, and the position itself. Both bars are drawn without a card, because nothing in them can be pressed. */
 export function ManagePositionBlock({labels,mode,side,entry,mark,liquidation,margin,notional,priceOptions,actions,position,pnlOptions,onBack,headerAction,headingId,stickyHeader,stickyHeaderBackground,scrollComponent,testID}:ManagePositionBlockProps){
- const colors=useColors(),t=useMessages(),{direction}=useHIG(),locale=useNumberLocale(),present=usePresentNumber();
+ const colors=useColors(),t=useMessageOverrides(),{direction}=useHIG(),locale=useNumberLocale(),present=usePresentNumber();
  const read=(value:number|null|undefined,options:Intl.NumberFormatOptions)=>known(value)?formatNumberReadout(value,locale,present(options)).text:unknown;
  const corridor=positionCorridor({side,entry,mark,liquidation});
  const marginBar:BarMarkElement[]=[{id:'margin',label:labels.margin,value:margin,detail:read(margin,usd),tone:'info'},{id:'notional',label:labels.notional,value:known(notional)?Math.max(notional-margin,0):0,detail:read(notional,usd),tone:'positive'}];
@@ -170,7 +171,7 @@ export function ManagePositionBlock({labels,mode,side,entry,mark,liquidation,mar
   return {value:<NumberFlow {...figureProps(figure)} tone={action.tone??'muted'} testID={`manage-action-${action.id}-value`} style={{fontSize:16,lineHeight:24}}/>,valueLabel:figureReading(figure,locale,present(figure.options))};
  };
  const header=<View testID='manage-header' style={{flexDirection:'row',alignItems:'center',minHeight:44}}>
-  <View style={{minWidth:44,alignItems:'flex-start'}}>{onBack?<IconButton intent='ghost' label={t.back} suppressFeedback testID='manage-back' onPress={onBack}><View style={{transform:[{rotate:direction==='rtl'?'-90deg':'90deg'}]}}><ChevronIcon color={colors.text}/></View></IconButton>:null}</View>
+  <View style={{minWidth:44,alignItems:'flex-start'}}>{onBack?<IconButton intent='ghost' label={resolveMessage(t.back, en.back)} suppressFeedback testID='manage-back' onPress={onBack}><View style={{transform:[{rotate:direction==='rtl'?'-90deg':'90deg'}]}}><ChevronIcon color={colors.text}/></View></IconButton>:null}</View>
   <Text testID='manage-title' nativeID={headingId} accessibilityRole='header' numberOfLines={1} style={{flex:1,textAlign:'center',fontSize:17,lineHeight:24,fontWeight:'600',color:colors.text}}>{labels.title}</Text>
   <View style={{minWidth:44,alignItems:'flex-end'}}>{headerAction}</View>
  </View>;
