@@ -9,8 +9,10 @@ Requires fonttools[woff]==4.61.1 and brotli==1.2.1. By default uses the installe
 npm dependency; --package-dir accepts an extracted npm package for offline rebuilds.
 """
 import argparse
+from concurrent.futures import ProcessPoolExecutor
 import hashlib
 import json
+import os
 import shutil
 from pathlib import Path
 import fontTools
@@ -59,48 +61,89 @@ def instance(source, family, weight):
     font['head'].macStyle = (font['head'].macStyle & ~1) | (1 if weight >= 700 else 0)
     return font
 
-parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument('--package-dir', type=Path)
-args = parser.parse_args()
-package_dir = args.package_dir
-if package_dir is None:
-    # Match workspace/hoisted installs by looking up ancestor node_modules.
-    for base in (ROOT / 'packages/hig/native-fonts', ROOT / 'packages', ROOT):
-        candidate = base / 'node_modules/@bloxwap/font'
-        if (candidate / 'package.json').is_file():
-            package_dir = candidate
-            break
-if package_dir is None:
-    raise SystemExit(f'Install @bloxwap/font@{PACKAGE_VERSION} with bun install or pass --package-dir /path/to/package')
-pkg = package_dir.resolve()
-metadata = json.loads((pkg / 'package.json').read_text())
-assert metadata['name'] == '@bloxwap/font' and metadata['version'] == PACKAGE_VERSION, f'Expected the published @bloxwap/font {PACKAGE_VERSION} package'
-# Verify every source before writing outputs, including when metadata is unchanged.
-for relative, expected in SOURCE_SHA256.items():
-    actual = hashlib.sha256((pkg / relative).read_bytes()).hexdigest()
-    if actual != expected:
-        raise SystemExit(f'Published {PACKAGE_VERSION} source SHA256 mismatch: {relative}: {actual}')
-native = ROOT / 'packages/hig/native-fonts/fonts'
-native.mkdir(parents=True, exist_ok=True)
-manifest = {'package': '@bloxwap/font', 'version': PACKAGE_VERSION, 'sources': SOURCE_SHA256, 'faces': [], 'outputs': {}}
-for family, weights, script in [('BloxwapSans', [400,500,600,700,800,900], 'latin'), ('BloxwapMono', [400,500,600,700,800], 'latin'), ('BloxwapSansKR', [400,600], 'korean'), ('BloxwapSansSC', [400,600], 'simplified-chinese')]:
-    source = pkg / f'fonts/{family}/{family}-Variable.woff2'
-    for weight in weights:
-        suffix = '' if weight == 400 else f'-{STYLES[weight]}'
-        filename = f'{family}{suffix}.ttf'
-        font = instance(source, family, weight)
-        font.save(native / filename, reorderTables=True)
-        manifest['outputs'][filename] = hashlib.sha256((native / filename).read_bytes()).hexdigest()
-        manifest['faces'].append({'family': family, 'weight': weight, 'asset': filename, 'script': script, 'registration': family + STYLES[weight], 'postscript': family + '-' + STYLES[weight], 'bytes': (native / filename).stat().st_size})
-shutil.copyfile(pkg / 'LICENSE', native / 'OFL.txt')
-(native / 'manifest.json').write_text(json.dumps(manifest, indent=2) + '\n')
-og = ROOT / 'packages/hig/og-fonts/fonts'
-og.mkdir(parents=True, exist_ok=True)
-# OG faces share the byte-identical TTFs and OFL.txt in packages/hig/native-fonts/fonts/
-# via package exports and relative URLs so the published @bloxwap/hig tarball does not ship duplicates.
-for stale in (*og.glob('*.ttf'), og / 'OFL.txt'):
-    if stale.exists():
-        stale.unlink()
-og_manifest = {'package': manifest['package'], 'version': manifest['version'], 'derivedFrom': '@bloxwap/hig/native-fonts', 'sources': manifest['sources'], 'faces': [face for face in manifest['faces'] if face['asset'] in OG_FACES], 'outputs': {asset: manifest['outputs'][asset] for asset in OG_FACES}}
-(og / 'manifest.json').write_text(json.dumps(og_manifest, indent=2) + '\n')
-print(f'Generated {len(manifest["faces"])} static faces from pinned @bloxwap/font {PACKAGE_VERSION}; indexed {len(OG_FACES)} OG faces')
+def build_face(task):
+    source, native, family, weight, script = task
+    suffix = '' if weight == 400 else f'-{STYLES[weight]}'
+    filename = f'{family}{suffix}.ttf'
+    out_path = native / filename
+    font = instance(source, family, weight)
+    font.save(out_path, reorderTables=True)
+    digest = hashlib.sha256(out_path.read_bytes()).hexdigest()
+    face = {
+        'family': family,
+        'weight': weight,
+        'asset': filename,
+        'script': script,
+        'registration': family + STYLES[weight],
+        'postscript': family + '-' + STYLES[weight],
+        'bytes': out_path.stat().st_size,
+    }
+    return filename, digest, face
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--package-dir', type=Path)
+    args = parser.parse_args()
+    package_dir = args.package_dir
+    if package_dir is None:
+        # Match workspace/hoisted installs by looking up ancestor node_modules.
+        for base in (ROOT / 'packages/hig/native-fonts', ROOT / 'packages', ROOT):
+            candidate = base / 'node_modules/@bloxwap/font'
+            if (candidate / 'package.json').is_file():
+                package_dir = candidate
+                break
+    if package_dir is None:
+        raise SystemExit(f'Install @bloxwap/font@{PACKAGE_VERSION} with bun install or pass --package-dir /path/to/package')
+    pkg = package_dir.resolve()
+    metadata = json.loads((pkg / 'package.json').read_text())
+    assert metadata['name'] == '@bloxwap/font' and metadata['version'] == PACKAGE_VERSION, f'Expected the published @bloxwap/font {PACKAGE_VERSION} package'
+    # Verify every source before writing outputs, including when metadata is unchanged.
+    for relative, expected in SOURCE_SHA256.items():
+        actual = hashlib.sha256((pkg / relative).read_bytes()).hexdigest()
+        if actual != expected:
+            raise SystemExit(f'Published {PACKAGE_VERSION} source SHA256 mismatch: {relative}: {actual}')
+    native = ROOT / 'packages/hig/native-fonts/fonts'
+    native.mkdir(parents=True, exist_ok=True)
+    manifest = {'package': '@bloxwap/font', 'version': PACKAGE_VERSION, 'sources': SOURCE_SHA256, 'faces': [], 'outputs': {}}
+    families = [
+        ('BloxwapSans', [400, 500, 600, 700, 800, 900], 'latin'),
+        ('BloxwapMono', [400, 500, 600, 700, 800], 'latin'),
+        ('BloxwapSansKR', [400, 600], 'korean'),
+        ('BloxwapSansSC', [400, 600], 'simplified-chinese'),
+    ]
+    tasks = [
+        (pkg / f'fonts/{family}/{family}-Variable.woff2', native, family, weight, script)
+        for family, weights, script in families
+        for weight in weights
+    ]
+    workers = min(len(tasks), os.cpu_count() or 1)
+    if workers > 1:
+        # Start the largest variable sources (SC/KR CJK) first to minimize parallel tail latency,
+        # then assemble manifest entries in canonical task order.
+        schedule = sorted(range(len(tasks)), key=lambda i: tasks[i][0].stat().st_size, reverse=True)
+        try:
+            with ProcessPoolExecutor(max_workers=workers) as executor:
+                futures = {i: executor.submit(build_face, tasks[i]) for i in schedule}
+                results = [futures[i].result() for i in range(len(tasks))]
+        except (OSError, PermissionError):
+            results = [build_face(task) for task in tasks]
+    else:
+        results = [build_face(task) for task in tasks]
+    for filename, digest, face in results:
+        manifest['outputs'][filename] = digest
+        manifest['faces'].append(face)
+    shutil.copyfile(pkg / 'LICENSE', native / 'OFL.txt')
+    (native / 'manifest.json').write_text(json.dumps(manifest, indent=2) + '\n')
+    og = ROOT / 'packages/hig/og-fonts/fonts'
+    og.mkdir(parents=True, exist_ok=True)
+    # OG faces share the byte-identical TTFs and OFL.txt in packages/hig/native-fonts/fonts/
+    # via package exports and relative URLs so the published @bloxwap/hig tarball does not ship duplicates.
+    for stale in (*og.glob('*.ttf'), og / 'OFL.txt'):
+        if stale.exists():
+            stale.unlink()
+    og_manifest = {'package': manifest['package'], 'version': manifest['version'], 'derivedFrom': '@bloxwap/hig/native-fonts', 'sources': manifest['sources'], 'faces': [face for face in manifest['faces'] if face['asset'] in OG_FACES], 'outputs': {asset: manifest['outputs'][asset] for asset in OG_FACES}}
+    (og / 'manifest.json').write_text(json.dumps(og_manifest, indent=2) + '\n')
+    print(f'Generated {len(manifest["faces"])} static faces from pinned @bloxwap/font {PACKAGE_VERSION}; indexed {len(OG_FACES)} OG faces')
+
+if __name__ == '__main__':
+    main()

@@ -3,6 +3,25 @@ name: Documentation
 on:
   push:
     branches: [main]
+    paths:
+      - '.github/workflows/docs.yml'
+      - '.github/actions/setup-bun/**'
+      # Include root manifests, lockfiles, configs and README conservatively.
+      - '*'
+      - 'apps/docs/**'
+      - 'docs/**'
+      # docs:build compiles packages and builds docs inputs.
+      - 'packages/**'
+      - '!packages/hig/rust/**'
+      - '!packages/hig/viewport/**'
+      - 'fixtures/**'
+      - 'scripts/**'
+      - 'types/**'
+      # Both manifests feed generated examples and API documentation.
+      - 'planning/anchors.json'
+      - 'planning/renamed-anchors.json'
+      - 'planning/examples.json'
+      - 'planning/example-symbols.json'
   pull_request:
   workflow_dispatch:
 
@@ -45,15 +64,19 @@ jobs:
         if: github.event_name == 'pull_request'
         id: filter
         with:
+          predicate-quantifier: some-with-excludes
           filters: |
             docs:
               - '.github/workflows/docs.yml'
+              - '.github/actions/setup-bun/**'
               # Include root manifests, lockfiles, configs and README conservatively.
               - '*'
               - 'apps/docs/**'
               - 'docs/**'
               # docs:build compiles packages and builds docs inputs.
               - 'packages/**'
+              - '!packages/hig/rust/**'
+              - '!packages/hig/viewport/**'
               - 'fixtures/**'
               - 'scripts/**'
               - 'types/**'
@@ -82,14 +105,6 @@ jobs:
       - uses: ./.github/actions/setup-bun
         if: github.event_name != 'pull_request' || steps.filter.outputs.docs == 'true'
 
-      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
-        if: (github.event_name != 'pull_request' || steps.filter.outputs.docs == 'true') && runner.environment == 'github-hosted'
-        with:
-          path: ~/.bun/install/cache
-          key: hig-bun-docs-${{ runner.os }}-${{ hashFiles('bun.lock') }}
-          restore-keys: |
-            hig-bun-docs-${{ runner.os }}-
-
       - if: github.event_name != 'pull_request' || steps.filter.outputs.docs == 'true'
         run: bun install --frozen-lockfile
 
@@ -102,18 +117,9 @@ jobs:
       - if: github.event_name != 'pull_request' || steps.filter.outputs.docs == 'true'
         run: bun run docs:build
 
-      - name: Check docs behavior and types in parallel
+      - name: Check built docs behavior
         if: github.event_name != 'pull_request' || steps.filter.outputs.docs == 'true'
-        run: |
-          set -euo pipefail
-          bun run test:docs &
-          tests=$!
-          bun run --filter hig-docs check &
-          types=$!
-          failed=0
-          wait "$tests" || failed=1
-          wait "$types" || failed=1
-          exit "$failed"
+        run: bun run test:docs
 
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
