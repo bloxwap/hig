@@ -12,7 +12,6 @@ homepage = "https://bloxwap.com"
 [workspace.dependencies]
 bytemuck = { version = "1.25", features = ["derive"] }
 parking_lot = "0.12"
-wgpu = "31.0"
 
 [profile.release]
 opt-level = 3

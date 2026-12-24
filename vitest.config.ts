@@ -35,7 +35,7 @@ export default defineConfig({
      name:'node',
      environment:'node',
      include:['tests/**/*.test.{ts,tsx}'],
-     exclude:[...configDefaults.exclude,'tests/**/*.dom.test.tsx','tests/qr-model.exhaustive.test.ts',...(includeDocsConfig?[]:['tests/docs-site-config.test.ts'])],
+     exclude:[...configDefaults.exclude,'tests/**/*.dom.test.tsx',...(includeDocsConfig?[]:['tests/docs-site-config.test.ts'])],
     },
    },
    {

@@ -2,7 +2,7 @@
 const React=require('react');
 const {create,act}=require('react-test-renderer');
 const RN=require('react-native');
-const {View,Text:RNText,TextInput,Animated,StyleSheet,ScrollView,ActivityIndicator}=RN;
+const {View,Text:RNText,TextInput,Animated,StyleSheet,ScrollView}=RN;
 const {nativeSrgb:colors}=require('@bloxwap/hig/tokens');
 const {HIGProvider}=require('../../packages/hig/native/src/provider');
 const {Surface,Separator}=require('../../packages/hig/native/src/surface');

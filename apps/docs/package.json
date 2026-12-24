@@ -12,7 +12,6 @@
   },
   "dependencies": {
     "@bloxwap/chart": "0.5.0",
-    "@bloxwap/font": "0.1.4",
     "@bloxwap/haptic": "0.4.0",
     "@bloxwap/hig": "0.17.1",
     "@bloxwap/sfx": "0.3.0",
@@ -39,7 +38,6 @@
     "beasties": "0.3.5",
     "hast-util-to-html": "9.0.5",
     "tailwindcss": "4.3.5",
-    "tsrs": "0.18.0-ts7.1.0-dev.20260929",
     "typescript": "7.1.2",
     "unist-util-visit": "5.1.0"
   }

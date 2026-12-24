@@ -28,7 +28,7 @@ function time(run){
  return {opsPerSec:Math.round(1000/best),usPerOp:Math.round(best*1e5)/100};
 }
 const kept=new Intl.NumberFormat('en-US',usd),webBefore=web.createAnimatedNumberModel(1234.56,'en-US',usd),webAfter=web.createAnimatedNumberModel(1240.61,'en-US',usd);
-const nativeBefore=native.createNumberReelModel(1234.56,'en-US',usd,undefined,'ltr'),nativeAfter=native.createNumberReelModel(1240.61,'en-US',usd,undefined,'ltr');
+const nativeAfter=native.createNumberReelModel(1240.61,'en-US',usd,undefined,'ltr');
 const placesBefore=web.numberFlowPlaces(webBefore),placesAfter=web.numberFlowPlaces(webAfter),samples=flow.numberFlowEasingSamples('number-flow');
 // A reel with three turns in flight, as one has when values arrive faster than it settles.
 const roll=native.createNumberFlowRoll(3,900,samples);roll.onStart(roll,2,0,null);roll.turns.push({delta:2,start:100,duration:900,samples},{delta:-1,start:200,duration:900,samples});let clock=0;

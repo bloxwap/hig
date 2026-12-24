@@ -5,7 +5,7 @@ import {readFileSync,readdirSync,existsSync,writeFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {build} from 'esbuild';
 import {gzipSync} from 'node:zlib';
-import {resolve,dirname} from 'node:path';
+import {resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {assertGeneratedFonts,requireGeneratedFonts} from './font-preflight.mjs';
 export function checkExports(directory){const pkg=JSON.parse(readFileSync(`${directory}/package.json`,'utf8'));const targets=[];function collect(value){if(typeof value==='string')targets.push(value);else if(value&&typeof value==='object')Object.values(value).forEach(collect);}collect(pkg.exports);for(const target of targets){if(target.includes('*'))continue;if(!existsSync(resolve(directory,target)))throw Error(`Invalid export ${pkg.name}: ${target}`);}return targets.length;}

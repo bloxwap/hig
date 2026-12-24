@@ -1,6 +1,6 @@
 const React=require('react');
 const {create,act}=require('react-test-renderer');
-const {FlatList,Linking,Pressable,Text:RNText,TextInput,View}=require('react-native');
+const {FlatList,Linking,Text:RNText,TextInput,View}=require('react-native');
 const {HIGProvider}=require('../../packages/hig/native/src/provider');
 const {Button}=require('../../packages/hig/native/src/button');
 const {Checkbox}=require('../../packages/hig/native/src/checkbox');
@@ -286,7 +286,7 @@ describe('PositionsBlock coverage',()=>{
   act(()=>view.findByType(SegmentedControl).props.onValueChange('wins'));
   expect(view.findAll(n=>n.props.testID==='manage-position-row'&&typeof n.type==='string')).toHaveLength(1);
 
-  const empty=mount(h(PositionsBlock,{labels,positions:[],onSelect:jest.fn(),onCloseAll:jest.fn()}));
+  mount(h(PositionsBlock,{labels,positions:[],onSelect:jest.fn(),onCloseAll:jest.fn()}));
   expect(JSON.stringify(root.toJSON())).toContain('No positions');
  });
 });

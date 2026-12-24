@@ -129,21 +129,6 @@ impl TweenState {
         self.from + delta * t * t * (3.0 - 2.0 * t) + self.tangent * t * (1.0 - t) * (1.0 - t)
     }
 
-    /// Instantaneous price velocity (price units / ms) at `now_ms`.
-    pub fn velocity_at(self, now_ms: f64) -> f64 {
-        if !self.to.is_finite()
-            || self.from == self.to
-            || now_ms < self.start
-            || now_ms - self.start >= ALTIMETER_EASE_MS
-        {
-            return 0.0;
-        }
-        let t = (now_ms - self.start) / ALTIMETER_EASE_MS;
-        ((self.to - self.from) * 6.0 * t * (1.0 - t)
-            + self.tangent * (1.0 - t) * (1.0 - 3.0 * t))
-            / ALTIMETER_EASE_MS
-    }
-
     /// Step/retarget the 300ms monotone Hermite tween, preserving forward velocity without overshoot.
     pub fn step(self, target: f64, now_ms: f64, snap: bool) -> (f64, Self) {
         if snap || !self.to.is_finite() {

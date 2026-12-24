@@ -873,7 +873,6 @@
     "tokens/assets",
     "tokens/README.md",
     "contracts/dist",
-    "contracts/assets",
     "contracts/README.md",
     "native-fonts/dist",
     "native-fonts/fonts",

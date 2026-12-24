@@ -447,10 +447,6 @@ impl AltimeterScene {
         }
     }
 
-    pub fn current_display_price(&self) -> f64 {
-        self.last_display
-    }
-
     /// Advance simulation to `now_ms` and populate `draw_list` with zero heap allocations.
     pub fn build_frame<G: GlyphLookup>(
         &mut self,

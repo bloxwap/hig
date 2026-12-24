@@ -1,5 +1,5 @@
 'use client';
-import {lazy,memo,Suspense,useEffect,useState,type ComponentProps} from 'react';
+import {lazy,memo,useEffect,useState,type ComponentProps} from 'react';
 
 import {basePath} from '../site-config.mjs';
 
@@ -28,7 +28,6 @@ function loadSource(name:string) {
  return request;
 }
 type SourcePanel=typeof import('./example-code-panel').ExampleCode;
-const CodePanel=lazy(()=>import('./example-code-panel').then(module=>({default:module.Code})));
 export function ExampleCode(props:Omit<ComponentProps<SourcePanel>,'source'>){
  const name=props.entry.name;
  const [result,setResult]=useState<{name:string;panel:{Renderer:SourcePanel;source:ExampleSource}|null}|null>(null);
@@ -44,7 +43,4 @@ export function ExampleCode(props:Omit<ComponentProps<SourcePanel>,'source'>){
  if(!result.panel)return <p role='status'>Example code unavailable.</p>;
  const {Renderer,source}=result.panel;
  return <Renderer {...props} source={source}/>;
-}
-export function Code(props:ComponentProps<typeof CodePanel>){
- return <Suspense fallback={<p role='status'>Loading example code…</p>}><CodePanel {...props}/></Suspense>;
 }
