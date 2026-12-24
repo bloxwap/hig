@@ -74,7 +74,7 @@ HIG 0.1 published eight packages (`@bloxwap/hig-tokens`, `-contracts`, `-react`,
 
 ## Documentation
 
-Browse the [published documentation](https://bloxwap.github.io/hig/docs/) and [component catalog](https://bloxwap.github.io/hig/), or view the source in the [Bloxwap HIG GitHub repository](https://github.com/bloxwap/hig). Start with [principles](https://github.com/bloxwap/hig/blob/main/docs/foundations/principles.md), [installation](https://github.com/bloxwap/hig/blob/main/docs/installation.md), [architecture](https://github.com/bloxwap/hig/blob/main/docs/architecture/001-packages.md), and [platform rules](https://github.com/bloxwap/hig/blob/main/docs/foundations/platform.md).
+Browse the [published documentation](https://bloxwap.github.io/hig/docs/) and [component catalog](https://bloxwap.github.io/hig/docs/catalog/), or view the source in the [Bloxwap HIG GitHub repository](https://github.com/bloxwap/hig). Start with [principles](https://github.com/bloxwap/hig/blob/main/docs/foundations/principles.md), [installation](https://github.com/bloxwap/hig/blob/main/docs/installation.md), [architecture](https://github.com/bloxwap/hig/blob/main/docs/architecture/001-packages.md), and [platform rules](https://github.com/bloxwap/hig/blob/main/docs/foundations/platform.md).
 
 For stable citations, use the installed HIG version, chapter anchor, and an immutable GitHub commit permalink. Branch links and the live documentation are mutable and can contain unreleased changes.
 

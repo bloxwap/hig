@@ -42,5 +42,5 @@ Owner acceptance records product decisions and the six-locale glossary exception
 - Catalog entries need docs, code, platform and test coverage.
 - Source and bundle deltas must be measured in the owning repository.
 - A matrix row is "migrated" only when its owning PR is merged and its validation is linked. Open PRs are recorded as in progress, never as migrated.
-- #57 still has no owner approvals; named-owner and native-speaker decisions are never inferred from checks or merges.
+- Owner decisions were accepted in #57 on 2026-10-27 (see `evidence/adoption/owner-approval-2026-10-27.md`); future named-owner and native-speaker decisions are never inferred from checks or merges.
 - Physical hardware results are never inferred from simulator, emulator or browser evidence.

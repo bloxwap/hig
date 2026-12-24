@@ -10,8 +10,8 @@ hosts normally set `HIGProvider primaryColor` instead.
 
 ## Source validation and React density
 
-`npm run generate` rejects colours without a non-empty `srgb` or `oklch`, density modes with keys that differ from `comfortable`, and motion/space/safeArea values that are not positive finite numbers. Reduced-motion CSS still overrides generated durations to zero.
+`bun run generate` rejects colours without a non-empty `srgb` or `oklch`, density modes with keys that differ from `comfortable`, and motion/space/safeArea values that are not positive finite numbers. Reduced-motion CSS still overrides generated durations to zero.
 
 React CSS keeps pixel-based `--hig-control` and `--hig-gap` values for existing layout behavior; `tests/token-source.test.ts` compares both density modes directly with `source.json` so token changes require matching CSS updates.
 
-React buttons intentionally retain the existing 44px comfortable minimum (`--hig-button`), a smaller web button geometry than the 48px `density.comfortable.target` used for general control targets. This preserves existing layouts; the target token does not describe every web button's rendered hit area. Compact buttons and targets are both 36px. These are minimum dimensions and content can make a button larger.
+React buttons intentionally retain the existing 44px comfortable minimum (`--hig-button`), a smaller web button geometry than the 48px `density.comfortable.target` used for general control targets. This preserves existing layouts; the target token does not describe every web button's rendered hit area. In compact density, the `--hig-button` and `density.compact.target` tokens are 36px, while rendered `.hig-button` and single-line `.hig-input` controls enforce `min-height: max(44px, var(--hig-button))` (keeping a 44px minimum in both densities). These are minimum dimensions and content can make a button larger.

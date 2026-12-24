@@ -40,7 +40,7 @@ export interface SwapDestination {
 export interface SwapDetail {label:string;value:string|number;options?:Intl.NumberFormatOptions;prefix?:string;suffix?:string;
  /** With a number `value`: host-formatted text drawn and read in place of Intl's, still moving place by place. */
  formattedValue?:string}
-/** The receive view: the host's address and its rendered QR code. HIG ships no QR encoder. */
+/** The receive view: the host's address and its rendered QR code (for example HIG's `QRCode` from `@bloxwap/hig/react/qr-code`). */
 export interface SwapReceive {address:string;qr?:React.ReactNode;/** Host clipboard adapter. When set, the whole view copies the address. */onCopy?:()=>Promise<void>|void}
 export interface SwapBlockProps {
  /** Catalog for the To side, and for the From side unless `fromTokens` is given. */

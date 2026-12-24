@@ -16,7 +16,7 @@ export interface HIGMessages {
  dismiss: string;
  /** Toast dismiss accessible name. Must contain `dismiss` (the visible label) so voice control still matches. */
  dismissNotice: (message: string, dismiss: string) => string;
- /** Visible and announced Button busy suffix (` · Working`). An empty string hides the suffix; busy state is still exposed. On Android the platform's busy state description replaces the suffix in the accessible name. */
+ /** Button busy text appended to its accessible name (` · Working`); a busy Button draws a leading spinner with no visible busy suffix. An empty string omits the suffix while keeping busy state exposed. On Android the platform's busy state description replaces the suffix in the accessible name. */
  busy: string;
  /** Web Toast landmark name. */
  notifications: string;
@@ -202,8 +202,9 @@ export interface HIGMessages {
  language: string;
  /** LanguageBlock: search placeholder and accessible name. */
  searchLanguages: string;
- /** AccountBlock: accessible name of the header button that shows the account address. */
+ /** ProfileBlock: default heading and accessible label. */
  profile: string;
+ /** AccountBlock and ProfileBlock: accessible name of the header button that shows the account address. */
  showAddress: string;
  /** ProfileBlock: accessible name of the control that edits the profile name. */
  editName: string;

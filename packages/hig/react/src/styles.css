@@ -68,7 +68,7 @@ textarea.hig-input { border-radius:var(--hig-radius-xl,14px);resize:vertical; }
 .hig-input-affix:has(> .hig-input:focus-visible) { border-color:var(--hig-input-ring,var(--hig-faint));box-shadow:0 0 0 1px var(--hig-input-ring,var(--hig-faint)); }
 .hig-input-affix:has(> [aria-invalid='true']) { --hig-input-ring:var(--hig-negative);border-color:var(--hig-negative); }
 .hig-input-affix:has(> :disabled) { opacity:.5;cursor:not-allowed; }
-/* Text fields are as tall as a button (44 touch, 36 compact). */
+/* Text fields match button height (44px minimum in both densities; --hig-button is 44px touch, 36px compact). */
 .hig-search-input { position:relative;display:block;width:100%;min-width:0; }
 .hig-search-icon { position:absolute;inset-inline-start:16px;inset-block-start:50%;translate:0 -50%;width:20px;height:20px;color:var(--hig-muted);pointer-events:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round; }
 .hig-search-input > .hig-input { padding-inline-start:42px; }

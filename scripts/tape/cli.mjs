@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// npm run tape -- --script scripts/tape/examples/btc-long.json
+// bun run tape -- --script scripts/tape/examples/btc-long.json
 // Records the web app's trade screen while a scripted price plays for one coin.
 
 import { readFile } from 'node:fs/promises';
@@ -9,7 +9,7 @@ import { compileTape } from './compile.mjs';
 import { DEVICES, recordTape } from './record.mjs';
 import { parseTapeScript } from './script.mjs';
 
-const USAGE = `Usage: npm run tape -- --script <file.json> [options]
+const USAGE = `Usage: bun run tape -- --script <file.json> [options]
 
   --script <path>     tape script (see scripts/tape/README.md)
   --url <origin>      web app origin (default https://bloxwap.app; http://localhost:3000 for dev)

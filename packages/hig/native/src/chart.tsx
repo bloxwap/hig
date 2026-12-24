@@ -35,7 +35,7 @@ export interface AltimeterChartProps extends Omit<ViewProps,'children'> {
  /**
   * A native view that blurs its own content on the GPU while it moves (the app's `BloxwapMotionBlurView`). With it, the
   * ladder layer is drawn inside one and the view smears it, measuring its own motion each frame; without it, the chart draws
-  * one faded copy of the ladder instead. HIG ships no native GPU code; the host passes its own.
+  * one faded copy of the ladder instead. The SVG altimeter itself ships no native GPU blur view; for a full native GPU renderer, use `@bloxwap/hig/native/viewport` (`HigViewport`).
   */
  motionBlurView?:React.ComponentType<ViewProps&{paused?:boolean}>;
  /** Corner radius of the chart plot viewport. Pass `0` for full-bleed screens to avoid per-frame rounded-rect offscreen clipping. */

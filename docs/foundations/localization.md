@@ -247,10 +247,10 @@ Rules:
 | `sendTo` | To | ConfirmBlock: label of the destination address row | — |
 | `sendNetwork` | Network | ConfirmBlock: label of the network row | — |
 | `sendWarningTitle` | Double-check the address. | ConfirmBlock: heading of the warning above the actions | — |
-| `sendWarning` | HYPE moves to this address on HyperEVM instantly — there's no clawback if the address is wrong. | ConfirmBlock: body of the warning | `symbol`, `network` |
+| `sendWarning` `(symbol, network)` | {symbol} moves to this address on {network} instantly — there's no clawback if the address is wrong. | ConfirmBlock: body of the warning | `warning` |
 | `scrollToBottom` | Scroll to bottom | LiveStreamChatBlock: the button under the log while the reader has scrolled back from the newest line | — |
 
-`npm run lint` runs `scripts/check-built-in-strings.mjs`, and so does `tests/built-in-strings.test.ts`. The check fails when a component under `packages/{react,native}/src` adds a user-visible or accessible literal. That covers JSX text, a visible or accessibility attribute (`aria-label`, `accessibilityLabel`, `title`, `label`, `description`, …), a label-like default prop and a `set…()` status string. To add copy, add a key to `HIGMessages`, read it with `useMessages()`, and add a row to the table above. The test checks that every key is in this table with its English default.
+`bun run lint` runs `scripts/check-built-in-strings.mjs`, and so does `tests/built-in-strings.test.ts`. The check fails when a component under `packages/hig/{react,chart,native}/src` adds a user-visible or accessible literal. That covers JSX text, a visible or accessibility attribute (`aria-label`, `accessibilityLabel`, `title`, `label`, `description`, …), a label-like default prop and a `set…()` status string. To add copy, add a key to `HIGMessages`, read it with `useMessages()`, and add a row to the table above. The test checks that every key is in this table with its English default.
 
 ## Validation
 

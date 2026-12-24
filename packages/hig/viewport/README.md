@@ -34,4 +34,4 @@ During `pod install` (iOS) or Gradle sync/build (Android), `viewport/ensure-preb
 3. Companion `@bloxwap/hig-native-bin` sibling package (if installed).
 4. Cached download of the SHA-256-verified GitHub Release asset (`~/Library/Caches/bloxwap-hig/viewport` on macOS, `~/.cache/bloxwap-hig/viewport` on Linux; override via `HIG_VIEWPORT_CACHE_DIR`).
 
-Set `HIG_VIEWPORT_SKIP_DOWNLOAD=1` to skip network fetches and compile with `HIG_VIEWPORT_RUST_LINKED=0` (`isRustLinked() === false`), allowing hosts to fall back transparently.
+Set `HIG_VIEWPORT_SKIP_DOWNLOAD=1` to skip network fetches and compile with `HIG_VIEWPORT_RUST_LINKED=0` (`isHigViewportRustLinked() === false`, wrapping the native module's `isRustLinked()`), allowing hosts to fall back transparently.

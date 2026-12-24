@@ -2,11 +2,11 @@
 
 Composed patterns for balances, markets, trade review, swapping, picking assets, and documentation.
 
-Includes `ReceiveBlock`, `ClaimRewardBlock`, `LoginBlock`, `DepositBlock`, `SwapBlock`, `FromPickerBlock`, `ToPickerBlock`, `AccountBlock`, `TokenActionBlock`, `ConfirmBlock`, `LanguageBlock`, `ManagePositionBlock`, `TradeHistoryListBlock`, `TradeHistoryDetailBlock`, `TargetBlock`, `PresetPickerBlock`, `PositionBlock`, `AssetsBlock`, `ProfileBlock`, `RewardBlock`, `SoundHapticsBlock`, `SignalBlock`, `SignalsBlock`, `NotificationsBlock`, and `LiveActivityBlock`, and the `ScreenHeader` they all share.
+Includes `ReceiveBlock`, `ClaimRewardBlock`, `LoginBlock`, `DepositBlock`, `SwapBlock`, `FromPickerBlock`, `ToPickerBlock`, `AccountBlock`, `TokenActionBlock`, `ConfirmBlock`, `LanguageBlock`, `PositionsBlock`, `ManagePositionBlock`, `TradeHistoryListBlock`, `TradeHistoryDetailBlock`, `TargetBlock`, `PresetPickerBlock`, `PositionBlock`, `AssetsBlock`, `ProfileBlock`, `RewardBlock`, `SoundHapticsBlock`, `SignalBlock`, `SignalsBlock`, `NotificationsBlock`, `AdvancedBlock`, `LiveStreamBlock`, `LiveStreamChatBlock`, `LiveStreamFeedBlock`, `ReferralCodeBlock`, and `LiveActivityBlock`, and the `ScreenHeader` they all share.
 
 `MarketRow`, `TradeEntry`, `InstallCommand` and `MarketingHero` are still imported from the blocks entry, but they are single components, not whole screens, so they are documented with their families: `MarketRow` in Financial data, `TradeEntry` in Fields & inputs, and `InstallCommand` and `MarketingHero` in Actions & surfaces.
 
-Issue #26. Entry: `blocks`. Import each block from its own entry: `@bloxwap/hig/react/blocks/<name>` on web, for example `@bloxwap/hig/react/blocks/install-command`, `blocks/market-row` and `blocks/marketing-hero`, and `@bloxwap/hig/native/<name>` on native, for example `@bloxwap/hig/native/swap-block`, `native/market-row` and `native/reward-block`. The aggregate entries, `@bloxwap/hig/react/blocks` and `@bloxwap/hig/native/blocks`, still export every block, but Metro does not remove unused exports, so one import from the native aggregate ships all of them: `@bloxwap/hig/native/swap-block` reaches 44 HIG files and `@bloxwap/hig/native/blocks` reaches 85. The native swap pieces have their own entries too: `SwapKeypad` and `SwapCapsule` in `@bloxwap/hig/native/swap-parts`, and `SwapAmountCard` and `SwapPill` in `@bloxwap/hig/native/swap-amount-card`. These components and `blocks/swap-block` work without a Radix peer (#63). `blocks/trade-entry` and the aggregate `blocks` entry need `@radix-ui/react-dialog` for the confirm step. LoginBlock’s info button uses the `@radix-ui/react-popover` peer, which is also imported by the aggregate web entry. `blocks/swap-sheet` (not in the aggregate) needs `vaul`. Import `@bloxwap/hig/react/css` once on web; tokens CSS is a separate explicit import.
+Issue #26. Entry: `blocks`. Import each block from its own entry: `@bloxwap/hig/react/blocks/<name>` on web, for example `@bloxwap/hig/react/blocks/install-command`, `blocks/market-row` and `blocks/marketing-hero`, and `@bloxwap/hig/native/<name>` on native, for example `@bloxwap/hig/native/swap-block`, `native/market-row` and `native/reward-block`. The aggregate entries, `@bloxwap/hig/react/blocks` and `@bloxwap/hig/native/blocks`, still export every block, but Metro does not remove unused exports, so one import from the native aggregate ships all of them: `@bloxwap/hig/native/swap-block` reaches 50 HIG files and `@bloxwap/hig/native/blocks` reaches 111 (see `planning/budgets.json` for enforced shipped byte budgets). The native swap pieces have their own entries too: `SwapKeypad` and `SwapCapsule` in `@bloxwap/hig/native/swap-parts`, and `SwapAmountCard` and `SwapPill` in `@bloxwap/hig/native/swap-amount-card`. These components and `blocks/swap-block` work without a Radix peer (#63). `blocks/trade-entry` and the aggregate `blocks` entry need `@radix-ui/react-dialog` for the confirm step. LoginBlock’s info button uses the `@radix-ui/react-popover` peer, which is also imported by the aggregate web entry. `blocks/swap-sheet` (not in the aggregate) uses HIG's `GestureSheet` and needs `@radix-ui/react-dialog` (no `vaul` peer). Import `@bloxwap/hig/react/css` once on web; tokens CSS is a separate explicit import.
 
 Blocks were called recipes through 0.5.x. The `recipes` import paths are removed: import from `@bloxwap/hig/react/blocks`, `@bloxwap/hig/react/blocks/<name>` and `@bloxwap/hig/native/blocks`. `node codemods/superseded.mjs --write <files>` rewrites a host's imports.
 
@@ -16,6 +16,10 @@ All data and actions are supplied by the host application.
 
 | Block | Key props and behavior |
 | --- | --- |
+| `ReceiveBlock` | Wallet receive view for Ethereum, Solana, or both (`mode="both"` default) with QR code, segmented network toggle, and host `onCopy`. Details below. |
+| `ClaimRewardBlock` | Prize claim card or full claim page: amount, details, wallet/chain, optional `attestation`, live `status` (`ready`, `claiming`, `paid`, `expired`, `withheld`), and `onClaim` / `onCancel`. Details below. |
+| `LoginBlock` | X, Apple, and Google sign-in sheet with optional More options (`onMoreLogin`), `lastUsed` highlight, and optional product-analytics consent switch. Details below. |
+| `DepositBlock` | Deposit method picker with centered header, pinned `qr` row, built-in funding artwork (`apple-pay`, `cash-app`, `exchange`, `crypto`, `bank`, `blink`), and `onSelect(method)`. Details below. |
 | `SwapBlock` | Send, swap and bridge in one panel. `tokens` (and optional `fromTokens`, `chains`, `hotTokenIds`), the pair as `from` / `to` with `onFromChange` / `onToChange` or uncontrolled with `defaultFrom` / `defaultTo`, `onAmountChange` (From amount in token units), the host quote as `received`, `fee`, `fees` and `quoteLoading`, `slippage` / `onSlippageChange`, `wallet`, `receive`, and `onSubmit(action)`. Details below. |
 | `AccountBlock` | An account at a glance: a header, the total with a deposit action, the pinned dollar balance, then every other holding by value. Details below. |
 | `TokenActionBlock` | One token and what can be done with it: where it is held, the chains it sits on, and the actions as equal full-width buttons. Details below. |
@@ -35,6 +39,11 @@ All data and actions are supplied by the host application.
 | `SignalBlock` | Three converging signals as clockwise arcs around a green long arrow, pink short arrow, yellow exit X or empty grey no-position disc. Details below. |
 | `SignalsBlock` | The signals the viewer receives, in groups with a heading, a small help pill and switches. Details below. |
 | `NotificationsBlock` | The notifications the viewer receives: one card per kind with a switch, and a failure under its card. Details below. |
+| `AdvancedBlock` | Advanced account settings screen: unified-exchange switch, task completion group, sensitive key-export warning, shortened public wallet export rows, and destructive account-deletion row. Details below. |
+| `LiveStreamBlock` | Stream connection (RTMPS/RTMP/SRT), audio preferences, live chat feed toggle, and optional host-managed chat sign-in. Details below. |
+| `LiveStreamChatBlock` | Drawer chat log for a live stream with sender avatar/initials, platform symbol, and auto-follow with scroll-to-bottom control. Details below. |
+| `LiveStreamFeedBlock` | Non-interactive bottom overlay showing the newest single-line chat messages with arrival motion and expiry. Details below. |
+| `ReferralCodeBlock` | Three-stage trader referral card: volume progress toward `goal`, code creation/confirmation, and active share code with optional claimable `rewards`. Details below. |
 | `LiveActivityBlock` | Open positions on the Lock Screen and Dynamic Island, with an optional exit rule under the rings. Details below. |
 | `FromPickerBlock` | Where assets come from: a connected wallet row (disconnect optional) or Connect wallet with a Generate address switch, above a searchable token list. Details below. |
 | `ToPickerBlock` | Where assets go: a destination address field with a scan button, on its own or above a searchable token list with or without the chain filter. Details below. |
@@ -104,7 +113,7 @@ Stake and unstake are one example each: the asset changes only the token data, n
 - **Pushed views.** The token pickers and settings are views pushed inside the panel's own bounds, replacing the cards, each with a Back control; Escape pops one level on web and choosing a token pops to the cards. `view` / `onViewChange` (`'main' | 'from' | 'to' | 'settings' | 'slippage' | 'fees'`) control the stack when the host needs to.
 - **Pickers.** Pressing a card pushes its picker: search, chain filter chips, an optional Hot section from `hotTokenIds`, and the token list with arrow-key and Enter selection on web. The From picker shows the connected wallet with a disconnect control, or Connect wallet and the receive toggle; the To picker shows the recipient field when `onRecipientChange` is set, with a scan button when `onScanRecipient` is set. On web ⌘F / Ctrl+F and ⌘K / Ctrl+K open the From and To pickers while the panel is mounted; pass `shortcuts={false}` to leave the browser's own shortcuts alone.
 - **Settings.** The menu button pushes the settings view: the default denomination, slippage (presets plus a custom percent) and the fee breakdown one level deeper, then any host rows passed as `settings`.
-- **Receive view.** With `receive={{address, qr, onCopy}}` the From picker offers “Receive to an address”. The From card then shows the host's QR node beside the address in fixed-width rows with the leading and trailing characters emphasised, the To amount is hidden, and the action becomes “Send from your wallet” (calls `onConnect`). HIG ships no QR encoder or scanner: the host renders `qr` and implements `onScanRecipient`.
+- **Receive view.** With `receive={{address, qr, onCopy}}` the From picker offers “Receive to an address”. The From card then shows the host's QR node beside the address in fixed-width rows with the leading and trailing characters emphasised, the To amount is hidden, and the action becomes “Send from your wallet” (calls `onConnect`). `SwapBlock` takes a host-rendered `qr` node (for example `QRCode` from `@bloxwap/hig/react/qr-code` or `@bloxwap/hig/native/qr-code`) and ships no QR scanner (the host implements `onScanRecipient`).
 - **Fixed destination.** `destination={{title, subtitle, icon, address, detail, onPress}}` replaces the To token with a place the host already knows: a recipient wallet, a staking pool, a trading account. The To card becomes one compact row with no picker and no amount, the panel is one-way, the action is ready from the From side alone, and `onSubmit` receives `'send'`. `address` shows shortened with the wallet's colour disc; `onPress` makes the card a button with a trailing chevron, for example to change the recipient; `fee` shows on the card when the host passes it.
 - **Accounts.** A token with a `caption` (for example `$22.72 available`, or the same as a live figure, `{value:22.72, options:{style:'currency', currency:'USD'}, suffix:' available'}`) is presented as an account: the name over the caption beside one disc, with Max only. A small chevron follows the name while the side can still be changed.
 - **Pending destination.** `destination.pending` shows the destination as a placeholder; the action stays disabled and reads “Pick a destination” until the host supplies a real one.
@@ -676,6 +685,34 @@ Two `HIGProvider` settings reach every block at once. Both are optional and inhe
 
 **Native targets.** Every block control drawn under the 48dp comfortable target keeps its drawn size and reaches 48dp through `hitSlop`: the header `IconButton`s (Back, Close, address, info) and `ProfileBlock`'s round top-bar controls and edit control reach 2dp beyond each 44dp edge, and the 32dp `SignalsBlock` help pill reaches 8dp beyond each edge.
 
+### AdvancedBlock
+
+`AdvancedBlock` groups host-controlled advanced account settings into one screen. Import it from `@bloxwap/hig/react/blocks/advanced-block`, `@bloxwap/hig/native/advanced-block`, or either `blocks` aggregate; shared prop types (`AdvancedBlockProps`, `AdvancedTask`, `AdvancedWallet`) live in `@bloxwap/hig/contracts/advanced-block`.
+
+```tsx
+<AdvancedBlock
+  title="Advanced"
+  exchangeLabel="Unified Exchange"
+  unifiedExchange={unified}
+  onUnifiedExchangeChange={setUnified}
+  tasksTitle="Tasks"
+  completeLabel="Complete"
+  incompleteLabel="Incomplete"
+  tasks={tasks}
+  warningTitle="Sensitive — never share"
+  warningBody="These export your wallets’ private keys. Never share them with anyone."
+  accountTitle="Account"
+  wallets={wallets}
+  deleteLabel="Delete account"
+  onDeleteAccount={requestDelete}
+  onBack={goBack}
+/>
+```
+
+- **Header and exchange toggle.** Renders `ScreenHeader` (`title`, optional `onBack` and `headingId`) followed by a `ListGroup` switch row for `exchangeLabel`, `unifiedExchange`, `onUnifiedExchangeChange`, and optional `exchangeDisabled`.
+- **Tasks.** When `tasks` is non-empty, renders a `ListGroup` titled `tasksTitle` with a `(completed/total)` `titleAccessory`. Each `AdvancedTask` (`id`, `label`, `detail`, `complete`, `onSelect`, optional `disabled`) shows a trailing check or cross mark and announces its localized `completeLabel` or `incompleteLabel` state.
+- **Warning and account actions.** Renders a `warning` `InlineNotice` (`warningTitle`, `warningBody`) above an `accountTitle` `ListGroup` containing each `AdvancedWallet` (`id`, `label`, shortened public `address`, `onExport`, optional `disabled`) and a destructive `deleteLabel` row calling `onDeleteAccount`. Pass public display addresses only; key export and account deletion stay in the host.
+
 ## When to use and examples
 
 Do: compose primitives and explicit outcomes in comfortable app or compact Pro context. Don’t: put wallet/network/SDK services in core packages.
@@ -688,7 +725,7 @@ State review: rest; keyboard focus/hover (DOM); accepted press and release/cance
 
 ## Platform mapping and limits
 
-M2 supplies visual blocks; M3 adds semantic feedback composition because #26 depends on #25. Product visual fidelity is provisional until inaccessible monorepo audit. Account/positions variants can compose these primitives without service coupling.
+M2 supplies visual blocks; M3 adds semantic feedback composition because #26 depends on #25. The monorepo source audit superseded the earlier source-access limitation; see [source reconciliation](https://bloxwap.github.io/hig/docs/guides/foundations/source-reconciliation/). Account/positions variants can compose these primitives without service coupling.
 
 ## Validation and citation
 

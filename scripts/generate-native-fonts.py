@@ -2,8 +2,8 @@
 #!/usr/bin/env python3
 """Derive native/Satori TTFs only from the published @bloxwap/font 0.1.4 package.
 
-Writes every static face to packages/hig/native-fonts/fonts and copies the OG_FACES subset,
-byte for byte, to packages/hig/og-fonts/fonts for Satori/next-og hosts (#99).
+Writes every static face to packages/hig/native-fonts/fonts and indexes the OG_FACES subset
+in packages/hig/og-fonts/fonts/manifest.json (reusing the native TTFs via package exports) for Satori/next-og hosts (#99).
 
 Requires fonttools[woff]==4.61.1 and brotli==1.2.1. By default uses the installed
 npm dependency; --package-dir accepts an extracted npm package for offline rebuilds.

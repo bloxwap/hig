@@ -91,7 +91,7 @@ The HIG docs and the web and Next fixtures opt into these defaults. If your app 
 
 ### Radix overlay peers and Fumadocs
 
-The four Radix packages are optional peers with caret ranges: `@radix-ui/react-dialog ^1.1.15`, `@radix-ui/react-popover ^1.1.15`, `@radix-ui/react-dropdown-menu ^2.1.16` and `@radix-ui/react-tooltip ^1.2.8`. Install them only for `@bloxwap/hig/react/overlay`, `@bloxwap/hig/react/blocks`, or `@bloxwap/hig/react/blocks/trade-entry` (dialog only for the blocks). `@bloxwap/hig/react/blocks/swap-sheet` presents the swap panel in a gesture sheet and needs the dialog peer, like `gesture-sheet`; `blocks/swap-block` itself needs no overlay peer. Hosts that already use Radix, including Fumadocs, can share compatible versions. Keep strict peer resolution enabled.
+The four Radix packages are optional peers with caret ranges: `@radix-ui/react-dialog ^1.1.15`, `@radix-ui/react-popover ^1.1.15`, `@radix-ui/react-dropdown-menu ^2.1.16` and `@radix-ui/react-tooltip ^1.2.8`. Install them only for the entries you import: `@bloxwap/hig/react/overlay` uses all four, `@bloxwap/hig/react/blocks/trade-entry` needs `@radix-ui/react-dialog`, `@bloxwap/hig/react/blocks/login-block` needs `@radix-ui/react-popover`, and the aggregate `@bloxwap/hig/react/blocks` entry needs both `@radix-ui/react-dialog` and `@radix-ui/react-popover`. `@bloxwap/hig/react/blocks/swap-sheet` presents the swap panel in a gesture sheet and needs the dialog peer, like `gesture-sheet`; `blocks/swap-block` itself needs no overlay peer. Hosts that already use Radix, including Fumadocs, can share compatible versions. Keep strict peer resolution enabled.
 
 The separate optional `@bloxwap/hig/react/gesture-sheet` entry requires `@radix-ui/react-dialog ^1.1.15` and nothing else: the drag engine is HIG's own, and `vaul` is no longer a peer. Ordinary overlay and action entries do not load the sheet's engine. Retain the host's existing input repositioning, handle-only, background scaling and viewport layout flags; see [gesture sheet composition](https://bloxwap.github.io/hig/docs/guides/components/overlays/#optional-web-gesture-backend).
 
@@ -138,7 +138,7 @@ The HIG font roles use `--font-bloxwap-sans` and `--font-bloxwap-mono` first, th
 
 ## Open Graph card fonts
 
-Satori, `next/og` `ImageResponse` and `@vercel/og` read TTF/OTF but not WOFF2, and `@bloxwap/font` ships only WOFF2. Docs and marketing sites that render OG cards install `@bloxwap/hig/og-fonts` as a build-time dev dependency. Do not use `@bloxwap/hig/native-fonts` for this (#99). The package holds five static Latin faces: Bloxwap Sans 400, 500, 700 and 900, and Bloxwap Mono 500. These are the faces the chart, sfx, agent-cli and tapsiren cards use. It packs to about 0.84 MB; the native fonts package is 4.4 MB. `npm run generate:fonts` copies the five faces byte for byte from `@bloxwap/hig/native-fonts`, so each SHA-256 in its manifest equals the native manifest entry. The release dry run records the packed size in `packedSizes.ogFonts` and fails at 1,000,000 B.
+Satori, `next/og` `ImageResponse` and `@vercel/og` read TTF/OTF but not WOFF2, and `@bloxwap/font` ships only WOFF2. Docs and marketing sites that render OG cards install `@bloxwap/hig` (as a build-time dev dependency when used only for card generation) and import the `@bloxwap/hig/og-fonts` subpath entry. Do not import `@bloxwap/hig/native-fonts` for this (#99). The entry indexes five static Latin faces: Bloxwap Sans 400, 500, 700 and 900, and Bloxwap Mono 500. These are the faces the chart, sfx, agent-cli and tapsiren cards use. `bun run generate:fonts` generates the 15 static faces once into `native-fonts/fonts/` and indexes these five in `og-fonts/fonts/manifest.json` (shared via package exports and relative URLs so the published tarball does not duplicate TTFs), so each SHA-256 in the OG manifest equals the native manifest entry. The five OG faces compress to about 0.84 MB (versus ~4.4 MB for all 15 native faces); the release dry run records the entry's packed size in `packedSizes.ogFonts` and fails at 1,000,000 B.
 
 Node runtime (route handlers with `export const runtime = 'nodejs'`, or static OG export scripts):
 
@@ -152,7 +152,7 @@ export function GET() {
 }
 ```
 
-This works in a Next 16 route handler with the default Turbopack build and with `next build --webpack`. Turbopack copies the five faces into `.next/server`, so `output: 'standalone'` works even after you move it. webpack reads the faces from `node_modules/@bloxwap/hig/og-fonts/fonts` at the absolute path it had at build time. If a webpack standalone build runs from another directory, add `serverExternalPackages: ['@bloxwap/hig']` to `next.config`. Earlier 0.1.0 candidate builds made each face's path from a template URL, and under Turbopack every face read the same file. The route then failed with `BloxwapSans.ttf: SHA-256 f969fd1e… does not match the manifest`.
+This works in a Next 16 route handler with the default Turbopack build and with `next build --webpack`. Turbopack copies the five faces into `.next/server`, so `output: 'standalone'` works even after you move it. webpack reads the shared faces from `node_modules/@bloxwap/hig/native-fonts/fonts` at the absolute path it had at build time. If a webpack standalone build runs from another directory, add `serverExternalPackages: ['@bloxwap/hig']` to `next.config`. Earlier 0.1.0 candidate builds made each face's path from a template URL, and under Turbopack every face read the same file. The route then failed with `BloxwapSans.ttf: SHA-256 f969fd1e… does not match the manifest`.
 
 For fewer faces, import `ogFonts` from `@bloxwap/hig/og-fonts` and call `loadOgFonts(ogFonts.filter(f => f.weight >= 700))`. Plain Node ESM scripts outside Next import `next/og.js`.
 
@@ -168,7 +168,10 @@ The optional `gesture-sheet` entry uses HIG’s sheet engine. It uses Gesture Ha
 
 Install Expo native peers with `npx expo install` (for example, on SDK 54, `expo-asset ~12.0.13` and `expo-constants ~18.0.14` alongside `expo-font`/`expo-audio`; on SDK 55, `expo-asset ~55.0.20` and `expo-constants ~55.0.17`). Expo 54 autolinking links the copy resolved from the app root; a hoisted SDK 57 `expo-asset` pulled by `expo-audio`'s `*` peer compiles away and the app fails at launch with `Cannot find native module 'ExpoAsset'` (observed on the iOS Simulator). `verifyExpoNativeModules` in `scripts/native-compatibility.mjs` guards the fixture and packed consumer. `HIGProvider` follows the OS layout direction (`I18nManager.isRTL`) unless `direction` is passed. On RN 0.83 Android, a per-app RTL locale (for example Arabic set in the system's app language settings) does not set `I18nManager.isRTL`, so pass `direction` explicitly there (#86).
 
-`@bloxwap/hig/native` ships one small Android library (`android/`, `com.bloxwap.hig.HIGPackage`) that React Native and Expo autolinking pick up in development and release builds (`npx expo prebuild`, `npx expo run:android`). It adds Android set-progress to `Slider`; nothing else depends on it, and in Expo Go the Slider falls back to increment/decrement only. iOS needs no native code.
+`@bloxwap/hig` ships two native modules that React Native and Expo autolinking pick up in development and release builds (`npx expo prebuild`, `npx expo run:ios`, `npx expo run:android`):
+
+- **Android views (`android/`, `com.bloxwap.hig.HIGPackage`):** registers `HIGAdjustableViewManager` (Android set-progress on `Slider`) and `HIGConfettiCanvasManager` (Android canvas rendering for `Confetti`). In Expo Go, `Slider` falls back to increment/decrement and `Confetti` falls back to transformed views.
+- **Native GPU viewport (`expo-module.config.json`, `HigViewportModule`):** autolinks on both iOS (`viewport/ios/HigViewport.podspec`) and Android (`viewport/android`) for `@bloxwap/hig/native/viewport`, resolving prebuilt Rust + `wgpu` staticlibs via `viewport/ensure-prebuilt.mjs`. Hosts that do not use `@bloxwap/hig/native/viewport` need no iOS native code beyond optional peers.
 
 Simulator/emulator verification: `scripts/native-sim/` builds the packed candidate gallery as real Release apps and drives them with XCUITest (iOS Simulator) and UiAutomation instrumentation, uiautomator and TalkBack (Android emulator). `prepare-app.sh <app-dir> <udid> rn-0.83` builds the RN 0.83 / Expo 55 gallery, and `compare-runs.mjs` compares it with an RN 0.81.5 run of the same candidate. Results and residual physical-hardware limits are in `evidence/native-sim/` (RN 0.83: `evidence/native-sim/rn-0.83/`).
 
@@ -176,7 +179,7 @@ Register the static TTF faces from `@bloxwap/hig/native-fonts` with the host fon
 
 ## Tokens only / plain CSS / Tailwind
 
-Install the tokens package alone and import CSS variables or typed tokens. No React/RN/audio peer is required. Plain HTML uses semantic `--hig-*` roles.
+Import `@bloxwap/hig/tokens/css` or `@bloxwap/hig/tokens` directly from `@bloxwap/hig`. No React, React Native, or audio peer is required. Plain HTML uses semantic `--hig-*` roles.
 
 `@bloxwap/hig/tokens/css` defines every role a plain CSS host needs, so nobody has to read the manifest or generate role files:
 
@@ -204,7 +207,7 @@ Tailwind may reference these values through host configuration; HIG does not req
 
 ## Charts, sound and haptics
 
-Use `@bloxwap/hig/chart` for web charts. The web adapter loads lazily and needs a text summary. On React Native, import the SVG altimeter from `@bloxwap/hig/native/chart` and install `react-native-svg`. See [charts](https://bloxwap.github.io/hig/docs/guides/components/chart/) for available renderers.
+Use `@bloxwap/hig/chart` for web charts. The web adapter loads lazily and needs a text summary. On React Native, import the SVG altimeter from `@bloxwap/hig/native/chart` (requiring `react-native-svg`) or the 120 Hz Rust + `wgpu` viewport and `HigFeed` engine from `@bloxwap/hig/native/viewport`. See [charts](https://bloxwap.github.io/hig/docs/guides/components/chart/) for available renderers.
 
 Sound and haptics are independent, optional channels. Follow the [adapter guide](https://bloxwap.github.io/hig/docs/guides/feedback/adapters/) for web and Expo setup. Keep every essential outcome visible when both channels are off.
 
