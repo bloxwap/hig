@@ -56,8 +56,8 @@ try{
  if(!ogFontFiles.length)throw new Error('Missing og-fonts/ in packed tarball');
  const ogManifest=JSON.parse(readFileSync(join(root,'og-fonts/fonts/manifest.json'),'utf8'));
  const ogSharedFaces=Object.keys(ogManifest.outputs).map(asset=>`native-fonts/fonts/${asset}`);
- for(const face of ogSharedFaces){
-  if(!fileSet.has(face))throw new Error(`Missing shared OG face in tarball: ${face}`);
+ for(const face of [...ogSharedFaces,'native-fonts/fonts/OFL.txt']){
+  if(!fileSet.has(face))throw new Error(`Missing shared font asset in tarball: ${face}`);
  }
  const ogFontsLimit=1_000_000;
  const ogFontsGzip=[...ogFontFiles,...ogSharedFaces].reduce((sum,file)=>sum+gzipSync(readFileSync(join(root,file)),{level:9}).length,0);

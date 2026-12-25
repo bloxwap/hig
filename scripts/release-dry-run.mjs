@@ -52,7 +52,7 @@ const sizeOfFiles=(entry,files)=>{if(!files.length)throw Error(`Missing ${entry}
 const sizeOf=prefix=>sizeOfFiles(`@bloxwap/hig/${prefix.replace(/\/$/,'')}`,artifact.files.filter(f=>f.startsWith(prefix)));
 const ogManifest=JSON.parse(readFileSync(join(stagingDirectory,'og-fonts/fonts/manifest.json'),'utf8'));
 const ogFiles=[...artifact.files.filter(f=>f.startsWith('og-fonts/')),...Object.keys(ogManifest.outputs).map(asset=>`native-fonts/fonts/${asset}`)];
-for(const f of ogFiles){if(!Object.hasOwn(artifact.fileSizes,f))throw Error(`Missing ${f} for @bloxwap/hig/og-fonts in the release artifact`);}
+for(const f of [...ogFiles,'native-fonts/fonts/OFL.txt']){if(!Object.hasOwn(artifact.fileSizes,f))throw Error(`Missing ${f} for @bloxwap/hig/og-fonts in the release artifact`);}
 const ogFontsLimit=1_000_000;
 const packedSizes={package:{file:artifact.file,bytes:artifact.bytes,unpackedBytes:artifact.unpackedBytes},webTokens:sizeOf('tokens/'),nativeFonts:sizeOf('native-fonts/'),ogFonts:{...sizeOfFiles('@bloxwap/hig/og-fonts',ogFiles),limit:ogFontsLimit}};
 if(packedSizes.webTokens.fontFiles!==0)throw Error('Web tokens entry ships font files');

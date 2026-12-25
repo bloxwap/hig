@@ -8,7 +8,7 @@ import {Info} from '@bloxwap/icons/react/info';
 import {Button, IconButton} from '../button.js';
 import {Switch} from '../selection-controls.js';
 import {Popover} from '../popover.js';
-import {Badge} from '../status.js';
+import {Badge} from '../badge.js';
 import {loginArtwork, loginCopy, loginTermsUrl, loginPrivacyUrl, type LoginBlockProps as SocialLoginProps, type LoginProvider} from '@bloxwap/hig/contracts/login';
 export type {LoginProvider} from '@bloxwap/hig/contracts/login';
 type WebLoginProvider = LoginProvider | 'email' | 'wallet';

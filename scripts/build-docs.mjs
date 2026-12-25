@@ -1,7 +1,7 @@
 import {basePath as base,origin} from '../apps/docs/site-config.mjs';
 import {execFile,execFileSync} from 'node:child_process';
 import {readFileSync,readdirSync,rmdirSync,statSync,writeFileSync,mkdirSync,cpSync,rmSync} from 'node:fs';
-import {basename,dirname,join} from 'node:path';
+import {basename,dirname,join,sep} from 'node:path';
 import {promisify} from 'node:util';
 const runFile=promisify(execFile);
 function walkFiles(dir){
@@ -13,7 +13,7 @@ function pruneUnreferencedChunks(distDir){
  let removedFiles=0,removedBytes=0;
  for(;;){
   const all=walkFiles(distDir);
-  const chunks=all.filter(file=>file.startsWith(chunkRoot+'/')&&file.endsWith('.js'));
+  const chunks=all.filter(file=>file.startsWith(chunkRoot+sep)&&file.endsWith('.js'));
   const corpus=all.filter(file=>textPattern.test(file)).map(file=>({file,content:readFileSync(file,'utf8')}));
   let prunedThisPass=0;
   for(const chunk of chunks){
@@ -27,7 +27,7 @@ function pruneUnreferencedChunks(distDir){
     removedFiles++;
     prunedThisPass++;
     // Remove now-empty nested chunk subdirectories up to chunkRoot.
-    for(let dir=dirname(chunk);dir!==chunkRoot&&dir.startsWith(chunkRoot+'/');dir=dirname(dir)){
+    for(let dir=dirname(chunk);dir!==chunkRoot&&dir.startsWith(chunkRoot+sep);dir=dirname(dir)){
      try{rmdirSync(dir);}catch{break;}
     }
    }

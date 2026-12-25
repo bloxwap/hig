@@ -9,7 +9,7 @@ import {PressDecoration,useHIG,useMessageOverrides, resolveMessage} from '../pro
 import * as en from '@bloxwap/hig/contracts/messages';
 import {SearchInput} from '../field.js';
 import {Filter,SegmentedControl} from '../selection-controls.js';
-import {Badge} from '../status.js';
+import {Badge} from '../badge.js';
 import {Button} from '../button.js';
 import {NumberFlow} from '../animated-number.js';
 import {ScreenHeader,HeaderClose} from './screen-header.js';
@@ -197,7 +197,7 @@ export function AssetsBlock({title,onClose,assets,categories,onSelect,selectedId
   const timer=setTimeout(()=>setPending(current=>current===pending?null:current),150);
   return ()=>clearTimeout(timer);
  },[pending,waiting]);
- const viewOptions=useMemo(()=>[{value:'all',label:resolveMessage(t.assetsAll, en.assetsAll)},{value:'positions',label:resolveMessage(t.assetsPositions, en.assetsPositions)},{value:'trend',label:resolveMessage(t.assetsTrend, en.assetsTrend)}],[resolveMessage(t.assetsAll, en.assetsAll),resolveMessage(t.assetsPositions, en.assetsPositions),resolveMessage(t.assetsTrend, en.assetsTrend)]);
+ const viewOptions=useMemo(()=>[{value:'all',label:resolveMessage(t.assetsAll, en.assetsAll)},{value:'positions',label:resolveMessage(t.assetsPositions, en.assetsPositions)},{value:'trend',label:resolveMessage(t.assetsTrend, en.assetsTrend)}],[t.assetsAll,t.assetsPositions,t.assetsTrend]);
  // Keyboard submission can flush an edit before its timer. Reuse that result on the ensuing render.
  const sectionsFor=useMemo(()=>{
   let cached:{query:string;sections:ReturnType<typeof filterAssets>}|undefined;

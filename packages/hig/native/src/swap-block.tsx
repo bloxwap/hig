@@ -10,7 +10,7 @@ import {Text} from './surface.js';
 import {Button,IconButton} from './button.js';
 import {NumberFlow} from './animated-number.js';
 import {figureProps} from './figure.js';
-import {Toast,useTransientNotice} from './status.js';
+import {Toast,useTransientNotice} from './toast-notice.js';
 import {VerticalAddress,addressKind} from './data.js';
 import {withAlpha} from '@bloxwap/hig/tokens/with-alpha';
 import {DownIcon,FlipIcon,MenuIcon,ResetIcon,SmallChevron,SwapCapsule,SwapKeypad,SwapNumberText,TokenArt} from './swap-parts.js';

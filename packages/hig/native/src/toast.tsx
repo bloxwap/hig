@@ -7,8 +7,8 @@ import * as en from '@bloxwap/hig/contracts/messages';
 import {notificationDelta} from '@bloxwap/hig/contracts/announcements';
 import {TOAST_DURATION,TOAST_EXIT,TOAST_GAP,TOAST_HOLD,TOAST_MOTION,TOAST_NARROW,TOAST_NARROW_OFFSET,TOAST_OFFSET,TOAST_REDUCED_FADE,TOAST_SPRING,TOAST_VISIBLE,TOAST_WIDTH,toastClockPause,toastClockRun,toastDrag,toastDuration,toastEdge,toastEnterFrom,toastExitTo,toastGrab,toastLead,toastLeave,toastOrder,toastPins,toastRemove,toastSlot,toastSwipeAxis,toastSwipeDirections,toastSwipeDismisses,toastSwipeOut,toastUpsert,type ToastBaseOptions,type ToastCall,type ToastClock,type ToastEntry,type ToastId,type ToastPosition,type ToastSeverity,type ToastSwipeDirection} from '@bloxwap/hig/contracts/toast';
 import {useColors,useHIG} from './provider.js';
-import {ToastNotice,toastFrame,type NotificationVariant} from './status.js';
-export {ToastAction} from './status.js';
+import {ToastNotice,toastFrame,type NotificationVariant} from './toast-notice.js';
+export {ToastAction} from './toast-notice.js';
 import {speak} from './announce.js';
 export type {ToastAccent,ToastBaseOptions,ToastCall,ToastId,ToastLayout,ToastPosition,ToastSeverity,ToastSwipeDirection} from '@bloxwap/hig/contracts/toast';
 

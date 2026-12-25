@@ -68,7 +68,7 @@ if(process.argv[1]&&fileURLToPath(import.meta.url)===process.argv[1]){
  const hits=scanPackages();
  if(hits.length){
   for(const h of hits)console.error(`${h.file}:${h.line} ${h.reason}: ${JSON.stringify(h.text)}`);
-  console.error(`\n${hits.length} hard-coded built-in string(s). Add a key to HIGMessages (packages/hig/contracts/src/messages.ts), read it with useMessages(), and document it in docs/foundations/localization.md.`);
+  console.error(`\n${hits.length} hard-coded built-in string(s). Add a key to HIGMessages (packages/hig/contracts/src/messages.ts), read it with useMessageOverrides() or useMessages(), and document it in docs/foundations/localization.md.`);
   process.exit(1);
  }
  console.log('Built-in string check passed: React and React Native copy comes from HIGProvider messages or props');

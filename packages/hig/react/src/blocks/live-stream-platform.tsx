@@ -1,7 +1,7 @@
 import React from 'react';
 import {chatAvatarSize,platformColors,platformIcons,platformMarks,type LiveStreamChatMessage} from '@bloxwap/hig/contracts/live-stream';
 import {Avatar} from '../avatar.js';
-import {Badge} from '../status.js';
+import {Badge} from '../badge.js';
 const known=(message:LiveStreamChatMessage)=>!!message.platform&&Object.hasOwn(platformColors,message.platform);
 /** The sender's photo with the platform's symbol on its bottom trailing corner when the host names the platform. */
 export function ChatAvatar({message}:{message:LiveStreamChatMessage}){

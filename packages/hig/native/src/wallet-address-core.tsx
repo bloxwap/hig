@@ -6,7 +6,7 @@ import {Pressable,View} from 'react-native';
 import {useColors,useMessageOverrides, resolveMessage} from './provider.js';
 import * as en from '@bloxwap/hig/contracts/messages';
 import {Text} from './surface.js';
-import {Toast,useTransientNotice} from './status.js';
+import {Toast,useTransientNotice} from './toast-notice.js';
 import {HorizontalAddress,VerticalAddress,addressKind,type AddressKind} from './data.js';
 export {AddressLockup,Address,HorizontalAddress,VerticalAddress,addressKind,type AddressKind} from './data.js';
 export interface WalletAddressCoreProps {
