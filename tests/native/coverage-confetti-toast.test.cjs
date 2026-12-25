@@ -85,6 +85,14 @@ let root;
 const swapped = [];
 const swap = (object, name, value) => { swapped.push([object, name, object[name]]); object[name] = value; };
 
+beforeEach(() => {
+  let seed = 0x9e3779b9;
+  jest.spyOn(Math, 'random').mockImplementation(() => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  });
+});
+
 afterEach(() => {
   if (root) act(() => root.unmount());
   root = null;
@@ -95,6 +103,7 @@ afterEach(() => {
   mockUI.animations.length = 0;
   mockUI.cancels.length = 0;
   jest.useRealTimers();
+  jest.restoreAllMocks();
   for (const [object, name, value] of swapped.splice(0)) object[name] = value;
   RN.AccessibilityInfo.isReduceMotionEnabled.mockImplementation(() => Promise.resolve(false));
 });

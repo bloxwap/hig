@@ -8,7 +8,7 @@ import {useNumberLocale,usePresentNumber} from '../provider.js';
 import {NumberFlow} from '../animated-number.js';
 import {Button} from '../button.js';
 import {Field,Input} from '../field.js';
-import {Checkbox} from '../selection.js';
+import {Checkbox} from '../selection-controls.js';
 import {Alert,InlineNotice} from '../status.js';
 import {ScreenHeader} from './screen-header.js';
 /**

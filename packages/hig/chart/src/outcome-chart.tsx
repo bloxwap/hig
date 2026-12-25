@@ -1,7 +1,7 @@
 "use client";
 import React,{useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {appendTrailSample,appendLiveTail,beginTrail,historyPath,visibleFrames} from './chart-renderer.js';
-import {tokens} from '@bloxwap/hig/tokens';
+import {nativeMetrics as tokens} from '@bloxwap/hig/tokens/native-metrics';
 import * as en from '@bloxwap/hig/contracts/messages';
 import {useHIG,useColors} from '@bloxwap/hig/react/provider';
 import {NumberFlow} from '@bloxwap/hig/react/animated-number';

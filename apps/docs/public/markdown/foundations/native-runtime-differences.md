@@ -1,6 +1,6 @@
 # Native runtime differences
 
-Follow-ups #86–#89 and #92–#94 distinguish implementation checks from physical-device certification in #55. The supported packed consumers remain React Native 0.81.5 / Expo 54 and React Native 0.83.10 / Expo 55. Historical simulator/emulator captures remain in `evidence/native-sim/`; their results are not overwritten by software tests.
+Follow-ups #86–#89 and #92–#94 distinguish implementation checks from physical-device certification in #55. The supported packed consumers are React Native 0.81.5 / Expo 54, React Native 0.83.10 / Expo 55, and React Native 0.88.1 / Expo 58 (see the [platform matrix](https://bloxwap.github.io/hig/docs/guides/architecture/platform-matrix/); simulator/emulator captures cover RN 0.81 and 0.83, while RN 0.88 is verified by packed TypeScript and Metro builds). Historical simulator/emulator captures remain in `evidence/native-sim/`; their results are not overwritten by software tests.
 
 ## Android locale direction
 
@@ -26,6 +26,6 @@ Only the gallery recorder listens to `playbackStatusUpdate`. The HIG adapter dis
 
 ## Native text and color follow-ups
 
-Native Button uses HIG Text for both its label and localized busy suffix, preserving font registration, script spacing and scale caps. Its busy accessible name includes the visible label, with explicit host labels taking precedence. Mixed ReactNode status titles concatenate visible text without inserting extra spaces.
+Native Button uses HIG Text for its label (preserving font registration, script spacing and scale caps) and shows a leading spinner while busy with no visible busy suffix. Its busy accessible name includes the visible label plus `messages.busy` on iOS (omitted on Android, where the platform adds its own busy state), with explicit host labels taking precedence. Mixed ReactNode status titles concatenate visible text without inserting extra spaces.
 
 `HIGProvider colorSpace='display-p3'` selects the canonical P3 table on iOS. Android and web resolve to sRGB. Native controls and host-drawn views read the resolved table through `useColors()`; nested providers inherit the selected space. These are channel-selection and semantic tests, not comparisons of physical displays.

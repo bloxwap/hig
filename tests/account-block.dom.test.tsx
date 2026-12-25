@@ -1,13 +1,22 @@
 // @vitest-environment jsdom
 import React from 'react';
-import {afterEach,describe,expect,it,vi} from 'vitest';
+import {afterEach,beforeEach,describe,expect,it,vi} from 'vitest';
 import {cleanup,render,screen,within} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {readFileSync} from 'node:fs';
 import {HIGProvider} from '../packages/hig/react/src/provider';
 import {AssetBalanceRow} from '../packages/hig/react/src/asset-balance-row';
 import {AccountBlock,accountRows,assetValue,type AccountAsset} from '../packages/hig/react/src/blocks/account-block';
-afterEach(cleanup);
+const restore:(()=>void)[]=[];
+function setProp(target:object,key:PropertyKey,value:unknown){
+ const had=Object.prototype.hasOwnProperty.call(target,key);
+ const desc=Object.getOwnPropertyDescriptor(target,key);
+ Object.defineProperty(target,key,{configurable:true,writable:true,value});
+ restore.push(()=>{if(had&&desc)Object.defineProperty(target,key,desc);else delete (target as Record<PropertyKey,unknown>)[key];});
+}
+let user:ReturnType<typeof userEvent.setup>;
+beforeEach(()=>{user=userEvent.setup({delay:null});});
+afterEach(()=>{cleanup();for(const undo of restore.splice(0).reverse())undo();});
 /** What is read and drawn once: the text without the decorative copy of each animated number. */
 const spoken=(element:Element)=>{const copy=element.cloneNode(true) as Element;for(const visual of copy.querySelectorAll('.hig-animated-number-visual'))visual.remove();return copy.textContent;};
 const usdc:AccountAsset={id:'usdc',name:'USD Coin',symbol:'USDC',balance:100.33,price:1};
@@ -44,12 +53,11 @@ describe('AssetBalanceRow',()=>{
   view.rerender(<AssetBalanceRow name='Ether' symbol='ETHER' value={1}/>);expect(icon().textContent).toBe('ETH');
  });
  it('is a button only when it can be selected, and its numbers update place by place',async()=>{
-  const select=vi.fn();Object.defineProperty(HTMLElement.prototype,'animate',{value:()=>({cancel(){}}),configurable:true});
+  const select=vi.fn();setProp(HTMLElement.prototype,'animate',()=>({cancel(){}}));
   const view=render(<AssetBalanceRow name='Solana' symbol='SOL' value={203} balance={1.42} onSelect={select}/>);
-  await userEvent.click(screen.getByRole('button',{name:/Solana/}));expect(select).toHaveBeenCalledTimes(1);
+  await user.click(screen.getByRole('button',{name:/Solana/}));expect(select).toHaveBeenCalledTimes(1);
   view.rerender(<AssetBalanceRow name='Solana' symbol='SOL' value={215.5} balance={1.5} onSelect={select}/>);
   expect(spoken(document.querySelector('.hig-asset-row-amounts')!)).toBe('$215.501.5');expect(document.querySelectorAll('.hig-asset-row .hig-number-flow-strip').length).toBeGreaterThan(1);
-  delete (HTMLElement.prototype as {animate?:unknown}).animate;
  });
 });
 describe('AccountBlock',()=>{
@@ -58,7 +66,7 @@ describe('AccountBlock',()=>{
   const side=()=>document.querySelectorAll('.hig-screen-header-side')[1] as HTMLElement;
   const button=within(side()).getByRole('button',{name:'Show account address'});expect(button.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
   expect(button.compareDocumentPosition(screen.getByRole('button',{name:'Deposit'}))&Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  await userEvent.click(button);expect(show).toHaveBeenCalledTimes(1);
+  await user.click(button);expect(show).toHaveBeenCalledTimes(1);
   view.rerender(<AccountBlock assets={[usdc]} onShowAddress={show} headerAction={<button type='button'>Scan</button>}/>);
   expect(within(side()).queryByRole('button',{name:'Show account address'})).toBeNull();expect(within(side()).getByRole('button',{name:'Scan'})).toBeTruthy();
   view.rerender(<AccountBlock assets={[usdc]}/>);expect(side().children).toHaveLength(0);
@@ -73,7 +81,7 @@ describe('AccountBlock',()=>{
   expect(spoken(document.querySelector('.hig-account-balance')!)).toBe('Total balance: $1,238.39');
   const rows=screen.getAllByRole('listitem');expect(rows.map(spoken)).toEqual(['USDUSD CoinUSDC$100.33','HYPHyperliquidHYPE$759.0013.2','SOLSolanaSOL$203.001.42','ETHEtherETH$176.060.05']);
   expect(rows[0].getAttribute('data-pinned')).toBe('true');expect(rows[1].hasAttribute('data-pinned')).toBe(false);
-  await userEvent.click(screen.getByRole('button',{name:'Back'}));await userEvent.click(screen.getByRole('button',{name:'Deposit'}));await userEvent.click(within(rows[1]).getByRole('button'));
+  await user.click(screen.getByRole('button',{name:'Back'}));await user.click(screen.getByRole('button',{name:'Deposit'}));await user.click(within(rows[1]).getByRole('button'));
   expect(back).toHaveBeenCalledTimes(1);expect(deposit).toHaveBeenCalledTimes(1);expect(select).toHaveBeenCalledWith(hype);
  });
  it('always shows the pinned row, and leaves out Back, Deposit and row buttons the host did not ask for',()=>{
@@ -114,7 +122,7 @@ describe('AccountBlock host options',()=>{
   // A section's pinned asset leads when it holds one; no zero placeholder is added.
   expect([...groups[0].querySelectorAll('li')].map(spoken)).toEqual(['USDUSD CoinUSDC$500.00','HYPHyperliquidHYPE$759.0013.2']);
   expect([...groups[1].querySelectorAll('li')].map(item=>item.getAttribute('data-pinned'))).toEqual(['true',null,null]);
-  await userEvent.click(within(groups[1] as HTMLElement).getAllByRole('button')[1]);expect(select).toHaveBeenCalledWith(sol,expect.objectContaining({id:'wallet'}));
+  await user.click(within(groups[1] as HTMLElement).getAllByRole('button')[1]);expect(select).toHaveBeenCalledWith(sol,expect.objectContaining({id:'wallet'}));
   const css=readFileSync('packages/hig/react/src/styles.css','utf8').split('\n');const rule=(start:string)=>css.find(line=>line.startsWith(start)||(start.endsWith(' {')&&line.includes(' { ')&&line.slice(0,line.indexOf(' { ')).split(',').includes(start.slice(0,-2))))??'';
   expect(rule('.hig-account-sections {')).toContain('gap:24px');expect(rule('.hig-account-section {')).toContain('gap:8px');
  });
@@ -133,7 +141,7 @@ describe('AccountBlock host options',()=>{
   expect(rows[4].querySelectorAll('.hig-asset-row-amounts > *')).toHaveLength(1);expect(rows[4].querySelector('.hig-asset-row-amounts > strong')).toBeTruthy();
   expect(rows[1].querySelectorAll('.hig-asset-row-amounts > *')).toHaveLength(1);
   expect(rows[2].querySelector('button')).toBeNull();expect(rows[2].querySelector('.hig-asset-row')!.tagName).toBe('DIV');
-  await userEvent.click(within(rows[4]).getByRole('button'));expect(select).toHaveBeenCalledWith(bloxwap);
+  await user.click(within(rows[4]).getByRole('button'));expect(select).toHaveBeenCalledWith(bloxwap);
  });
  it('AssetBalanceRow headline units puts the units on the headline line; the default stays value over units',()=>{
   const view=render(<AssetBalanceRow name='Bloxwap' symbol='BLOX' value={null} balance={1234.5} headline='units'/>);
@@ -163,13 +171,13 @@ it.each([false,true])('windows 1,000 holdings and tabs past non-selectable rows 
  expect(rows.length).toBeLessThan(25);
  expect(rows[0].getAttribute('aria-setsize')).toBe('1000');
  expect(rows[0].getAttribute('data-pinned')).toBe('true');
- const user=userEvent.setup();
- await user.tab();expect(document.activeElement?.textContent).toContain('Holding 10');
- await user.tab();expect(document.activeElement?.textContent).toContain('Holding 900');
- await user.keyboard('{Enter}');
+ const tabUser=userEvent.setup({delay:null});
+ await tabUser.tab();expect(document.activeElement?.textContent).toContain('Holding 10');
+ await tabUser.tab();expect(document.activeElement?.textContent).toContain('Holding 900');
+ await tabUser.keyboard('{Enter}');
  expect(select.mock.calls[0]).toEqual(sectioned?[assets[900],section]:[assets[900]]);
- await user.tab();expect(document.activeElement?.textContent).toContain('Holding 990');
- await user.tab({shift:true});expect(document.activeElement?.textContent).toContain('Holding 900');
+ await tabUser.tab();expect(document.activeElement?.textContent).toContain('Holding 990');
+ await tabUser.tab({shift:true});expect(document.activeElement?.textContent).toContain('Holding 900');
 });
 
 it('windows the initial server render when small sections collectively exceed 50 holdings',async()=>{
@@ -203,7 +211,7 @@ it.each([false,true])('keeps holdings when the selection handler changes (sectio
  read.mockClear();
  rerender(<AccountBlock {...data} onAssetSelect={second}/>);
  expect(read).not.toHaveBeenCalled();
- await userEvent.click(screen.getByRole('button',{name:/Asset 999/}));
+ await user.click(screen.getByRole('button',{name:/Asset 999/}));
  expect(second.mock.calls).toEqual([sectioned?[holdings[999],section]:[holdings[999]]]);
  expect(first).not.toHaveBeenCalled();
  rerender(<AccountBlock {...data}/>);
@@ -252,7 +260,7 @@ it('updates an explicit wallet total without ranking unchanged holdings again',a
  const updated={...wallet,total:30};
  rerender(<AccountBlock sections={[updated]} onAssetSelect={select}/>);
  expect(read).not.toHaveBeenCalled();
- await userEvent.click(screen.getByRole('button',{name:/Token 999/}));
+ await user.click(screen.getByRole('button',{name:/Token 999/}));
  expect(select.mock.calls[0][1]).toBe(updated);
 });
 

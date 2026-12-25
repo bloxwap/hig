@@ -66,9 +66,9 @@ function layout(version:number,level:QRErrorCorrection){
  const total=rawModules(version)>>>3,ecc=ECC_WORDS[level][version-1]!,blocks=BLOCKS[level][version-1]!;
  return {total,ecc,blocks,short:blocks-total%blocks,shortData:Math.floor(total/blocks)-ecc,data:total-ecc*blocks};
 }
-/** Centres of the alignment patterns along one axis (Annex E); empty for version 1. */
+/** Centres of the alignment patterns along one axis (Annex E); empty for version 1 or out-of-range versions. */
 export function qrAlignmentCentres(version:number):number[]{
- if(version===1)return [];
+ if(!Number.isInteger(version)||version<2||version>40)return [];
  const count=Math.floor(version/7)+2,size=17+4*version,step=Math.floor((version*8+count*3+5)/(count*4-4))*2,centres=[6];
  for(let position=size-7;centres.length<count;position-=step)centres.splice(1,0,position);
  return centres;
@@ -110,7 +110,10 @@ function rem(data:Uint8Array,g:Uint16Array):Uint8Array{
  return out;
 }
 /** The Reed–Solomon error correction codewords of one block: `count` codewords for the data codewords given. */
-export function qrErrorCorrectionCodewords(data:Uint8Array,count:number):Uint8Array{return rem(data,genLog(count));}
+export function qrErrorCorrectionCodewords(data:Uint8Array,count:number):Uint8Array{
+ if(!Number.isInteger(count)||count<1||count>255)throw new RangeError('QR error correction count must be an integer from 1 to 255');
+ return rem(data,genLog(count));
+}
 /** UTF-8 bytes of a string; an unpaired surrogate becomes U+FFFD, as `TextEncoder` writes it. */
 export function qrUtf8(text:string):Uint8Array{
  const len=text.length,out=new Uint8Array(len);
@@ -304,6 +307,7 @@ function maskPenalty(lines:Int32Array,free:Int32Array,size:number,mask:number,li
  * and python-qrcode do, so HIG picks the same mask they pick.
  */
 export function qrPenalty(modules:Uint8Array,size:number):number{
+ if(!Number.isInteger(size)||size<=0||size*size>modules.length)return 0;
  const n=2*size*Math.ceil(size/SPAN);
  return maskPenalty(packBits(modules,size,0,new Int32Array(n)),new Int32Array(n),size,0,Infinity,insideMasks(size));
 }
@@ -318,7 +322,7 @@ export function encodeQR(value:string,options:QREncodeOptions={}):QRMatrix{
  const level=options.errorCorrection??'medium';
  if(!LEVELS.includes(level))throw new RangeError(`Unknown QR error correction: ${String(level)}`);
  const mode=options.mode??qrMode(value);
- if(!(mode in MODE_BITS))throw new RangeError(`Unknown QR mode: ${String(mode)}`);
+ if(!Object.hasOwn(MODE_BITS,mode))throw new RangeError(`Unknown QR mode: ${String(mode)}`);
  if(mode!=='byte'){const limit=mode==='numeric'?10:45;for(let i=0;i<value.length;i++){const v=alphaVal(value.charCodeAt(i));if(v<0||v>=limit)throw new RangeError(`QR ${mode} mode cannot hold ${JSON.stringify(value[i])}`);}}
  if(options.version!==undefined&&(!Number.isInteger(options.version)||options.version<1||options.version>40))throw new RangeError('QR version must be an integer from 1 to 40');
  if(options.mask!==undefined&&(!Number.isInteger(options.mask)||options.mask<0||options.mask>7))throw new RangeError('QR mask must be an integer from 0 to 7');

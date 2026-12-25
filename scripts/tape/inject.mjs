@@ -67,8 +67,14 @@ export function installTape(cfg) {
     return { coin, time: Date.now(), bbo: [level(bid, 0, 1), level(bid + tick, 0, 2)] };
   };
   const scaleCandle = (candle, factor) => {
+    if (!candle || typeof candle !== 'object' || !Number.isFinite(factor)) return candle;
     const out = { ...candle };
-    for (const key of ['o', 'h', 'l', 'c']) if (key in out) out[key] = fmt(Number(out[key]) * factor);
+    for (const key of ['o', 'h', 'l', 'c']) {
+      if (Object.hasOwn(out, key)) {
+        const scaled = Number(out[key]) * factor;
+        if (Number.isFinite(scaled)) out[key] = fmt(scaled);
+      }
+    }
     return out;
   };
   const withCtxMid = (ctx) => ({ ...ctx, markPx: midStr(), midPx: midStr(), oraclePx: midStr() });
@@ -78,19 +84,20 @@ export function installTape(cfg) {
     if (!payload || typeof payload !== 'object' || data == null) return data;
     switch (payload.type) {
       case 'allMids':
-        return data && typeof data === 'object' && coin in data ? { ...data, [coin]: midStr() } : data;
+        return data && typeof data === 'object' && Object.hasOwn(data, coin) ? { ...data, [coin]: midStr() } : data;
       case 'l2Book':
         return payload.coin === coin ? book() : data;
       case 'candleSnapshot': {
         if (payload.req?.coin !== coin || !Array.isArray(data) || data.length === 0) return data;
         // Keep the real candles' shape, rescaled so the last close meets the tape.
-        const factor = mid() / Number(data[data.length - 1].c);
+        const last = data[data.length - 1];
+        const factor = last && typeof last === 'object' ? mid() / Number(last.c) : NaN;
         return Number.isFinite(factor) ? data.map((candle) => scaleCandle(candle, factor)) : data;
       }
       case 'metaAndAssetCtxs': {
         if (!Array.isArray(data) || data.length < 2) return data;
-        const index = data[0]?.universe?.findIndex?.((asset) => asset.name === coin) ?? -1;
-        if (index < 0 || !data[1]?.[index]) return data;
+        const index = data[0]?.universe?.findIndex?.((asset) => asset && asset.name === coin) ?? -1;
+        if (index < 0 || !data[1]?.[index] || typeof data[1][index] !== 'object') return data;
         const ctxs = data[1].slice();
         ctxs[index] = withCtxMid(ctxs[index]);
         return [data[0], ctxs];
@@ -140,7 +147,7 @@ export function installTape(cfg) {
     const data = msg?.data;
     switch (msg?.channel) {
       case 'allMids':
-        if (data?.mids && coin in data.mids) data.mids[coin] = midStr();
+        if (data?.mids && typeof data.mids === 'object' && Object.hasOwn(data.mids, coin)) data.mids[coin] = midStr();
         break;
       case 'bbo':
         if (data?.coin === coin) return null;
@@ -149,14 +156,18 @@ export function installTape(cfg) {
         if (data?.coin === coin) msg.data = book();
         break;
       case 'trades':
-        if (Array.isArray(data)) msg.data = data.map((t) => (t.coin === coin ? { ...t, px: t.side === 'B' ? fmt(currentBid() + tick) : fmt(currentBid()) } : t));
+        if (Array.isArray(data)) msg.data = data.map((t) => (t && typeof t === 'object' && t.coin === coin ? { ...t, px: t.side === 'B' ? fmt(currentBid() + tick) : fmt(currentBid()) } : t));
         break;
       case 'activeAssetCtx':
-        if (data?.coin === coin && data.ctx) msg.data = { ...data, ctx: withCtxMid(data.ctx) };
+        if (data?.coin === coin && data.ctx && typeof data.ctx === 'object') msg.data = { ...data, ctx: withCtxMid(data.ctx) };
         break;
-      case 'candle':
-        if (data?.s === coin) msg.data = scaleCandle(data, mid() / Number(data.c));
+      case 'candle': {
+        if (data?.s === coin) {
+          const factor = mid() / Number(data.c);
+          if (Number.isFinite(factor)) msg.data = scaleCandle(data, factor);
+        }
         break;
+      }
       case 'post': {
         const payload = state.posts.get(data?.id);
         state.posts.delete(data?.id);

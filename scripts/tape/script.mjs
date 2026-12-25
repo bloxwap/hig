@@ -8,6 +8,9 @@ export const SIDES = /** @type {const} */ (['long', 'short']);
 
 const MAX_DURATION_MS = 120_000;
 const MIN_STEP_MS = 50;
+const MIN_TICK = 1e-12;
+const MAX_PATH_POINTS = 10_000;
+const MAX_EVENTS = 10_000;
 
 /**
  * @typedef {{ t: number, p: number, ease?: typeof EASINGS[number] }} Keyframe
@@ -72,11 +75,13 @@ export function parseTapeScript(input) {
     throw new Error(`script: durationMs must be in (0, ${MAX_DURATION_MS}]`);
   }
   const stepMs = input.stepMs ?? 50;
-  if (!finite(stepMs) || stepMs < MIN_STEP_MS || !Number.isInteger(stepMs)) {
-    throw new Error(`script: stepMs must be an integer ≥ ${MIN_STEP_MS}`);
+  if (!finite(stepMs) || stepMs < MIN_STEP_MS || stepMs > MAX_DURATION_MS || !Number.isInteger(stepMs)) {
+    throw new Error(`script: stepMs must be an integer in [${MIN_STEP_MS}, ${MAX_DURATION_MS}]`);
   }
 
-  if (!Array.isArray(input.path) || input.path.length < 1) throw new Error('script: path needs at least one keyframe');
+  if (!Array.isArray(input.path) || input.path.length < 1 || input.path.length > MAX_PATH_POINTS) {
+    throw new Error(`script: path needs between 1 and ${MAX_PATH_POINTS} keyframes`);
+  }
   /** @type {Keyframe[]} */
   const path = input.path.map((raw, index) => {
     const where = `path[${index}]`;
@@ -120,10 +125,12 @@ export function parseTapeScript(input) {
   if (!finite(ticks.reversal) || ticks.reversal < 0 || ticks.reversal > 0.5) throw new Error('ticks: reversal must be in [0, 0.5]');
 
   const tick = input.tick ?? null;
-  if (tick !== null && (!finite(tick) || tick <= 0)) throw new Error('script: tick must be a positive number');
+  if (tick !== null && (!finite(tick) || tick < MIN_TICK)) throw new Error(`script: tick must be a finite number ≥ ${MIN_TICK}`);
 
   const rawEvents = input.events ?? [];
-  if (!Array.isArray(rawEvents)) throw new Error('script: events must be an array');
+  if (!Array.isArray(rawEvents) || rawEvents.length > MAX_EVENTS) {
+    throw new Error(`script: events must be an array of at most ${MAX_EVENTS} items`);
+  }
   /** @type {TapeEvent[]} */
   const events = rawEvents.map((raw, index) => {
     const where = `events[${index}]`;

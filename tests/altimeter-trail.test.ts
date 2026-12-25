@@ -258,3 +258,39 @@ it('works on a display whose pixels do not divide the layout evenly',()=>{
  for(const piece of [...view.tiles,view.live!]){expect(onPixel(piece.left)).toBe(true);expect(onPixel(piece.top)).toBe(true);expect(onPixel(piece.left+piece.width)).toBe(true);}
  for(let i=1;i<view.tiles.length;i++)expect(view.tiles[i].left).toBeCloseTo(view.tiles[i-1].left+view.tiles[i-1].width,9);
 });
+
+it('survives huge clock jumps and rejects non-positive or non-finite tile, pixel, or spacing options',()=>{
+ // Large clock jumps fast-forward edge instead of iterating millions of skipped tiles or looping on float precision loss.
+ for(const jump of [1e12,1e20]){
+  const trail=trailTiles({tile:200,pixel:2});
+  trail.start({t0:0,p0:100,spacing:1});
+  trail.seed(0,100,1000);
+  trail.view(0,{span:300,height:300,display:100});
+  const after=trail.view(jump,{span:300,height:300,display:100});
+  expect(after.tiles.length).toBeLessThan(10);
+ }
+ // Invalid tile / pixel / spacing / viewport values return empty patches rather than hanging or emitting NaN paths.
+ for(const opts of [{tile:-10,pixel:2},{tile:0,pixel:2},{tile:Number.NaN,pixel:2},{tile:100,pixel:0}]){
+  const trail=trailTiles(opts);
+  trail.start({t0:0,p0:100,spacing:1});
+  trail.seed(0,100,1000);
+  expect(trail.view(5000,{span:300,height:300,display:100})).toEqual({tiles:[],live:null,area:null});
+ }
+ const zeroSpacing=trailTiles({tile:100,pixel:2});
+ zeroSpacing.start({t0:0,p0:100,spacing:0});
+ zeroSpacing.seed(1000,100,500);
+ expect(zeroSpacing.view(1200,{span:300,height:300,display:100})).toEqual({tiles:[],live:null,area:null});
+ const nonFinite=trailTiles({tile:100,pixel:2});
+ nonFinite.start({t0:0,p0:100,spacing:1});
+ nonFinite.seed(1000,100,500);
+ expect(nonFinite.view(Number.NaN,{span:300,height:300,display:100})).toEqual({tiles:[],live:null,area:null});
+ expect(nonFinite.view(1200,{span:Number.POSITIVE_INFINITY,height:300,display:100})).toEqual({tiles:[],live:null,area:null});
+ expect(nonFinite.view(1200,{span:300,height:Number.NaN,display:100})).toEqual({tiles:[],live:null,area:null});
+ const infLookahead=trailTiles({tile:100,pixel:2,lookahead:Number.POSITIVE_INFINITY,reserve:Number.NaN});
+ infLookahead.start({t0:1000,p0:100,spacing:1});
+ infLookahead.seed(1000,100,500);
+ const v=infLookahead.view(1000,{span:300,height:300,display:100});
+ expect(v.live).not.toBeNull();
+ expect(v.live!.d).not.toContain('NaN');
+ expect(v.live!.d).not.toContain('Infinity');
+});

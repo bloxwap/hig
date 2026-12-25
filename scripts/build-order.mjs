@@ -35,11 +35,11 @@ export function entryGraph(root='.'){
 }
 /** Dependency-first order of every entry in the graph; throws on a cycle (self-imports included). */
 export function buildOrder(graph){
-  const order=[];const state={};
+  const order=[];const state=Object.create(null);
   const visit=(entry,path)=>{
     if(state[entry]==='done')return;
     if(state[entry]==='active')throw new Error(`HIG entry import cycle: ${[...path.slice(path.indexOf(entry)),entry].join(' -> ')}`);
-    if(!(entry in graph))throw new Error(`${path.at(-1)} imports unknown HIG entry ${entry}`);
+    if(!Object.hasOwn(graph,entry))throw new Error(`${path.at(-1)} imports unknown HIG entry ${entry}`);
     state[entry]='active';
     for(const dep of graph[entry])visit(dep,[...path,entry]);
     state[entry]='done';order.push(entry);
@@ -53,7 +53,7 @@ export function orderViolations(order,graph){
   for(const entry of Object.keys(graph))if(!position.has(entry))problems.push(`${entry} is never built`);
   if(position.size!==order.length)problems.push('an entry is built twice');
   for(const entry of order){
-    if(!(entry in graph)){problems.push(`${entry} is not a HIG entry`);continue;}
+    if(!Object.hasOwn(graph,entry)){problems.push(`${entry} is not a HIG entry`);continue;}
     for(const dep of graph[entry])if(!(position.get(dep)<position.get(entry)))problems.push(`${entry} is built before ${dep}, which it imports`);
   }
   return problems;

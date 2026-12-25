@@ -2,7 +2,7 @@ import { Check } from '@bloxwap/icons/native/check';
 import {assertUniqueKeys} from '@bloxwap/hig/contracts/invariants';
 import React,{useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {Animated,Easing,Image,Platform,Pressable,ScrollView,View,type LayoutChangeEvent,type ScrollViewProps} from 'react-native';
-import {tokens} from '@bloxwap/hig/tokens';
+import {nativeMetrics as tokens} from '@bloxwap/hig/tokens/native-metrics';
 import {useControllable,useColors,useFills,useHIG,useLayoutDirection,useReducedMotion} from './provider.js';
 import {Text} from './surface.js';
 import {RadioOption} from './radio-option.js';
@@ -27,7 +27,7 @@ const segmentSlop={top:6,bottom:6},compactSegmentSlop={top:10,bottom:10};
 /** One segment. `testID` is the segment's test ID, in place of `<group testID>-<value>`. */
 export interface SegmentedControlOption extends Choice {testID?:string}
 export interface SegmentedControlProps extends Omit<ChoicesProps,'options'> {options:readonly SegmentedControlOption[];/** Keeps `label` as the group's accessible name but does not draw it, for a control whose heading or row already names it. */hideLabel?:boolean;/** Test ID of the group; each segment takes `<testID>-<value>`, such as `trade-share-mode-video`, unless the option sets its own `testID`. */testID?:string;/** Pressable props for every segment, such as `{android_disableSound: true}` when the host plays its own sound. HIG keeps its own name, role, state, target and press. */segmentProps?:ScreenHeaderControlProps}
-const Segment=React.memo(function Segment({option,checked,blocked,testID,segmentProps,text,muted,compact,locale,selection}:{
+const Segment=/* @__PURE__ */ React.memo(function Segment({option,checked,blocked,testID,segmentProps,text,muted,compact,locale,selection}:{
  option:SegmentedControlOption;checked:boolean;blocked:boolean;testID?:string;segmentProps?:ScreenHeaderControlProps;
  text:string;muted:string;compact:boolean;locale:string;selection:React.RefObject<(value:string)=>void>;
 }){
@@ -91,7 +91,7 @@ interface FilterEvents {
  layout:(value:string,event:LayoutChangeEvent)=>void;
 }
 /** One chip. Its circle holds the option's icon or an empty ring; when the chip is selected the circle fills and a check settles in, and deselecting reverses it. */
-const FilterChip=React.memo(function FilterChip({option,checked,blocked,reducedMotion,events}:{
+const FilterChip=/* @__PURE__ */ React.memo(function FilterChip({option,checked,blocked,reducedMotion,events}:{
  option:FilterOption;checked:boolean;blocked:boolean;reducedMotion:boolean;events:React.RefObject<FilterEvents>;
 }){
  const colors=useColors();const fills=useFills();const [progress]=useState(()=>new Animated.Value(checked?1:0));const first=useRef(true);

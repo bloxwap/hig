@@ -127,9 +127,20 @@ pub fn capsule_centers(
     };
 
     let mut lower = bounds.top + size / 2.0;
+    let default_center = lower;
     for rank in 0..count {
         let index = if preserve_order { rank } else { order_buf[rank] };
-        out[index] = wanted[index].max(lower);
+        let w = wanted[index];
+        let safe_w = if w.is_nan() {
+            default_center
+        } else if w == f64::INFINITY {
+            bounds.bottom - size / 2.0
+        } else if w == f64::NEG_INFINITY {
+            default_center
+        } else {
+            w
+        };
+        out[index] = safe_w.max(lower);
         lower = out[index] + step;
     }
 
@@ -162,7 +173,7 @@ struct SideTween {
 
 impl SideTween {
     fn at(self, now_ms: f64) -> f64 {
-        if self.from == self.to {
+        if self.from == self.to || !now_ms.is_finite() || !self.start.is_finite() {
             self.to
         } else {
             self.from + (self.to - self.from) * ease_in_out((now_ms - self.start) / MOTION_BASE_MS)
@@ -216,7 +227,14 @@ impl TargetLayout {
         }
 
         for &spec in targets {
-            let line_y = height * 0.5 - ((spec.price - display) / spacing) * ALTIMETER_TICK_PX;
+            let raw_y = height * 0.5 - ((spec.price - display) / spacing) * ALTIMETER_TICK_PX;
+            let line_y = if raw_y.is_finite() {
+                raw_y
+            } else if spec.price >= display {
+                f64::NEG_INFINITY
+            } else {
+                f64::INFINITY
+            };
             out.push(PlacedTarget {
                 spec,
                 line_y,

@@ -1,4 +1,4 @@
-/** Native Avatar: the image, the initials it always drew, and the generated beam face in react-native-svg (the `avatar` entry); the `status` entry draws it without the face and without the SVG peer. */
+/** Native Avatar: the image, the initials it always drew, and the generated beam face in react-native-svg (the `avatar` entry); `status` does not export Avatar or import the SVG peer. */
 const React=require('react');
 const {readFileSync}=require('node:fs');
 const {create:render,act}=require('react-test-renderer');

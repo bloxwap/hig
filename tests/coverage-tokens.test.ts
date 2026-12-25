@@ -33,5 +33,7 @@ describe('tokens coverage',()=>{
   const p3Bright=resolvePrimaryColor('#00ff3f','display-p3');
   expect(p3Bright.action).toMatch(/^#[0-9a-f]{6}$/);
   expect(primaryButtonInk({action:'#102030',onAction:'#ffffff'})).toBe('#889098');
+  expect(primaryButtonInk({action:'#000',onAction:'#ffffff'})).toBe('#808080');
+  expect(primaryButtonInk({action:'not-hex',onAction:'#ffffff'})).toBe('not-hex');
  });
 });

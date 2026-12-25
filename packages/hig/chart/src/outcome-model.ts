@@ -31,9 +31,15 @@ const STEPS=[.01,.02,.05,.1];
  * have closed in to a third of it or less, so the ladder holds still while chances move.
  */
 export function outcomeScale(chances:readonly (number|null)[],previous?:OutcomeScale):OutcomeScale{
- const known=chances.filter((chance):chance is number=>chance!=null);
- if(known.length===0)return previous??fullScale;
- const least=Math.min(...known),most=Math.max(...known),margin=Math.max(.002,(most-least)*.1),from=Math.max(0,least-margin),to=Math.min(1,most+margin);
+ let least=Infinity,most=-Infinity;
+ for(const chance of chances){
+  if(chance!=null&&Number.isFinite(chance)){
+   if(chance<least)least=chance;
+   if(chance>most)most=chance;
+  }
+ }
+ if(least>most)return previous??fullScale;
+ const margin=Math.max(.002,(most-least)*.1),from=Math.max(0,least-margin),to=Math.min(1,most+margin);
  let step=.1,first=0,last=10;
  for(const candidate of STEPS){
   const units=Math.round(1/candidate);let low=Math.floor(from/candidate+1e-9),high=Math.ceil(to/candidate-1e-9);
@@ -45,13 +51,21 @@ export function outcomeScale(chances:readonly (number|null)[],previous?:OutcomeS
 }
 /** The ladder's ticks, from the top of the scale down. */
 export function outcomeTicks(scale:OutcomeScale=fullScale):number[]{
- const count=Math.round((scale.high-scale.low)/scale.step);
+ if(!Number.isFinite(scale.low)||!Number.isFinite(scale.high)||!Number.isFinite(scale.step)||scale.step<=0||scale.high<scale.low)return [];
+ const count=Math.min(1000,Math.round((scale.high-scale.low)/scale.step));
  return Array.from({length:count+1},(_,index)=>+(scale.high-index*scale.step).toFixed(6));
 }
 /** Vertical position of a chance: the top of the scale sits `inset` below the top and its bottom `inset` above the bottom. Chances outside the scale stay on its edge. */
 export function outcomeY(chance:number,height:number,inset:number,scale:OutcomeScale=fullScale):number{
- const share=Math.min(1,Math.max(0,(scale.high-chance)/(scale.high-scale.low)));
- return inset+share*(height-2*inset);
+ if(!Number.isFinite(height)||!Number.isFinite(inset))return 0;
+ const span=scale.high-scale.low;
+ if(!Number.isFinite(chance)||!Number.isFinite(span)||!(span>0)){
+  const mid=inset+(height-2*inset)/2;
+  return Number.isFinite(mid)?mid:0;
+ }
+ const share=Math.min(1,Math.max(0,(scale.high-chance)/span));
+ const y=inset+share*(height-2*inset);
+ return Number.isFinite(y)?y:0;
 }
 /** Clearance between the plot edges and the outer edges of target labels, in layout units. */
 export interface TargetLabelInsets {top?:number;bottom?:number}
@@ -73,17 +87,19 @@ export function labelBounds(height:number,size:number,insets?:TargetLabelInsets,
 export function capsuleCenters(wanted:readonly number[],height:number,size=36,gap=6,preserveOrder=false,bounds={top:0,bottom:height}):number[]{
  'worklet';
  const count=wanted.length;
- const order=preserveOrder?undefined:wanted.map((_,index)=>index).sort((a,b)=>wanted[a]-wanted[b]);
+ const safeTop=Number.isFinite(bounds.top)?bounds.top:0,safeBottom=Number.isFinite(bounds.bottom)?bounds.bottom:(Number.isFinite(height)?height:size);
+ const safeWanted=wanted.map(value=>Number.isNaN(value)?safeTop+size/2:value===Infinity?safeBottom-size/2:value===-Infinity?safeTop+size/2:value);
+ const order=preserveOrder?undefined:safeWanted.map((_,index)=>index).sort((a,b)=>safeWanted[a]-safeWanted[b]);
  const centers=new Array<number>(count);
  // A crowded chart gives up the gap before any capsule leaves it.
- const step=count>1?Math.min(size+gap,(bounds.bottom-bounds.top-size)/(count-1)):size+gap;
- let lower=bounds.top+size/2;
+ const step=count>1?Math.min(size+gap,(safeBottom-safeTop-size)/(count-1)):size+gap;
+ let lower=safeTop+size/2;
  for(let rank=0;rank<count;rank++){
   const index=order?.[rank]??rank;
-  centers[index]=Math.max(wanted[index],lower);
+  centers[index]=Math.max(safeWanted[index],lower);
   lower=centers[index]+step;
  }
- let upper=bounds.bottom-size/2;
+ let upper=safeBottom-size/2;
  for(let rank=count-1;rank>=0;rank--){
   const index=order?.[rank]??rank;
   centers[index]=Math.min(centers[index],upper);

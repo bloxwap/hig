@@ -153,6 +153,7 @@ export interface FeedLine<T> {message:T;opacity:number}
  * then is drawn at 0 for `feedFadeDuration` and dropped. The line just pushed past `maxVisible` is drawn at 0 too, so it fades as it leaves.
  */
 export function feedFrame<T extends {id:string}>(messages:readonly T[],seen:Map<string,number>,now:number,maxVisible?:number,duration?:number):{lines:FeedLine<T>[];next:number|undefined}{
+ if(!Number.isFinite(now))return {lines:[],next:undefined};
  const count=typeof maxVisible==='number'&&Number.isInteger(maxVisible)&&maxVisible>=1?maxVisible:feedVisibleLines;
  const life=typeof duration==='number'&&duration>0?duration:feedLineDuration;
  const kept=messages.slice(-(count+1)),ids=new Set(kept.map(message=>message.id));

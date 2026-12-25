@@ -65,3 +65,15 @@ it('maps only to paths and names the package still publishes',()=>{
  const source=readFileSync('packages/hig/react/src/blocks/swap-block.tsx','utf8')+readFileSync('packages/hig/react/src/blocks/pickers.tsx','utf8');
  for(const [old,next] of Object.entries(supersededNames as Record<string,string>)){expect(old in web,old).toBe(false);expect(next in web||new RegExp(`export (?:type|interface) ${next}\\b`).test(source),next).toBe(true);}
 });
+it('ignores Object.prototype keys in string literals and imports without corrupting source or crashing',()=>{
+ for(const key of ['toString','constructor','valueOf','hasOwnProperty','__proto__']){
+  const literal=`const method = "${key}";`;
+  expect(replaceSuperseded(literal)).toMatchObject({code:literal,changed:false,replacements:0,warnings:[]});
+  const named=`import { ${key} } from '@bloxwap/hig/react/blocks';`;
+  expect(replaceSuperseded(named)).toMatchObject({code:named,changed:false,replacements:0,warnings:[]});
+  const ns=`import * as M from '${key}';`;
+  expect(replaceSuperseded(ns)).toMatchObject({code:ns,changed:false,replacements:0,warnings:[]});
+  const legacy=`import { foo } from '${key}';`;
+  expect(transformImports(legacy,'web')).toMatchObject({code:legacy,changed:false,replacements:0,warnings:[]});
+ }
+});

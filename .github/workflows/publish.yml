@@ -78,7 +78,9 @@ jobs:
       - name: Verify checked-out commit matches GITHUB_SHA
         run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
 
+      # setup-node v4 has no automatic package-manager cache and no cache input is set.
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4  # zizmor: ignore[cache-poisoning] (pinned v4 has no implicit cache)
+        if: matrix.mode == 'mobile'
         with:
           node-version: '24.22.1'
 
@@ -146,6 +148,7 @@ jobs:
       - name: Verify checked-out commit matches GITHUB_SHA
         run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
 
+      # setup-node v4 has no automatic package-manager cache and no cache input is set.
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4  # zizmor: ignore[cache-poisoning] (pinned v4 has no implicit cache)
         with:
           node-version: '24.22.1'
@@ -419,6 +422,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
     steps:
+      # setup-node v4 has no automatic package-manager cache and no cache input is set.
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4  # zizmor: ignore[cache-poisoning] (pinned v4 has no implicit cache)
         with:
           node-version: '24.22.1'

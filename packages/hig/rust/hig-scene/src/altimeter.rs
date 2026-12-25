@@ -27,6 +27,28 @@ const TRAIL_AA_FRINGE: f32 = 0.75;
 const PILL_HEIGHT: f32 = 36.0;
 const PILL_RIGHT_INSET: f32 = 8.0;
 const LADDER_LABEL_RIGHT_INSET: f32 = 32.0;
+const MAX_VIEWPORT_PT: f64 = 16_384.0;
+const MAX_DPR: f32 = 8.0;
+const MAX_LADDER_HALF_ROWS: i64 = 256;
+const MAX_FORMAT_ABS: f64 = 1e29;
+
+#[inline]
+fn sanitize_dim(v: f64) -> f64 {
+    if v.is_finite() {
+        v.clamp(1.0, MAX_VIEWPORT_PT)
+    } else {
+        1.0
+    }
+}
+
+#[inline]
+fn sanitize_dpr(dpr: f32) -> f32 {
+    if dpr.is_finite() {
+        dpr.clamp(1.0, MAX_DPR)
+    } else {
+        1.0
+    }
+}
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct PositionState {
@@ -75,9 +97,17 @@ impl PositionState {
             && mark > 0.0
         {
             let raw_net = mark * self.pnl_slope + self.pnl_offset;
+            if !raw_net.is_finite() {
+                return (f64::NAN, f64::NAN);
+            }
             let net = if raw_net == 0.0 { 0.0 } else { raw_net };
             let margin = mark * self.margin_per_price;
-            let ratio = if margin > 0.0 { net / margin } else { f64::NAN };
+            let ratio = if margin.is_finite() && margin > 0.0 {
+                let r = net / margin;
+                if r.is_finite() { r } else { f64::NAN }
+            } else {
+                f64::NAN
+            };
             (net, ratio)
         } else {
             (self.pnl_usd, self.return_ratio)
@@ -223,9 +253,6 @@ impl NumberFormatSpec {
     }
 }
 
-/// Canonical 32-slot layout (`8x4` cells) for the embedded numeric SDF atlas.
-pub const NUMERIC_ATLAS_CHARS: &[u8] = b"0123456789.,$%+- :/US\x97\x00";
-
 pub fn numeric_atlas_slot(byte: u8) -> Option<usize> {
     match byte {
         b'0'..=b'9' => Some((byte - b'0') as usize),
@@ -298,9 +325,9 @@ pub struct AltimeterScene {
 impl AltimeterScene {
     pub fn new(width_pt: f64, height_pt: f64, dpr: f32) -> Self {
         Self {
-            width_pt: width_pt.max(1.0),
-            height_pt: height_pt.max(1.0),
-            dpr: dpr.max(1.0),
+            width_pt: sanitize_dim(width_pt),
+            height_pt: sanitize_dim(height_pt),
+            dpr: sanitize_dpr(dpr),
             left_inset: 0.0,
             right_inset: 0.0,
             pill_width: 110.0,
@@ -331,9 +358,9 @@ impl AltimeterScene {
     }
 
     pub fn resize(&mut self, width_pt: f64, height_pt: f64, dpr: f32) {
-        self.width_pt = width_pt.max(1.0);
-        self.height_pt = height_pt.max(1.0);
-        self.dpr = dpr.max(1.0);
+        self.width_pt = sanitize_dim(width_pt);
+        self.height_pt = sanitize_dim(height_pt);
+        self.dpr = sanitize_dpr(dpr);
     }
 
     pub fn set_insets(
@@ -344,14 +371,22 @@ impl AltimeterScene {
         bottom_label: Option<f64>,
         pill_width: f64,
     ) {
-        self.left_inset = left.max(0.0);
-        self.right_inset = right.max(0.0);
+        self.left_inset = if left.is_finite() {
+            left.clamp(0.0, MAX_VIEWPORT_PT)
+        } else {
+            0.0
+        };
+        self.right_inset = if right.is_finite() {
+            right.clamp(0.0, MAX_VIEWPORT_PT)
+        } else {
+            0.0
+        };
         self.label_insets = TargetLabelInsets {
-            top: top_label,
-            bottom: bottom_label,
+            top: top_label.filter(|v| v.is_finite() && *v >= 0.0),
+            bottom: bottom_label.filter(|v| v.is_finite() && *v >= 0.0),
         };
         if pill_width.is_finite() && pill_width > 0.0 {
-            self.pill_width = pill_width;
+            self.pill_width = pill_width.min(MAX_VIEWPORT_PT);
         }
     }
 
@@ -389,7 +424,24 @@ impl AltimeterScene {
 
     pub fn set_label_slots(&mut self, slots: &[LabelSlotRect]) {
         self.label_slots.clear();
-        self.label_slots.extend_from_slice(slots);
+        self.label_slots.extend(slots.iter().map(|slot| LabelSlotRect {
+            uv: [
+                if slot.uv[0].is_finite() { slot.uv[0].clamp(0.0, 1.0) } else { 0.0 },
+                if slot.uv[1].is_finite() { slot.uv[1].clamp(0.0, 1.0) } else { 0.0 },
+                if slot.uv[2].is_finite() { slot.uv[2].clamp(0.0, 1.0) } else { 0.0 },
+                if slot.uv[3].is_finite() { slot.uv[3].clamp(0.0, 1.0) } else { 0.0 },
+            ],
+            width_pt: if slot.width_pt.is_finite() && slot.width_pt >= 0.0 {
+                slot.width_pt.min(MAX_VIEWPORT_PT as f32)
+            } else {
+                0.0
+            },
+            height_pt: if slot.height_pt.is_finite() && slot.height_pt >= 0.0 {
+                slot.height_pt.min(MAX_VIEWPORT_PT as f32)
+            } else {
+                0.0
+            },
+        }));
     }
 
     pub fn reset_coin(&mut self, initial_price: Option<f64>, now_ms: f64) {
@@ -416,7 +468,7 @@ impl AltimeterScene {
 
     /// Push a fresh market price from `hig-feed` (or JS JSI / Web worker).
     pub fn push_price(&mut self, price: f64, now_ms: f64, snap: bool) {
-        if !price.is_finite() || price <= 0.0 {
+        if !price.is_finite() || price <= 0.0 || !now_ms.is_finite() {
             return;
         }
         self.latest_mark = Some(price);
@@ -447,10 +499,6 @@ impl AltimeterScene {
         }
     }
 
-    pub fn current_display_price(&self) -> f64 {
-        self.last_display
-    }
-
     /// Advance simulation to `now_ms` and populate `draw_list` with zero heap allocations.
     pub fn build_frame<G: GlyphLookup>(
         &mut self,
@@ -465,10 +513,15 @@ impl AltimeterScene {
         let w = self.width_pt as f32;
         let h = self.height_pt as f32;
         let center_y = self.height_pt * 0.5;
-        let phase = if self.flags.reduced_motion {
+        let phase = if self.flags.reduced_motion || !now_ms.is_finite() {
             0.0
         } else {
             grid_phase(now_ms)
+        };
+        let time_sec = if now_ms.is_finite() {
+            (now_ms * 0.001).clamp(-(f32::MAX as f64), f32::MAX as f64) as f32
+        } else {
+            0.0
         };
 
         let bg_lin = rgba8_to_linear(self.theme.background);
@@ -484,7 +537,11 @@ impl AltimeterScene {
         let mut basis_y = center_y as f32;
         let mut has_basis = 0.0_f32;
 
-        let Some(mark) = self.latest_mark else {
+        let Some(mark) = (if now_ms.is_finite() {
+            self.latest_mark
+        } else {
+            None
+        }) else {
             draw_list.uniforms = SceneUniforms {
                 viewport: [w, h, self.dpr, phase as f32],
                 trail_bounds: [trail_start as f32, default_pill_left as f32, basis_y, has_basis],
@@ -493,7 +550,7 @@ impl AltimeterScene {
                 grid_params: [
                     ALTIMETER_FLOW_PX as f32,
                     ALTIMETER_MARK_ARM as f32,
-                    (now_ms * 0.001) as f32,
+                    time_sec,
                     if self.flags.display_p3 { 1.0 } else { 0.0 },
                 ],
             };
@@ -680,7 +737,7 @@ impl AltimeterScene {
             grid_params: [
                 ALTIMETER_FLOW_PX as f32,
                 ALTIMETER_MARK_ARM as f32,
-                (now_ms * 0.001) as f32,
+                time_sec,
                 if self.flags.display_p3 { 1.0 } else { 0.0 },
             ],
         };
@@ -921,9 +978,20 @@ impl AltimeterScene {
         glyphs: &G,
         draw_list: &mut DrawList,
     ) {
+        if !(self.spacing > 0.0) || !self.spacing.is_finite() || !self.anchor.is_finite() {
+            return;
+        }
         let center_y = self.height_pt * 0.5;
-        let half_rows = (center_y / ALTIMETER_TICK_PX).ceil() as i64 + 3;
-        let center_tick = ((display - self.anchor) / self.spacing).round() as i64;
+        let half_rows = ((center_y / ALTIMETER_TICK_PX)
+            .ceil()
+            .min(MAX_LADDER_HALF_ROWS as f64) as i64)
+            .saturating_add(3)
+            .min(MAX_LADDER_HALF_ROWS);
+        let center_tick_f = ((display - self.anchor) / self.spacing).round();
+        if !center_tick_f.is_finite() {
+            return;
+        }
+        let center_tick = center_tick_f.clamp((i64::MIN / 2) as f64, (i64::MAX / 2) as f64) as i64;
         let decimals = label_decimals_for(self.spacing, display);
         let mut tick_color = rgba8_to_linear(self.theme.muted);
         tick_color[3] = 0.75;
@@ -931,13 +999,13 @@ impl AltimeterScene {
         let blur_active = motion_blur_weight(ladder_travel) > 0.0;
         let copy_count = if blur_active { LADDER_BLUR_SAMPLES } else { 0 };
 
-        for tick in (center_tick - half_rows)..=(center_tick + half_rows) {
+        for tick in center_tick.saturating_sub(half_rows)..=center_tick.saturating_add(half_rows) {
             let price = self.anchor + (tick as f64) * self.spacing;
-            if price <= 0.0 {
+            if !price.is_finite() || price <= 0.0 {
                 continue;
             }
             let y = (center_y - ((price - display) / self.spacing) * ALTIMETER_TICK_PX) as f32;
-            if y < -32.0 || y > self.height_pt as f32 + 32.0 {
+            if !y.is_finite() || y < -32.0 || y > self.height_pt as f32 + 32.0 {
                 continue;
             }
 
@@ -1140,7 +1208,7 @@ pub fn format_usd_with(
     always_sign: bool,
     out: &mut Vec<u8>,
 ) {
-    if !value.is_finite() {
+    if !value.is_finite() || value.abs() >= MAX_FORMAT_ABS {
         out.push(EM_DASH_BYTE);
         return;
     }
@@ -1150,9 +1218,11 @@ pub fn format_usd_with(
     } else if always_sign && value > 0.0 {
         out.push(b'+');
     }
-    out.extend_from_slice(&spec.currency_prefix[..spec.currency_prefix_len as usize]);
+    let prefix_len = (spec.currency_prefix_len as usize).min(spec.currency_prefix.len());
+    let suffix_len = (spec.currency_suffix_len as usize).min(spec.currency_suffix.len());
+    out.extend_from_slice(&spec.currency_prefix[..prefix_len]);
     format_grouped_fixed(value.abs(), dec, spec.group_sep, spec.decimal_sep, out);
-    out.extend_from_slice(&spec.currency_suffix[..spec.currency_suffix_len as usize]);
+    out.extend_from_slice(&spec.currency_suffix[..suffix_len]);
 }
 
 /// Zero-allocation en-US ASCII USD formatter (`$64,294.50` / `+$12.34`).
@@ -1161,7 +1231,7 @@ pub fn format_usd(value: f64, decimals: u32, always_sign: bool, out: &mut Vec<u8
 }
 
 pub fn format_signed_percent_with(spec: &NumberFormatSpec, pct: f64, out: &mut Vec<u8>) {
-    if !pct.is_finite() {
+    if !pct.is_finite() || pct.abs() >= MAX_FORMAT_ABS {
         out.push(EM_DASH_BYTE);
         return;
     }
@@ -1171,7 +1241,8 @@ pub fn format_signed_percent_with(spec: &NumberFormatSpec, pct: f64, out: &mut V
         out.push(b'+');
     }
     format_grouped_fixed(pct.abs(), 2, spec.group_sep, spec.decimal_sep, out);
-    out.extend_from_slice(&spec.percent_suffix[..spec.percent_suffix_len as usize]);
+    let pct_len = (spec.percent_suffix_len as usize).min(spec.percent_suffix.len());
+    out.extend_from_slice(&spec.percent_suffix[..pct_len]);
 }
 
 pub fn format_signed_percent(pct: f64, out: &mut Vec<u8>) {
@@ -1185,13 +1256,14 @@ fn format_grouped_fixed(
     decimal_sep: u8,
     out: &mut Vec<u8>,
 ) {
-    let scale = 10_u64.pow(decimals);
-    let scaled = (abs_val * (scale as f64)).round() as u64;
+    let dec = decimals.min(8);
+    let scale = 10_u128.pow(dec);
+    let scaled = (abs_val * (scale as f64)).round() as u128;
     let int_part = scaled / scale;
     let frac_part = scaled % scale;
 
     // Format integer digits reversed, then insert `group_sep` every 3 digits.
-    let mut rev = [0u8; 24];
+    let mut rev = [0u8; 40];
     let mut n = 0usize;
     if int_part == 0 {
         rev[0] = b'0';
@@ -1211,10 +1283,10 @@ fn format_grouped_fixed(
         }
     }
 
-    if decimals > 0 {
+    if dec > 0 {
         out.push(decimal_sep);
         let mut div = scale / 10;
-        for _ in 0..decimals {
+        for _ in 0..dec {
             out.push(b'0' + ((frac_part / div) % 10) as u8);
             div = (div / 10).max(1);
         }

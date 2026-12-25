@@ -6,7 +6,7 @@ import {motionBlurCopy,motionBlurShutterMs} from '@bloxwap/hig/contracts/motion-
 import {forEachNumberFlowTurn,numberFlowDigitLength,numberFlowEasingSamples,resolveNumberFlowTimings,type NumberFlowDigits,type NumberFlowTiming} from '@bloxwap/hig/contracts/number-flow';
 import * as en from '@bloxwap/hig/contracts/messages';
 import {presentNumberFormat} from '@bloxwap/hig/contracts/environment';
-import {tokens} from '@bloxwap/hig/tokens';
+import {nativeMetrics as tokens} from '@bloxwap/hig/tokens/native-metrics';
 import {type NumberProps} from './data.js';
 import {createFormattedReelModel,createNumberFlowRoll,createNumberReelModel,formatNumberReadout,formatOptionsKey,numberFlowReelOffset,numberReelPlace,numberReelPlaces,numberTrendDirection,safeNumberLayout,sameOptions,sampleReelEasing,type NumberTrend} from './animated-number-model.js';
 import {useColors,useReadoutFormat,useReducedMotion,useTextEnvironment} from './provider.js';
@@ -65,7 +65,7 @@ function reelColumnText(glyphs:readonly string[],rows:number){
 }
 interface DigitReelProps {column:boolean;digits:readonly string[];digit:number;trend:-1|0|1;duration:number;reducedMotion:boolean;width:number;height:number;style:StyleProp<TextStyle>;script:TextScript;maxFontSizeMultiplier?:number}
 const slideCurve=tokens.easing.standard;
-const slideEasing=Easing.bezier(...slideCurve);
+const slideEasing=/* @__PURE__ */ Easing.bezier(...slideCurve);
 function retargetSlide(position:SharedValue<number>,digit:number,trend:-1|0|1,duration:number){
  'worklet';
  cancelAnimation(position);
@@ -107,7 +107,7 @@ function SlideStrip({column,digits,digit,trend,duration,reducedMotion,width,heig
 }
 
 /** At rest a place needs one glyph. Allocate its twenty-row column and UI-thread position on its first animated change. */
-const DigitReel=memo(function DigitReel(props:DigitReelProps){
+const DigitReel=/* @__PURE__ */ memo(function DigitReel(props:DigitReelProps){
  const {digit,digits,width,height,style,script,maxFontSizeMultiplier}=props;
  const [rest,setRest]=useState({digit,turning:false});
  if(!rest.turning&&rest.digit!==digit){
@@ -137,7 +137,7 @@ const ghostLayer={position:'absolute',top:0,left:0} as const;
 /** Shared quiet-frame style object so Reanimated 4 shallowEqual skips native updateProps while settled. */
 const hiddenGhostStyle={opacity:0,transform:[{translateY:0}]};
 interface FlowGhostProps {position:SharedValue<number>;speed:SharedValue<number>;opacity?:SharedValue<number>;length:number;width:number;height:number;style:StyleProp<TextStyle>;script:TextScript;maxFontSizeMultiplier?:number;columnText?:string;rows?:React.ReactNode}
-const FlowGhost=memo(function FlowGhost({position,speed,opacity,length,width,height,style,script,maxFontSizeMultiplier,columnText,rows}:FlowGhostProps){
+const FlowGhost=/* @__PURE__ */ memo(function FlowGhost({position,speed,opacity,length,width,height,style,script,maxFontSizeMultiplier,columnText,rows}:FlowGhostProps){
  const ghostStyle=useAnimatedStyle(()=>{
   'worklet';
   const copy=motionBlurCopy(-speed.value*height*motionBlurShutterMs,1,1);
@@ -190,7 +190,7 @@ function FlowStrip({column,glyphs,length,from,digit,delta,step,opacity,duration,
 }
 type FlowDigitProps=Omit<FlowStripProps,'from'>;
 // One place of a flowing figure: single glyph at rest, mounting its rolling strip on first turn.
-const FlowDigit=memo(function FlowDigit(props:FlowDigitProps){
+const FlowDigit=/* @__PURE__ */ memo(function FlowDigit(props:FlowDigitProps){
  const {glyphs,digit,delta,step,width,height,style,script,maxFontSizeMultiplier}=props;
  // Where the strip starts from. Set during render, so the strip mounts in the commit that first turns the place.
  const [strip,setStrip]=useState<{from:number;enter:boolean}|null>(()=>step>0&&delta!==0?{from:digit-delta,enter:props.fade>0}:null);
@@ -200,15 +200,15 @@ const FlowDigit=memo(function FlowDigit(props:FlowDigitProps){
 },(previous,next)=>previous.column===next.column&&previous.digit===next.digit&&previous.step===next.step&&previous.delta===next.delta&&previous.length===next.length&&sameGlyphs(previous.glyphs,next.glyphs)&&previous.width===next.width&&previous.height===next.height&&previous.duration===next.duration&&previous.samples===next.samples&&previous.fade===next.fade&&previous.fadeSamples===next.fadeSamples&&previous.style===next.style&&previous.script===next.script&&previous.maxFontSizeMultiplier===next.maxFontSizeMultiplier&&previous.blur===next.blur);
 interface StillPartProps {text:string;style:StyleProp<TextStyle>;script:TextScript;maxFontSizeMultiplier?:number}
 /** A part of the figure that does not turn: a sign, a separator, an affix. Drawn again only when its text or its face changes. */
-const StillPart=memo(function StillPart({text,style,script,maxFontSizeMultiplier}:StillPartProps){return <Text accessible={false} script={script} maxFontSizeMultiplier={maxFontSizeMultiplier} style={style}>{text}</Text>;},(previous,next)=>previous.text===next.text&&previous.style===next.style&&previous.script===next.script&&previous.maxFontSizeMultiplier===next.maxFontSizeMultiplier);
+const StillPart=/* @__PURE__ */ memo(function StillPart({text,style,script,maxFontSizeMultiplier}:StillPartProps){return <Text accessible={false} script={script} maxFontSizeMultiplier={maxFontSizeMultiplier} style={style}>{text}</Text>;},(previous,next)=>previous.text===next.text&&previous.style===next.style&&previous.script===next.script&&previous.maxFontSizeMultiplier===next.maxFontSizeMultiplier);
 /** A place's turn: `step` counts the turns it has taken, `delta` is how far the latest one goes, and `length` is the reel it goes round (long enough for the digit it leaves and the one it reaches). */
 interface FlowTurn {step:number;delta:number;length:number}
 /** What a flowing figure last drew, how it was measured (`key`) and formatted (`signature`), and each place's turn. */
 interface FlowStep {key:string;signature:string;canonical:string;places:ReturnType<typeof numberReelPlaces>;turns:ReadonlyMap<string,FlowTurn>}
 interface CachedFlowDigit {digit:number;length:number;turn:FlowTurn|undefined;element:React.ReactElement}
 type FlowMotion={timings:ReturnType<typeof resolveNumberFlowTimings>;spinSamples:readonly number[];fadeSamples:readonly number[]};
-const noTurns:ReadonlyMap<string,FlowTurn>=new Map();
-const emptyFlowCache:ReadonlyMap<string,CachedFlowDigit>=new Map();
+const noTurns:ReadonlyMap<string,FlowTurn>=/* @__PURE__ */ new Map();
+const emptyFlowCache:ReadonlyMap<string,CachedFlowDigit>=/* @__PURE__ */ new Map();
 
 interface GlyphMetrics {key:string;width:number;height:number;column:boolean}
 interface GlyphProbe {key:string;record:(index:number,event:LayoutChangeEvent)=>void;lines:(index:number,event:TextLayoutEvent,width?:number)=>void}
@@ -218,8 +218,8 @@ interface GlyphGroup {
  owner:GlyphReader|null;
  readers:Set<GlyphReader>;
 }
-const glyphGroups=new Map<string,GlyphGroup>();
-const fontScaleReaders=new Set<()=>void>();
+const glyphGroups=/* @__PURE__ */ new Map<string,GlyphGroup>();
+const fontScaleReaders=/* @__PURE__ */ new Set<()=>void>();
 let fontScaleSubscription:ReturnType<typeof Dimensions.addEventListener>|undefined;
 function subscribeFontScale(notify:()=>void){
  fontScaleReaders.add(notify);
@@ -300,7 +300,7 @@ function useGlyphMetrics(key:string|null,columnRows:number){
  return {metrics:metrics?.key===key?metrics:null,probe:probe?.key===key?probe:null};
 }
 
-const tableIds=new WeakMap<object,number>();
+const tableIds=/* @__PURE__ */ new WeakMap<object,number>();
 let nextTableId=1;
 function tableId(value:object|undefined):number{
  if(!value)return 0;
@@ -339,7 +339,7 @@ function samePlain(a:unknown,b:unknown):boolean{
 const isFlowOnlyProp=(k:string)=>k==='spinTiming'||k==='transformTiming'||k==='opacityTiming'||k==='digits';
 type InternalNumberReadoutProps=AnimatedNumberProps&{renderFontScale:number};
 /** What each options object held when a readout last drew with it, so one edited in place still reads as a change. */
-const drawnOptions=new WeakMap<object,Intl.NumberFormatOptions>();
+const drawnOptions=/* @__PURE__ */ new WeakMap<object,Intl.NumberFormatOptions>();
 function sameReadoutProps(prev:InternalNumberReadoutProps,next:InternalNumberReadoutProps):boolean{
  if(!Object.is(prev.value,next.value)||!Object.is(prev.motion,next.motion))return false;
  const a=prev as unknown as Record<string,unknown>,b=next as unknown as Record<string,unknown>;
@@ -364,7 +364,7 @@ export function NumberFlow(props:NumberFlowProps){
 export type NumberFlowProps=AnimatedNumberProps;
 /** On web, moves the flowing figures inside it together when one changes width. Native figures change width at once, so this draws its children and nothing else; it exists so one tree serves both platforms. */
 export function NumberFlowGroup({children}:{children?:React.ReactNode}){return <>{children}</>;}
-const MemoNumberReadout=memo(function NativeNumberReadout({renderFontScale,value,options:requested,formattedValue,animateFormatted,stale,label,tone='text',style,testID,maxFontSizeMultiplier,trend,prefix,suffix,duration:requestedDuration,motion='flow',animated=true,spinTiming,transformTiming,opacityTiming,digits,continuous=false,motionBlur=true}:InternalNumberReadoutProps){
+const MemoNumberReadout=/* @__PURE__ */ memo(function NativeNumberReadout({renderFontScale,value,options:requested,formattedValue,animateFormatted,stale,label,tone='text',style,testID,maxFontSizeMultiplier,trend,prefix,suffix,duration:requestedDuration,motion='flow',animated=true,spinTiming,transformTiming,opacityTiming,digits,continuous=false,motionBlur=true}:InternalNumberReadoutProps){
  const duration=requestedDuration??180,flow=motion==='flow';
  const {locale,staleLabel,numberFormat}=useReadoutFormat(requested?.style==='currency');
  const {direction,fontFamily,fontFamilies,fontFamiliesByScript,letterSpacingByScript,maxFontSizeMultiplier:providerMaxFontSizeMultiplier}=useTextEnvironment();

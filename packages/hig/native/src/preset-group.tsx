@@ -1,4 +1,4 @@
-import {primaryButtonInk} from '@bloxwap/hig/tokens';
+import {primaryButtonInk} from '@bloxwap/hig/tokens/theme';
 import {assertUniqueKeys} from '@bloxwap/hig/contracts/invariants';
 import React from 'react';
 import {View,type StyleProp,type ViewStyle} from 'react-native';

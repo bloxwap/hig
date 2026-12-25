@@ -52,12 +52,17 @@ describe('live-activity contract', () => {
   expect(liveActivityMark({symbol: 'BTC', mark: '₿'})).toBe('₿');
   expect(liveActivityMark({symbol: 'HYPE'})).toBe('H');
   expect(liveActivityMark({symbol: ' SOL ', mark: '  '})).toBe('S');
+  expect(liveActivityMark({symbol: '🚀BTC'})).toBe('🚀');
  });
 
  it('sweeps up arcs clockwise (flag 1), down arcs counter-clockwise (flag 0), and marks full rings', () => {
   const empty = liveActivityRingArc(0, 'up');
   expect(empty.full).toBe(false);
   expect(empty.path).toBe('');
+  const invalidGeom = liveActivityRingArc(0.5, 'up', Number.NaN, Number.POSITIVE_INFINITY, -10);
+  expect(invalidGeom.path).toBe('');
+  expect(Number.isFinite(invalidGeom.endX) && Number.isFinite(invalidGeom.endY)).toBe(true);
+  expect(liveActivityMinimalArcs(3, Number.NaN, 19, -5)).toEqual([]);
 
   const up = liveActivityRingArc(0.64, 'up');
   expect(up.full).toBe(false);
@@ -75,9 +80,12 @@ describe('live-activity contract', () => {
 
  it('computes evenly spaced clockwise minimal arc segments for 0..5 positions', () => {
   expect(liveActivityMinimalArcs(0)).toEqual([]);
+  expect(liveActivityMinimalArcs(-5)).toEqual([]);
   expect(liveActivityMinimalArcs(1)).toHaveLength(1);
   const five = liveActivityMinimalArcs(5);
   expect(five).toHaveLength(5);
   for (const d of five) expect(d).toMatch(/^M [\d.-]+ [\d.-]+ A 12\.5 12\.5 0 0 1 /);
+  expect(liveActivityMinimalArcs(1e8)).toHaveLength(LIVE_ACTIVITY_MAX_POSITIONS);
+  expect(liveActivityMinimalArcs(Number.POSITIVE_INFINITY)).toEqual([]);
  });
 });

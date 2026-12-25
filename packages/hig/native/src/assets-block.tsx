@@ -2,7 +2,8 @@ import {useBlockHorizontalInset} from './sheet-header-glow.js';
 import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {formatCountdown} from '@bloxwap/hig/contracts/format';
 import {Image,Pressable,View,VirtualizedList,type FlatListProps,type ScrollViewProps,type ViewStyle} from 'react-native';
-import {useColors,useFills,useHIG,useMessages} from './provider.js';
+import {useColors,useFills,useHIG,useMessageOverrides, resolveMessage} from './provider.js';
+import * as en from '@bloxwap/hig/contracts/messages';
 import {Text} from './surface.js';
 import {NumberFlow} from './animated-number.js';
 import {SearchInput} from './field.js';
@@ -243,7 +244,7 @@ function MarketList({listComponent,sticky,sections,header,controls,empty,renderH
  */
 export function AssetsBlock({title,onClose,assets,categories,onSelect,selectedId=null,view,defaultView='all',onViewChange,category,defaultCategory='',onCategoryChange,query,defaultQuery='',onQueryChange,categoryFilter,filterScrollComponent,loading,stickyHeader,stickyHeaderBackground,scrollComponent,listComponent,headingId,clearable,paused=false,now:clock=Date.now,emptyAction,autoFocusSearch,enterChoosesFirst,testID}:AssetsBlockProps){
  const horizontalInset=useBlockHorizontalInset();
- const colors=useColors(),fills=useFills(),t=useMessages(),{direction,locale}=useHIG();
+ const colors=useColors(),fills=useFills(),t=useMessageOverrides(),{direction,locale}=useHIG();
  const id=(part:string)=>testID===undefined?undefined:`${testID}-${part}`;
  const [currentView,setView]=useHostState<AssetsView>(view,defaultView,onViewChange);
  const [currentCategory,setCategory]=useHostState(category,defaultCategory,onCategoryChange);
@@ -263,7 +264,7 @@ export function AssetsBlock({title,onClose,assets,categories,onSelect,selectedId
   const timer=setTimeout(()=>setPending(current=>current===pending?null:current),150);
   return ()=>clearTimeout(timer);
  },[pending,waiting]);
- const viewOptions=useMemo(()=>[{value:'all',label:t.assetsAll},{value:'positions',label:t.assetsPositions},{value:'trend',label:t.assetsTrend}],[t.assetsAll,t.assetsPositions,t.assetsTrend]);
+ const viewOptions=useMemo(()=>[{value:'all',label:resolveMessage(t.assetsAll, en.assetsAll)},{value:'positions',label:resolveMessage(t.assetsPositions, en.assetsPositions)},{value:'trend',label:resolveMessage(t.assetsTrend, en.assetsTrend)}],[t.assetsAll,t.assetsPositions,t.assetsTrend]);
  // Keyboard submission can flush an edit before its timer. Reuse that result on the ensuing render.
  const sectionsFor=useMemo(()=>{
   let cached:{query:string;sections:ReturnType<typeof filterAssets>}|undefined;
@@ -284,22 +285,22 @@ export function AssetsBlock({title,onClose,assets,categories,onSelect,selectedId
   const at=opensAtTime(section.category);
   return at!=null&&at>latest?at:latest;
  },-Infinity),[sections]);
- const signalName:Record<AssetSignal,string>={watch:t.signalWatch,up:t.signalUp,down:t.signalDown};
+ const signalName:Record<AssetSignal,string>={watch:resolveMessage(t.signalWatch, en.signalWatch),up:resolveMessage(t.signalUp, en.signalUp),down:resolveMessage(t.signalDown, en.signalDown)};
  const toneColor={positive:colors.positive,negative:colors.negative,warning:colors.warning,info:colors.info};
- const empty=loading?`${t.loading}…`:filterQuery.trim()!==''?t.noResults:currentView==='positions'?t.noPositions:currentView==='trend'?t.noTrend:t.noItems;
+ const empty=loading?`${resolveMessage(t.loading, en.loading)}…`:filterQuery.trim()!==''?resolveMessage(t.noResults, en.noResults):currentView==='positions'?resolveMessage(t.noPositions, en.noPositions):currentView==='trend'?resolveMessage(t.noTrend, en.noTrend):resolveMessage(t.noItems, en.noItems);
  const row=(asset:AssetItem)=><MarketRow key={asset.id} asset={asset} selected={asset.id===selectedId} signalLabel={asset.signal?signalName[asset.signal]:undefined} onSelect={onSelect} rowTestID={id(asset.id)}/>;
  const showFilter=(categoryFilter??true)&&categories.length>1;
- const categoryOptions=useMemo(()=>showFilter?[{value:'',label:t.assetsAll},...categories.map(entry=>({value:entry.id,label:entry.label}))]:[],[categories,showFilter,t.assetsAll]);
- const categoryControl=useMemo(()=>showFilter?<Filter label={t.marketCategories} options={categoryOptions} value={currentCategory} onValueChange={setCategory} scrollComponent={filterScrollComponent} bleed={8}/>:null,
-  [showFilter,t.marketCategories,categoryOptions,currentCategory,setCategory,filterScrollComponent]);
- const header=<ScreenHeader title={title??t.assets} testID={id('header')} headingId={headingId} action={onClose?<HeaderClose onClose={onClose} label={t.close} testID={id('close')}/>:undefined}/>;
+ const categoryOptions=useMemo(()=>showFilter?[{value:'',label:resolveMessage(t.assetsAll, en.assetsAll)},...categories.map(entry=>({value:entry.id,label:entry.label}))]:[],[categories,showFilter,resolveMessage(t.assetsAll, en.assetsAll)]);
+ const categoryControl=useMemo(()=>showFilter?<Filter label={resolveMessage(t.marketCategories, en.marketCategories)} options={categoryOptions} value={currentCategory} onValueChange={setCategory} scrollComponent={filterScrollComponent} bleed={8}/>:null,
+  [showFilter,resolveMessage(t.marketCategories, en.marketCategories),categoryOptions,currentCategory,setCategory,filterScrollComponent]);
+ const header=<ScreenHeader title={title??resolveMessage(t.assets, en.assets)} testID={id('header')} headingId={headingId} action={onClose?<HeaderClose onClose={onClose} label={resolveMessage(t.close, en.close)} testID={id('close')}/>:undefined}/>;
  const sectionHeader=(entry:AssetCategory,remaining:number|null)=>{
   const countdown=remaining!=null?formatCountdown(remaining,locale):null;
-  const status=countdown?{label:`${t.opensIn} ${countdown.visible}`,spoken:`${t.opensIn} ${countdown.spoken}`,color:colors.muted,fill:fills.well}:entry.status?{label:entry.status.label,spoken:entry.status.label,color:toneColor[entry.status.tone??'positive'],fill:`${toneColor[entry.status.tone??'positive']}26`}:null;
+  const status=countdown?{label:`${resolveMessage(t.opensIn, en.opensIn)} ${countdown.visible}`,spoken:`${resolveMessage(t.opensIn, en.opensIn)} ${countdown.spoken}`,color:colors.muted,fill:fills.well}:entry.status?{label:entry.status.label,spoken:entry.status.label,color:toneColor[entry.status.tone??'positive'],fill:`${toneColor[entry.status.tone??'positive']}26`}:null;
   // Align the heading and badge with the leading icon and trailing signal disc.
   return <View testID={id(`section-${entry.id}-header`)} style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:12,minHeight:32,paddingHorizontal:8}}>
      <Text accessibilityRole='header' accessibilityLabel={status?`${entry.label}, ${status.spoken}`:undefined} style={{flexShrink:1,fontSize:14,lineHeight:20,fontWeight:'500',color:colors.muted}}>{entry.label}</Text>
-     {status?<View {...hidden} testID={id(`status-${entry.id}`)} style={{borderRadius:9999,paddingVertical:2,paddingHorizontal:10,backgroundColor:status.fill}}>{countdown&&remaining!=null?<NumberFlow value={Math.ceil(remaining/1000)} formattedValue={countdown.visible} animateFormatted duration={paused?0:undefined} prefix={`${t.opensIn} `} testID={id(`countdown-${entry.id}`)} tone='muted' maxFontSizeMultiplier={1.4} style={{fontSize:12,lineHeight:16,fontWeight:'600',letterSpacing:0.25}}/>:<Text maxFontSizeMultiplier={1.4} style={{fontSize:12,lineHeight:16,fontWeight:'600',letterSpacing:1,fontVariant:['tabular-nums'],color:status.color}}>{status.label}</Text>}</View>:null}
+     {status?<View {...hidden} testID={id(`status-${entry.id}`)} style={{borderRadius:9999,paddingVertical:2,paddingHorizontal:10,backgroundColor:status.fill}}>{countdown&&remaining!=null?<NumberFlow value={Math.ceil(remaining/1000)} formattedValue={countdown.visible} animateFormatted duration={paused?0:undefined} prefix={`${resolveMessage(t.opensIn, en.opensIn)} `} testID={id(`countdown-${entry.id}`)} tone='muted' maxFontSizeMultiplier={1.4} style={{fontSize:12,lineHeight:16,fontWeight:'600',letterSpacing:0.25}}/>:<Text maxFontSizeMultiplier={1.4} style={{fontSize:12,lineHeight:16,fontWeight:'600',letterSpacing:1,fontVariant:['tabular-nums'],color:status.color}}>{status.label}</Text>}</View>:null}
     </View>;
  };
  function chooseFirstMatch(){
@@ -310,9 +311,9 @@ export function AssetsBlock({title,onClose,assets,categories,onSelect,selectedId
   }
  }
  const controls=<>
-  <SearchInput testID={id('search')} accessibilityLabel={t.searchMarkets} placeholder={`${t.searchMarkets}…`} value={currentQuery} onChangeText={editQuery} onClear={clearable?()=>editQuery(''):undefined} autoFocus={autoFocusSearch} returnKeyType='search' onSubmitEditing={enterChoosesFirst?chooseFirstMatch:undefined} autoCapitalize='none' autoCorrect={false} spellCheck={false}/>
+  <SearchInput testID={id('search')} accessibilityLabel={resolveMessage(t.searchMarkets, en.searchMarkets)} placeholder={`${resolveMessage(t.searchMarkets, en.searchMarkets)}…`} value={currentQuery} onChangeText={editQuery} onClear={clearable?()=>editQuery(''):undefined} autoFocus={autoFocusSearch} returnKeyType='search' onSubmitEditing={enterChoosesFirst?chooseFirstMatch:undefined} autoCapitalize='none' autoCorrect={false} spellCheck={false}/>
   {categoryControl}
-  <SegmentedControl hideLabel testID={id('view')} label={t.assetsView} options={viewOptions} value={currentView} onValueChange={next=>setView(next as AssetsView)}/>
+  <SegmentedControl hideLabel testID={id('view')} label={resolveMessage(t.assetsView, en.assetsView)} options={viewOptions} value={currentView} onValueChange={next=>setView(next as AssetsView)}/>
  </>;
  const emptyContent=<View style={{gap:16,alignItems:'center'}}>
    <Text testID={id('empty')} accessibilityLiveRegion='polite' style={{alignSelf:'stretch',paddingVertical:32,textAlign:'center',fontSize:14,lineHeight:20,color:colors.muted}}>{empty}</Text>

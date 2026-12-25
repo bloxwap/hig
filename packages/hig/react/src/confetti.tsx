@@ -1,6 +1,6 @@
 "use client";
 import React,{useEffect,useRef,useState} from 'react';
-import {nativeDisplayP3,nativeSrgb} from '@bloxwap/hig/tokens';
+import {nativeDisplayP3,nativeSrgb} from '@bloxwap/hig/tokens/native-colors';
 import {CONFETTI_FIRST_TICK,CONFETTI_TICKS_PER_SECOND,confettiBursts,confettiDefaults,confettiFlight,confettiOpacity,confettiSkipped,confettiStarPoints,confettiTravel,createConfettiBurst,type ConfettiBurst,type ConfettiFlight,type ConfettiOptions,type ConfettiParticle} from '@bloxwap/hig/contracts/confetti';
 import {useReducedMotion} from './provider.js';
 export {mirrorConfetti,type ConfettiOptions,type ConfettiShape} from '@bloxwap/hig/contracts/confetti';

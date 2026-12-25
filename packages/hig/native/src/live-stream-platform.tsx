@@ -5,7 +5,7 @@ import Svg,{Path} from 'react-native-svg';
 import {Text} from './surface.js';
 import {useColors} from './provider.js';
 import {AvatarFrame} from './avatar-frame.js';
-import {Badge} from './status.js';
+import {Badge} from './badge.js';
 const known=(message:LiveStreamChatMessage)=>!!message.platform&&Object.hasOwn(platformColors,message.platform);
 /** The sender's photo with the platform's symbol on its bottom trailing corner when the host names the platform. */
 export function ChatAvatar({message}:{message:LiveStreamChatMessage}){

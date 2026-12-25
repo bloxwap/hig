@@ -109,9 +109,10 @@ export function toastSwipeDirections(position:ToastPosition):ToastSwipeDirection
 /** One notice in the store. `key` never changes and is never reused; `revision` counts in-place replacements. A `pinned` notice is not in the stack: it holds, or waits for, the pin. */
 export interface ToastEntry<T> {key:number;id:ToastId;revision:number;duration?:number;pinned?:boolean;leaving:boolean;value:T}
 function cap<T>(l:readonly ToastEntry<T>[],m:number,a?:ToastEntry<T>):readonly ToastEntry<T>[]{
+ const limit=Number.isNaN(m)?TOAST_QUEUE_LIMIT:Math.max(0,Math.floor(m));
  const n=l.length,z=a?-1:n-1;let v=a?1:0,t=0;
  for(let i=0;i<n;i++)if(!l[i]!.leaving){v++;if(i!==z&&l[i]!.duration!==Infinity)t++;}
- const r=v-m;if(r<=0)return a?[...l,a]:l;
+ const r=v-limit;if(r<=0)return a?[...l,a]:l;
  let d=r<t?(t=r,0):r-t,k=0;const o=new Array<ToastEntry<T>>(n+(a?1:0)-(r<v?r:v));
  for(let i=0;i<n;i++)if(l[i]!.leaving||!(i!==z&&l[i]!.duration!==Infinity?t&&(t--,1):d&&(d--,1)))o[k++]=l[i]!;
  if(a&&!d)o[k]=a;

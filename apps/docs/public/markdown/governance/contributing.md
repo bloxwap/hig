@@ -26,7 +26,7 @@ Every HIG pull request must:
 3. **Cover behaviour on both renderers**, or record the platform decision and its supported alternative. Include accessible names, roles and states, keyboard and focus, native back, large text and RTL, and muted operation (sound and haptics off) without losing essential feedback.
 4. **Label evidence precisely**: automated, browser, iOS Simulator, Android emulator or physical device. A mock, simulator or emulator never proves physical sound, haptics, VoiceOver or display output.
 5. **List the checks that were not run**, upstream gaps, rollout and rollback. Breaking changes follow the release chapter.
-6. **Pass the scoped anti-drift check** (`node scripts/drift.mjs`, run by `npm run quality` and tests). New exceptions follow the exception policy below.
+6. **Pass the scoped anti-drift check** (`node scripts/drift.mjs`, run by `bun run quality` and tests). New exceptions follow the exception policy below.
 
 A maintainer reviews against the same list. A PR that only updates screenshots or baselines must say why the visual change is intended.
 
@@ -50,8 +50,8 @@ A component or block enters the catalog only when all of the following hold:
 
 | Platform | Supported (tested in CI or recorded evidence) | Notes |
 | --- | --- | --- |
-| React DOM | React 19.2; Vite, SSR and Next 16.4 (webpack) packed consumers; Chromium, Firefox and WebKit | Other bundler or Next versions need checks in the host |
-| React Native | RN 0.81.5 with Expo 54 and React 19.1.0; RN 0.83.10 with Expo 55 and React 19.2.0 (#68); Metro; packed Android/iOS exports in CI for both; iOS Simulator (iOS 26.5) and Android emulator (API 35) gallery runs for both | RN 0.82 and 0.84+ are not supported. On RN 0.83 Android a per-app RTL locale does not reach `I18nManager.isRTL`, so RTL hosts pass `direction={localeDirection(getLocales()[0])}` ([localization](https://bloxwap.github.io/hig/docs/guides/foundations/localization/#native-direction-from-the-host-locale), #86). Physical devices are pending (#55) |
+| React DOM | React 19.3 (peer `^19.1.0`); Vite, SSR and Next 16.5 (webpack) packed consumers; Chromium, Firefox and WebKit | Other bundler or Next versions need checks in the host |
+| React Native | RN 0.81.5 with Expo 54 and React 19.1.0; RN 0.83.10 with Expo 55 and React 19.2.0 (#68); RN 0.88.1 with Expo 58 and React 19.3.0; Metro; packed Android/iOS exports for all three; iOS Simulator (iOS 26.5) and Android emulator (API 35) gallery runs for RN 0.81 and 0.83 | `peerDependencies` declare `react-native` `^0.81.5 \|\| ^0.83.10 \|\| ^0.88.0`. RN 0.88 is verified by packed TypeScript and Android/iOS Metro consumers; simulator/emulator interaction checks cover RN 0.81 and 0.83. On RN 0.83 Android a per-app RTL locale does not reach `I18nManager.isRTL`, so RTL hosts pass `direction={localeDirection(getLocales()[0])}` ([localization](https://bloxwap.github.io/hig/docs/guides/foundations/localization/#native-direction-from-the-host-locale), #86). Physical devices are pending (#55) |
 | Tokens only | Plain CSS, Tailwind through host config, typed tokens | No React, RN or audio peers |
 | Feedback | Web: `@bloxwap/sfx` and `@bloxwap/haptic`. Native: Expo audio and haptics adapters | Essential outcomes must never depend on sound or haptics |
 
@@ -80,4 +80,4 @@ Intentional density differences, such as compact Pro versus the comfortable touc
 | `copied-primitive-css` | A bare `.hig-*` selector sets the primitive's paint or geometry (background, border, radius or min-height). Contextual layout overrides are allowed |
 | `copied-font-binary` | A `.ttf`, `.otf` or `.woff*` file is committed outside a canonical font owner |
 
-Generation drift (stale tokens, brand or glossary outputs) is checked separately by `scripts/check-drift.mjs` in `npm run lint`.
+Generation drift (stale tokens, brand or glossary outputs) is checked separately by `scripts/check-drift.mjs` in `bun run lint`.

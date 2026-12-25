@@ -117,6 +117,13 @@ function createMockWebGL2(overrides:Record<string,unknown>={}){
 }
 
 let frames:FrameRequestCallback[]=[];
+const restore:(()=>void)[]=[];
+function setProp(target:object,key:PropertyKey,value:unknown){
+ const had=Object.prototype.hasOwnProperty.call(target,key);
+ const desc=Object.getOwnPropertyDescriptor(target,key);
+ Object.defineProperty(target,key,{configurable:true,writable:true,value});
+ restore.push(()=>{if(had&&desc)Object.defineProperty(target,key,desc);else delete (target as Record<PropertyKey,unknown>)[key];});
+}
 const stepFrame=(now:number)=>act(()=>{
  const pending=frames;
  frames=[];
@@ -132,6 +139,7 @@ beforeEach(()=>{
 
 afterEach(()=>{
  cleanup();
+ for(const undo of restore.splice(0).reverse())undo();
  vi.useRealTimers();
  vi.restoreAllMocks();
  vi.unstubAllGlobals();
@@ -284,19 +292,14 @@ describe('altimeter-burst coverage',()=>{
   expect(()=>clearNoop()).not.toThrow();
   expect(layer.childElementCount).toBe(0);
 
-  const original=HTMLElement.prototype.animate;
-  HTMLElement.prototype.animate=function(){
+  setProp(HTMLElement.prototype,'animate',function(){
    return {cancel:vi.fn(),finished:new Promise(()=>{})} as unknown as Animation;
-  };
-  try{
-   const clear=burstAtPill(pill,layer,'lime','up',{width:110,height:36,x:200,y:150});
-   const burst=layer.querySelector<HTMLElement>('[data-hig-altimeter-burst]')!;
-   expect(burst.style.left).toBe('200px');
-   expect(burst.style.top).toBe('150px');
-   clear();
-  }finally{
-   HTMLElement.prototype.animate=original;
-  }
+  });
+  const clear=burstAtPill(pill,layer,'lime','up',{width:110,height:36,x:200,y:150});
+  const burst=layer.querySelector<HTMLElement>('[data-hig-altimeter-burst]')!;
+  expect(burst.style.left).toBe('200px');
+  expect(burst.style.top).toBe('150px');
+  clear();
  });
 });
 
@@ -358,7 +361,7 @@ describe('outcome-chart coverage',()=>{
    disconnect=vi.fn();
   });
 
-  Object.defineProperty(window,'devicePixelRatio',{value:0,configurable:true});
+  setProp(window,'devicePixelRatio',0);
 
   const initial:Outcome[]=[
    {id:'a',label:'A',price:0.4},
@@ -466,8 +469,10 @@ describe('altimeter-chart coverage',()=>{
  it('covers P3 with primaryColor, stale feed states, fallback 2D contexts, fonts rejection, getComputedStyle fallback, NaN pill, and upward DEGEN with pill size',async()=>{
   vi.useFakeTimers({toFake:['setTimeout','clearTimeout','Date']});
   vi.stubGlobal('CSS',{supports:()=>true});
-  Object.defineProperty(window,'devicePixelRatio',{value:0,configurable:true});
-  Object.defineProperty(document,'fonts',{value:{ready:Promise.reject(new Error('fonts failed'))},configurable:true});
+  setProp(window,'devicePixelRatio',0);
+  const rejectedFonts=Promise.reject(new Error('fonts failed'));
+  rejectedFonts.catch(()=>{});
+  setProp(document,'fonts',{ready:rejectedFonts});
   vi.stubGlobal('getComputedStyle',undefined);
 
   // First 2D context call with display-p3 throws, fallback 2D succeeds.
@@ -521,63 +526,58 @@ describe('altimeter-chart coverage',()=>{
   vi.spyOn(HTMLCanvasElement.prototype,'getContext').mockImplementation((type:string)=>type==='2d'?(ctx as never):null);
   vi.spyOn(HTMLElement.prototype,'offsetWidth','get').mockReturnValue(110);
   vi.spyOn(HTMLElement.prototype,'offsetHeight','get').mockReturnValue(36);
-  const originalAnimate=HTMLElement.prototype.animate;
-  HTMLElement.prototype.animate=function(){
+  setProp(HTMLElement.prototype,'animate',function(){
    return {cancel:vi.fn(),finished:new Promise(()=>{})} as unknown as Animation;
-  };
-  try{
-   const onTargetCross=vi.fn();
-   const targets=[{id:'tp',price:100.01,label:'Take profit'}];
-   const view=(price:number,list=targets)=>(
-    <HIGProvider>
-     <AltimeterChart summary='DEGEN up' price={price} targets={list} degen onTargetCross={onTargetCross}/>
-    </HIGProvider>
-   );
-   const {rerender,unmount}=render(view(100));
-   stepFrame(1000);
-   rerender(view(100.02));
-   stepFrame(1400);
-   stepFrame(1700);
-   expect(onTargetCross).toHaveBeenCalledWith(expect.objectContaining({id:'tp'}),'up');
-   unmount();
+  });
+  const onTargetCross=vi.fn();
+  const targets=[{id:'tp',price:100.01,label:'Take profit'}];
+  const view=(price:number,list=targets)=>(
+   <HIGProvider>
+    <AltimeterChart summary='DEGEN up' price={price} targets={list} degen onTargetCross={onTargetCross}/>
+   </HIGProvider>
+  );
+  const {rerender,unmount}=render(view(100));
+  stepFrame(1000);
+  rerender(view(100.02));
+  stepFrame(1400);
+  stepFrame(1700);
+  expect(onTargetCross).toHaveBeenCalledWith(expect.objectContaining({id:'tp'}),'up');
+  unmount();
 
-   // Trigger a frame inside a sibling useLayoutEffect when targets shrink to [] so targetRows no longer has the old id.
-   function StepDuringLayout({fire}:{fire:boolean}){
-    useLayoutEffect(()=>{
-     if(fire){
-      const pending=frames;
-      frames=[];
-      for(const cb of pending)cb(1500);
-     }
-    },[fire]);
-    return null;
-   }
-   const race=render(
-    <HIGProvider>
-     <AltimeterChart summary='Race' price={100} targets={[{id:'gone',price:100.01,label:'Gone'}]}/>
-     <StepDuringLayout fire={false}/>
-    </HIGProvider>,
-   );
-   stepFrame(1000);
-   // Start a price tween so `display` is still moving at t=1500 (`positions !== appliedPositions`).
-   race.rerender(
-    <HIGProvider>
-     <AltimeterChart summary='Race' price={100.02} targets={[{id:'gone',price:100.01,label:'Gone'}]}/>
-     <StepDuringLayout fire={false}/>
-    </HIGProvider>,
-   );
-   stepFrame(1400);
-   // Remove target: commit detaches ref `gone` before AltimeterChart's useEffect updates `settings.current.levels`.
-   race.rerender(
-    <HIGProvider>
-     <AltimeterChart summary='Race' price={100.02} targets={[]}/>
-     <StepDuringLayout fire={true}/>
-    </HIGProvider>,
-   );
-   race.unmount();
-  }finally{
-   HTMLElement.prototype.animate=originalAnimate;
+  // Trigger a frame inside a sibling useLayoutEffect when targets shrink to [] so targetRows no longer has the old id.
+  function StepDuringLayout({fire}:{fire:boolean}){
+   useLayoutEffect(()=>{
+    if(fire){
+     const pending=frames;
+     frames=[];
+     for(const cb of pending)cb(1500);
+    }
+   },[fire]);
+   return null;
   }
+  const race=render(
+   <HIGProvider>
+    <AltimeterChart summary='Race' price={100} targets={[{id:'gone',price:100.01,label:'Gone'}]}/>
+    <StepDuringLayout fire={false}/>
+   </HIGProvider>,
+  );
+  stepFrame(1000);
+  // Start a price tween so `display` is still moving at t=1500 (`positions !== appliedPositions`).
+  race.rerender(
+   <HIGProvider>
+    <AltimeterChart summary='Race' price={100.02} targets={[{id:'gone',price:100.01,label:'Gone'}]}/>
+    <StepDuringLayout fire={false}/>
+   </HIGProvider>,
+  );
+  stepFrame(1400);
+  // Remove target: commit detaches ref `gone` before AltimeterChart's useEffect updates `settings.current.levels`.
+  race.rerender(
+   <HIGProvider>
+    <AltimeterChart summary='Race' price={100.02} targets={[]}/>
+    <StepDuringLayout fire={true}/>
+   </HIGProvider>,
+  );
+  race.unmount();
  });
 
  it('covers full GPU layered ladder lifecycle, skipLadder, blur weight transitions, toggle off/on, and ladderContext failure',()=>{

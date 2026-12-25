@@ -142,6 +142,19 @@ describe('plus-grid Path2D caching coverage',()=>{
 
   drawPlusGrid(ctx,250,120,-25,'#222',[20,75]);
   expect(strokes[6]).not.toBe(strokes[5]);
+
+  // Non-finite or non-positive dimensions/phase early-return without hanging or mutating canvas state.
+  const countBefore=strokes.length;
+  for(const [w,h,p] of [[Number.POSITIVE_INFINITY,100,0],[200,Number.POSITIVE_INFINITY,0],[200,100,Number.NEGATIVE_INFINITY],[0,100,0],[200,-10,0]] as const){
+   drawPlusGrid(ctx,w,h,p,'#222');
+  }
+  expect(strokes).toHaveLength(countBefore);
+
+  // Huge negative finite phase wraps safely even in the non-Path2D fallback.
+  vi.stubGlobal('Path2D',undefined);
+  const fallbackCtx={lineCap:'',strokeStyle:'',lineWidth:0,beginPath:vi.fn(),moveTo:vi.fn(),lineTo:vi.fn(),stroke:vi.fn()} as unknown as CanvasRenderingContext2D;
+  drawPlusGrid(fallbackCtx,100,100,-1e12,'#222');
+  expect(fallbackCtx.stroke).toHaveBeenCalledTimes(1);
  });
 });
 
@@ -244,6 +257,11 @@ describe('bitcoin-price coverage',()=>{
   sockets[0].onmessage?.({data:JSON.stringify({channel:'bbo',data:{}})});
   sockets[0].onmessage?.({data:JSON.stringify({channel:'bbo',data:{bbo:[null,{px:'0'},{px:'-5'}]}})});
   expect(prices).toEqual([]);
+
+  // Extreme finite bid/ask pair computes midpoint without overflowing to Infinity.
+  sockets[0].onmessage?.({data:JSON.stringify({channel:'bbo',data:{bbo:[{px:'1e308'},{px:'1e308'}]}})});
+  expect(prices).toEqual([1e308]);
+  prices.length=0;
 
   // 30s silence closes socket; closing triggers onStale and reconnect after 1s.
   vi.advanceTimersByTime(30_000);
@@ -516,6 +534,12 @@ describe('champions-league coverage',()=>{
   sockets[0].onmessage?.({data:JSON.stringify({channel:'l2Book',data:{coin:'#10',levels:[[{px:'0.5'}],[{px:'Infinity'}]]}})});
   await vi.advanceTimersByTimeAsync(600);
   expect(snapshots).toHaveLength(1);
+
+  // Extreme finite bid/ask midpoint does not overflow to Infinity.
+  sockets[0].onmessage?.({data:JSON.stringify({channel:'l2Book',data:{coin:'#10',levels:[[{px:'1e308'}],[{px:'1e308'}]]}})});
+  await vi.advanceTimersByTimeAsync(600);
+  expect(snapshots).toHaveLength(2);
+  expect(snapshots[1].find(o=>o.id==='#10')?.price).toBe(1e308);
   stop();
  });
 });

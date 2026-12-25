@@ -1,4 +1,3 @@
-import { createSearchAPI } from 'fumadocs-core/search/server';
 import { source } from '@/lib/source';
 import catalog from '@/src/content.json';
 import groups from '@/src/component-groups.json';
@@ -18,21 +17,21 @@ const aliases: Record<string, string> = {
   'components/assets-block': 'holdings portfolio balances',
 };
 
-export const { staticGET: GET } = createSearchAPI('simple', {
-  language: 'english',
-  sort: { enabled: false },
-  indexes: () => source.getPages().map(page => {
+export function GET() {
+  const entries = source.getPages().map(page => {
     const route = page.slugs.join('/');
     const family = families.get(route);
     const title = page.data.title;
     const slugWords = (page.slugs.at(-1) ?? '').replaceAll('-', ' ');
     const overview = groups.find(group => route === `guides/components/${group.family}`);
-    return {
+    const keywords = [slugWords, aliases[route], overview?.description, page.data.description].filter(Boolean).join(' ');
+    const entry: { title: string; url: string; breadcrumbs?: string[]; keywords?: string } = {
       title,
       url: page.url,
-      breadcrumbs: family ? [familyTitles.get(family) ?? family] : undefined,
-      keywords: [slugWords, aliases[route], overview?.description, page.data.description].filter(Boolean).join(' '),
-      content: '',
     };
-  }),
-});
+    if (family) entry.breadcrumbs = [familyTitles.get(family) ?? family];
+    if (keywords) entry.keywords = keywords;
+    return entry;
+  });
+  return Response.json(entries);
+}

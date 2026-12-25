@@ -1,16 +1,14 @@
 'use client';
 import {useEffect,useState} from 'react';
 import {Button} from '@bloxwap/hig/react/button';
-import type {FeedbackPreferences} from '@bloxwap/hig/feedback';
-import {configurationCode} from './configuration-code.mjs';
 import type {Entry,ExampleSource} from './example-code';
-export function ExampleCode({platform,density,state,preferences,source}:{
- entry:Entry;platform:'react'|'native';density:string;state:string;preferences?:FeedbackPreferences;source:ExampleSource;
+export function ExampleCode({platform,density,state,source}:{
+ entry:Entry;platform:'react'|'native';density:string;state:string;source:ExampleSource;
 }){
  const snippet=(source[platform][state]??source[platform].default).replace('density="comfortable"',`density="${platform==='native'?'comfortable':density}"`);
- return <Code code={preferences?configurationCode(snippet,platform,preferences):snippet}/>;
+ return <Code code={snippet}/>;
 }
-export function Code({code}:{code:string}){
+function Code({code}:{code:string}){
  const [status,setStatus]=useState('');
  useEffect(()=>{
   setStatus('');

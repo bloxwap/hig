@@ -3,7 +3,8 @@ import type {FeedbackSink,FeedbackIntent} from '@bloxwap/hig/contracts/feedback'
 import React,{useCallback,createContext,useContext,useEffect,useMemo,useState,useRef,useId} from 'react';
 import {defaultEnvironment,numberLocale,presentNumberFormat,type Environment,type NumberFormatPresentation} from '@bloxwap/hig/contracts/environment';
 import {defaultMessages,resolveMessages,type HIGMessages} from '@bloxwap/hig/contracts/messages';
-import {nativeSrgb,primaryButtonInk,resolvePrimaryColor} from '@bloxwap/hig/tokens';
+import {nativeSrgb} from '@bloxwap/hig/tokens/native-colors';
+import {primaryButtonInk,resolvePrimaryColor} from '@bloxwap/hig/tokens/theme';
 export type {HIGMessages} from '@bloxwap/hig/contracts/messages';
 export type {NumberFormatPresentation} from '@bloxwap/hig/contracts/environment';
 /** The kind of pressable HIG control a press decoration is drawn in: `button` (Button, the block action buttons and a ListGroup heading action), `icon-button` (IconButton and the SearchInput clear button), `row` (a pressable ListRow, AssetBalanceRow, the WalletAddress copy button or a block row), `switch` (Switch, a switch ListRow and the setting switch rows), `segment` (each SegmentedControl segment) and `back` (the block header's Back, Close and address controls). */
@@ -19,29 +20,29 @@ export interface HIGContext extends Environment { onAccepted?: (id:string)=>void
 /** Host colours for the market-direction roles. An omitted, empty or non-string role keeps `buy`/`sell`. */
 export interface HIGMarketColors {up?:string;down?:string}
 export interface HIGProviderProps extends Partial<Omit<HIGContext,'messages'>> { /** Translations for HIG's built-in strings; omitted keys fall back to the enclosing provider, then English. */ messages?:Partial<HIGMessages> }
-const MessagesContext=createContext<Readonly<Partial<HIGMessages>>>({});
-const LocaleContext=createContext(defaultEnvironment.locale);
+const MessagesContext=/* @__PURE__ */ createContext<Readonly<Partial<HIGMessages>>>({});
+const LocaleContext=/* @__PURE__ */ createContext(defaultEnvironment.locale);
 export function useLocale(){return useContext(LocaleContext);}
-const NumberLocaleContext=createContext(defaultEnvironment.locale);
-const NumberFormatContext=createContext<NumberFormatPresentation|undefined>(undefined);
+const NumberLocaleContext=/* @__PURE__ */ createContext(defaultEnvironment.locale);
+const NumberFormatContext=/* @__PURE__ */ createContext<NumberFormatPresentation|undefined>(undefined);
 const defaultReadout:{locale:string;numberFormat?:NumberFormatPresentation;staleLabel?:string}={locale:defaultEnvironment.locale};
-const ReadoutContext=createContext(defaultReadout);
-const PlainReadoutContext=createContext(defaultReadout);
+const ReadoutContext=/* @__PURE__ */ createContext(defaultReadout);
+const PlainReadoutContext=/* @__PURE__ */ createContext(defaultReadout);
 export function useReadoutFormat(currency=true){return useContext(currency?ReadoutContext:PlainReadoutContext);}
-const ReducedMotionContext=createContext(defaultEnvironment.reducedMotion);
+const ReducedMotionContext=/* @__PURE__ */ createContext(defaultEnvironment.reducedMotion);
 export function useReducedMotion(){return useContext(ReducedMotionContext);}
-const DirectionContext=createContext<Environment['direction']>(defaultEnvironment.direction);
+const DirectionContext=/* @__PURE__ */ createContext<Environment['direction']>(defaultEnvironment.direction);
 export function useLayoutDirection(){return useContext(DirectionContext);}
-const BusyLabelContext=createContext<string|undefined>(undefined);
+const BusyLabelContext=/* @__PURE__ */ createContext<string|undefined>(undefined);
 export function useBusyLabel(){return useContext(BusyLabelContext);}
-const ButtonContext=createContext<Pick<HIGContext,'density'|'onAccepted'|'feedback'>&{drawPress?:DrawPressLayer;busy?:string}>({density:defaultEnvironment.density});
+const ButtonContext=/* @__PURE__ */ createContext<Pick<HIGContext,'density'|'onAccepted'|'feedback'>&{drawPress?:DrawPressLayer;busy?:string}>({density:defaultEnvironment.density});
 export function useButtonEnvironment(){return useContext(ButtonContext);}
-const FeedbackContext=createContext<FeedbackSink|undefined>(undefined);
-const DecorationContext=createContext<DrawPressLayer|undefined>(undefined);
-const ThemeContext=createContext<{style?:React.CSSProperties;colors?:Readonly<Record<keyof typeof nativeSrgb,string>>}>({});
-const Context=createContext<HIGContext&{drawPress?:DrawPressLayer;provided?:boolean}>({...defaultEnvironment,messages:{}});
+const FeedbackContext=/* @__PURE__ */ createContext<FeedbackSink|undefined>(undefined);
+const DecorationContext=/* @__PURE__ */ createContext<DrawPressLayer|undefined>(undefined);
+const ThemeContext=/* @__PURE__ */ createContext<{style?:React.CSSProperties;colors?:Readonly<Record<keyof typeof nativeSrgb,string>>}>({});
+const Context=/* @__PURE__ */ createContext<HIGContext&{drawPress?:DrawPressLayer;provided?:boolean}>({...defaultEnvironment,messages:{}});
 const marketColor=(value:unknown)=>typeof value==='string'&&value!==''?value:undefined;
-const motionReaders=new Set<(reduced:boolean)=>void>();
+const motionReaders=/* @__PURE__ */ new Set<(reduced:boolean)=>void>();
 let motionQuery:MediaQueryList|undefined;
 function notifyMotionReaders(){
  for(const reader of motionReaders)reader(motionQuery!.matches);
@@ -161,6 +162,8 @@ export function useThemeStyle():React.CSSProperties|undefined {return useContext
 /** Resolved sRGB roles for canvas and host-drawn content. CSS retains the default wide-gamut palette. */
 export function useColors():Readonly<Record<keyof typeof nativeSrgb,string>> {return useContext(ThemeContext).colors??nativeSrgb;}
 export function useMessageOverrides(){return useContext(MessagesContext);}
+/** Reads one translated string with an explicit English fallback so internal components avoid bundling `defaultMessages`. */
+export function resolveMessage<T>(override:T|undefined,fallback:T):T{return override??fallback;}
 const fullMessages=/* @__PURE__ */ new WeakMap<Readonly<Partial<HIGMessages>>,HIGMessages>();
 /** Complete built-in copy for the nearest HIGProvider: host translations over the English defaults. */
 export function useMessages():HIGMessages{const o=useMessageOverrides();let m=fullMessages.get(o);if(!m){m=Object.keys(o).length?{...defaultMessages,...o}:defaultMessages;fullMessages.set(o,m);}return m;}

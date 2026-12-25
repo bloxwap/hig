@@ -1,6 +1,6 @@
 import React from 'react';
 import {Platform,Pressable,Switch as RNSwitch,View} from 'react-native';
-import {nativeMetrics as tokens} from '@bloxwap/hig/tokens';
+import {nativeMetrics as tokens} from '@bloxwap/hig/tokens/native-metrics';
 import {Text} from './surface.js';
 import {useColors,useControllable,useFills,useRowEnvironment} from './provider.js';
 import type {CheckedProps} from './selection-types.js';

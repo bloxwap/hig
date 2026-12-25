@@ -18,9 +18,15 @@ function digitsFor(formatter:Intl.NumberFormat){
  const digits=glyphs.every((glyph,index)=>glyph===asciiDigits[index])?asciiDigits:glyphs;
  keptSystemDigits.set(key,digits);return digits;
 }
-export function flatKey(v:unknown):string{
- if(!v||typeof v!=='object')return v===undefined?'':(typeof v)[0]+v;
- let s='{';for(const k in v as Record<string,unknown>){const x=(v as Record<string,unknown>)[k];if(x!==undefined)s+=`${k}\x01${flatKey(x)}\x02`;}return s;
+export function flatKey(v:unknown,seen?:WeakSet<object>,budget={left:256}):string{
+ if(!v||typeof v!=='object')return v===undefined?'':(typeof v)[0]+String(v);
+ if(seen?.has(v))return '[circular]';
+ if(budget.left<=0)return '[truncated]';
+ budget.left--;
+ const next=seen??new WeakSet<object>();next.add(v);
+ let s='{';for(const k in v as Record<string,unknown>){const x=(v as Record<string,unknown>)[k];if(x!==undefined)s+=`${k}\x01${flatKey(x,next,budget)}\x02`;}
+ next.delete(v);
+ return s;
 }
 // A formatter and its ten digit glyphs depend on the locale and the options alone, and building them is most of what a new
 // value costs (two formatters and twenty calls into Intl), so each pair is built once and kept. A different `Intl.NumberFormat`
@@ -59,8 +65,10 @@ function decodeDigits(text:string,glyphs:readonly string[]){
 }
 export function animatedNumberReading(value:number|null|undefined,locale:string,options?:Intl.NumberFormatOptions){
  if(value==null||!Number.isFinite(value))return '—';
- const kept=formatFor(locale,options);
- return kept.lastReading=kept.formatter.format(kept.lastValue=value);
+ try{
+  const kept=formatFor(locale,options);
+  return kept.lastReading=kept.formatter.format(kept.lastValue=value);
+ }catch{return String(value);}
 }
 // The formatter fixes grouping, decimal separators and affixes. A different literal or digit width needs new parts.
 function matchDecimalModel(previous:AnimatedNumberModel,reading:string):AnimatedNumberModel|null{
@@ -83,12 +91,16 @@ function matchDecimalModel(previous:AnimatedNumberModel,reading:string):Animated
 }
 export function createAnimatedNumberModel(value:number|null|undefined,locale:string,options?:Intl.NumberFormatOptions,canonical?:string):AnimatedNumberModel{
  if(value==null||!Number.isFinite(value))return staticModel('—');
- const kept=formatFor(locale,options),formatter=kept.formatter,reading=canonical??formatter.format(value);
+ let kept:KeptFormat,formatter:Intl.NumberFormat,reading:string;
+ try{
+  kept=formatFor(locale,options);formatter=kept.formatter;reading=canonical??formatter.format(value);
+ }catch{return staticModel(canonical??String(value));}
  if(Number.isInteger(value)&&!Number.isSafeInteger(value))return staticModel(reading);
  if(kept.decimalModels&&(canonical===undefined||(Object.is(kept.lastValue,value)&&kept.lastReading===canonical)||formatter.format(value)===canonical)){
   for(const previous of kept.decimalModels){const matched=matchDecimalModel(previous,reading);if(matched)return matched;}
  }
- const parts=formatter.formatToParts(value);
+ let parts:Intl.NumberFormatPart[];
+ try{parts=formatter.formatToParts(value);}catch{return staticModel(reading);}
  const glyphs=glyphsFor(kept);if(!glyphs)return staticModel(reading);
  const decoded=glyphs===asciiDigits?null:new Map<number,NonNullable<ReturnType<typeof decodeDigits>>>();
  let integerCount=0,exponentCount=0,offset=0;

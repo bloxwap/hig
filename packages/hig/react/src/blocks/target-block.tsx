@@ -6,7 +6,7 @@ import {formatNumber} from '@bloxwap/hig/contracts/format';
 import * as en from '@bloxwap/hig/contracts/messages';
 import {PressDecoration,usePresentNumber,useMessageOverrides,useNumberLocale} from '../provider.js';
 import {Button} from '../button.js';
-import {SegmentedControl} from '../selection.js';
+import {SegmentedControl} from '../selection-controls.js';
 import {PresetGroup} from '../preset-group.js';
 import {NumberFlow} from '../animated-number.js';
 import {ScreenHeader} from './screen-header.js';

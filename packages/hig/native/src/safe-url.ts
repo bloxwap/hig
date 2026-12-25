@@ -1,7 +1,7 @@
 import { Linking } from 'react-native';
 
 const ALLOWED_EXTERNAL_PROTOCOLS = new Set(['https:', 'http:', 'mailto:']);
-const RELATIVE_WEB_HREF = /^(?:\/(?!\/)|#|\?)/;
+const RELATIVE_WEB_HREF = /^(?:\/(?![/\\])|#|\?)/;
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '::1', '[::1]']);
 
 function hasDisallowedCode(value: string, maxControlCode: number): boolean {

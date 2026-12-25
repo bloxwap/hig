@@ -4,7 +4,15 @@ import {afterEach,describe,expect,it,vi} from 'vitest';
 import {cleanup,fireEvent,render,screen,waitFor} from '@testing-library/react';
 import {HomeInstallCommand,PACKAGE} from '../apps/docs/components/home-install-command';
 
-afterEach(()=>{cleanup();vi.restoreAllMocks();});
+const restore:(()=>void)[]=[];
+function setProp(target:object,key:PropertyKey,value:unknown){
+ const had=Object.prototype.hasOwnProperty.call(target,key);
+ const desc=Object.getOwnPropertyDescriptor(target,key);
+ Object.defineProperty(target,key,{configurable:true,writable:true,value});
+ restore.push(()=>{if(had&&desc)Object.defineProperty(target,key,desc);else delete (target as Record<PropertyKey,unknown>)[key];});
+}
+
+afterEach(()=>{cleanup();for(const undo of restore.splice(0).reverse())undo();vi.restoreAllMocks();});
 
 describe('HomeInstallCommand',()=>{
  it('defaults to bun and switches package-manager tabs via click and keyboard',()=>{
@@ -38,7 +46,7 @@ describe('HomeInstallCommand',()=>{
 
  it('copies the active install command and announces clipboard success and failure',async()=>{
   const writeText=vi.fn().mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('denied'));
-  Object.defineProperty(navigator,'clipboard',{value:{writeText},configurable:true});
+  setProp(navigator,'clipboard',{writeText});
   render(<HomeInstallCommand/>);
   const button=screen.getByRole('button',{name:'Copy install command'});
   fireEvent.click(button);

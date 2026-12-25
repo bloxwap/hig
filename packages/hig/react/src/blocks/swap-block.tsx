@@ -4,7 +4,8 @@ import {useAsyncResult} from '../async-result.js';
 import {TriangleAlert} from '@bloxwap/icons/react/triangle-alert';
 import {CircleX} from '@bloxwap/icons/react/circle-x';
 import React,{useEffect,useMemo,useRef,useState} from 'react';
-import {PressDecoration,useControllable,useMessages,useNumberLocale} from '../provider.js';
+import {PressDecoration,useControllable,useMessageOverrides, resolveMessage,useNumberLocale} from '../provider.js';
+import * as en from '@bloxwap/hig/contracts/messages';
 import {Button,IconButton} from '../button.js';
 import {NumberFlow} from '../animated-number.js';
 import {notify} from '../notify.js';
@@ -39,7 +40,7 @@ export interface SwapDestination {
 export interface SwapDetail {label:string;value:string|number;options?:Intl.NumberFormatOptions;prefix?:string;suffix?:string;
  /** With a number `value`: host-formatted text drawn and read in place of Intl's, still moving place by place. */
  formattedValue?:string}
-/** The receive view: the host's address and its rendered QR code. HIG ships no QR encoder. */
+/** The receive view: the host's address and its rendered QR code (for example HIG's `QRCode` from `@bloxwap/hig/react/qr-code`). */
 export interface SwapReceive {address:string;qr?:React.ReactNode;/** Host clipboard adapter. When set, the whole view copies the address. */onCopy?:()=>Promise<void>|void}
 export interface SwapBlockProps {
  /** Catalog for the To side, and for the From side unless `fromTokens` is given. */
@@ -138,7 +139,7 @@ const swapUnitsOpt:Intl.NumberFormatOptions={maximumFractionDigits:8,useGrouping
  * Presentation only. The host owns tokens, balances, prices, the quote, the wallet and the transaction.
  */
 export function SwapBlock({tokens,fromTokens,fromTokensLoading,chains,hotTokenIds,from:fromProp,to:toProp,defaultFrom=null,defaultTo=null,onFromChange,onToChange,amount,onAmountChange,received,fee,fees,quoteLoading,slippage=0.005,onSlippageChange,denomination,onDenominationChange,wallet,onConnect,onDisconnect,recipient,onRecipientChange,onScanRecipient,receive,receiving,onReceivingChange,onSubmit,submitting=false,submittingLabel,onReset,destination,details,note,noteTone='muted',title,onBack,headingId,controls=true,actionIcon,lockFrom=false,lockTo=false,actionLabel,actionDisabled=false,actionStatus,actionIntent='primary',limitToBalance=false,banner,footer,oneWay:oneWayProp=false,denominationSwitch=true,keypad='auto',shortcuts=true,captureKeyboard=false,active=true,view:viewProp,onViewChange,settings,className,style}:SwapBlockProps){
- const m=useMessages();const locale=useNumberLocale();
+ const m=useMessageOverrides();const locale=useNumberLocale();
  const [from,setFrom]=useControllable<SwapToken|null>(fromProp,defaultFrom,onFromChange);const [to,setTo]=useControllable<SwapToken|null>(toProp,defaultTo,onToChange);
  const boundedUnits=(raw:string)=>{const canonical=decimal(raw,from?.decimals??100);return limitToBalance&&from?.balance!=null&&Number.isFinite(from.balance)&&from.balance>=0&&decimalCompare(canonical,from.balance)>0?decimal(from.balance,from?.decimals??100):canonical;};
  const [defaultMode,setDefaultMode]=useControllable<SwapDenomination>(denomination,'usd',onDenominationChange);
@@ -173,9 +174,9 @@ export function SwapBlock({tokens,fromTokens,fromTokensLoading,chains,hotTokenId
  // A destination or a details card stands in for the To token: one way, and ready from the From side alone.
  const fixed=!!destination||(!!details&&!to);const oneWay=oneWayProp||fixed;
  const eligible=!!from&&(!!to||fixed)&&!destination?.pending&&Number.isFinite(units)&&units>0&&!insufficient;const ready=eligible&&!actionDisabled;
- const readyText=actionLabel??(action==='swap'&&!fixed?m.swapActionSwap:action==='bridge'&&!fixed?m.swapActionBridge:m.swapActionSend);
+ const readyText=actionLabel??(action==='swap'&&!fixed?resolveMessage(m.swapActionSwap, en.swapActionSwap):action==='bridge'&&!fixed?resolveMessage(m.swapActionBridge, en.swapActionBridge):resolveMessage(m.swapActionSend, en.swapActionSend));
  // While the host's submit is in flight the amount may already be cleared: the action keeps its name rather than asking for an amount.
- const actionText=showReceive?m.swapSendFromWallet:!from||(!to&&!fixed)?m.swapChooseToken:destination?.pending?m.swapChooseDestination:submitting?submittingLabel??(actionDisabled&&actionStatus?actionStatus:readyText):units<=0?m.swapEnterAmount:insufficient?m.swapInsufficient(from.symbol):actionDisabled&&actionStatus?actionStatus:readyText;
+ const actionText=showReceive?resolveMessage(m.swapSendFromWallet, en.swapSendFromWallet):!from||(!to&&!fixed)?resolveMessage(m.swapChooseToken, en.swapChooseToken):destination?.pending?resolveMessage(m.swapChooseDestination, en.swapChooseDestination):submitting?submittingLabel??(actionDisabled&&actionStatus?actionStatus:readyText):units<=0?resolveMessage(m.swapEnterAmount, en.swapEnterAmount):insufficient?resolveMessage(m.swapInsufficient, en.swapInsufficient)(from.symbol):actionDisabled&&actionStatus?actionStatus:readyText;
  const pristine=(lockFrom||!from)&&(lockTo||!to)&&input===0;
  // Updater form: several keys can land before the next render, and each must build on the last.
  const latest=useRef(fromMode);latest.current=fromMode;const latestView=useRef(view);latestView.current=view;
@@ -194,7 +195,7 @@ export function SwapBlock({tokens,fromTokens,fromTokensLoading,chains,hotTokenId
  const flip=()=>{setFrom(to);setTo(from);};
  const submit=()=>{if(showReceive){onConnect?.();return;}onSubmit(fixed?'send':action);};
  const beginCopy=useAsyncResult(receive?.address);
- const copyAddress=()=>{const current=beginCopy();Promise.resolve().then(receive!.onCopy!).then(()=>{if(!current())return;const text=m.addressCopied;setCopied(notify(text,{severity:'success',id:'hig-swap-address',dismissName:m.dismissNotice(text,m.dismiss)})?text:'');}).catch(()=>{if(current())setCopied('');});};
+ const copyAddress=()=>{const current=beginCopy();Promise.resolve().then(receive!.onCopy!).then(()=>{if(!current())return;const text=resolveMessage(m.addressCopied, en.addressCopied);setCopied(notify(text,{severity:'success',id:'hig-swap-address',dismissName:resolveMessage(m.dismissNotice, en.dismissNotice)(text,resolveMessage(m.dismiss, en.dismiss))})?text:'');}).catch(()=>{if(current())setCopied('');});};
  useEffect(()=>{const node=root.current;if(!active||(!shortcuts&&!captureKeyboard)||!node)return;keyboardPanels.add(node);return()=>{keyboardPanels.delete(node);};},[active,shortcuts,captureKeyboard]);
  const handlers={
   k:(e:KeyboardEvent)=>{if(submitting||e.defaultPrevented||!ownsKeyboard(root.current))return;const k=e.key.toLowerCase();if(shortcuts&&(e.metaKey||e.ctrlKey)&&!e.altKey&&!e.shiftKey&&(k==='f'||k==='k')){const side=k==='f'?'from':'to';if(side==='from'?lockFrom:lockTo||fixed)return;e.preventDefault();show(side);return;}if(!captureKeyboard||e.defaultPrevented||textTarget(e.target)||latestView.current!=='main')return;const pressed=amountKey(e);if(pressed){e.preventDefault();press(pressed);}},
@@ -208,38 +209,38 @@ export function SwapBlock({tokens,fromTokens,fromTokensLoading,chains,hotTokenId
  const onPaste=(event:React.ClipboardEvent)=>{if(!captureKeyboard&&inPanel(event)&&paste(event.clipboardData.getData('text')))event.preventDefault();};
  const chainList=useMemo(()=>chains??chainsOf(tokens),[chains,tokens]);
  // The fee keeps its sentence; only a known amount moves. Loading and unknown are plain placeholders.
- const feeLine=quoteLoading||fee==null?m.swapFee(quoteLoading?'…':'—'):<SwapNumber template={m.swapFee} {...usdNumber(fee)}/>;
+ const feeLine=quoteLoading||fee==null?resolveMessage(m.swapFee, en.swapFee)(quoteLoading?'…':'—'):<SwapNumber template={resolveMessage(m.swapFee, en.swapFee)} {...usdNumber(fee)}/>;
  const fraction=entry.includes('.')?Math.min(entry.length-entry.indexOf('.')-1,fromMode==='usd'?2:8):0;
  // An account (a token with a `caption`) reads name over caption beside one disc, and offers Max only.
  const account=(side:'from'|'to',token:SwapToken,caption:string|SwapFigure,locked:boolean)=>{const b=token.balance??0;return <div className='hig-swap-selected' data-account='true'>
   <span className='hig-swap-stack' aria-hidden='true'>{token.icon?swapArt(token.icon):<span className='hig-swap-initials'>{token.symbol.slice(0,3)}</span>}</span>
   <span className='hig-swap-identity'><strong>{token.name}{!locked&&<SwapIcon name='expand' size={16}/>}</strong><span>{swapFigure(caption)}</span></span>
-  {side==='from'&&b>0&&<span className='hig-swap-meta'><SwapPill disabled={submitting} onClick={()=>typed(unitsToEntry(b,fromMode,fromPrice))}>{m.swapMax}</SwapPill></span>}
+  {side==='from'&&b>0&&<span className='hig-swap-meta'><SwapPill disabled={submitting} onClick={()=>typed(unitsToEntry(b,fromMode,fromPrice))}>{resolveMessage(m.swapMax, en.swapMax)}</SwapPill></span>}
  </div>;};
  const header=(side:'from'|'to',token:SwapToken)=>{const b=token.balance??0;return <div className='hig-swap-selected'>
   <span className='hig-swap-stack' aria-hidden='true'>{wallet?.address&&<span className='hig-swap-avatar' style={{background:addressGradient(wallet.address)}}/>}{token.chainIcon&&swapArt(token.chainIcon)}{token.icon?swapArt(token.icon):<span className='hig-swap-initials'>{token.symbol.slice(0,3)}</span>}</span>
   <span className='hig-swap-identity'>{wallet?.address&&<span>{shortAddress(wallet.address)}</span>}<span>{token.chain}</span><strong>{token.name}</strong></span>
-  {side==='from'?b>0&&<span className='hig-swap-meta'><span className='hig-swap-pills'><SwapPill disabled={submitting} onClick={()=>typed(unitsToEntry(testAmount(token),fromMode,fromPrice))}><SwapIcon name='flask' size={14}/>{m.swapTest}</SwapPill><SwapPill disabled={submitting} onClick={()=>typed(unitsToEntry(b,fromMode,fromPrice))}>{m.swapMax}</SwapPill></span><SwapNumber value={token.balance} suffix={' '+token.symbol} options={swapBalanceOpt}/></span>
-   :<span className='hig-swap-meta'><SwapPill disabled={submitting} onClick={()=>show(onSlippageChange?'slippage':'settings')}><SwapIcon name='sliders' size={14}/><SwapNumber template={m.swapSlippage} {...percentNumber(slippage)}/></SwapPill><span>{feeLine}</span></span>}
+  {side==='from'?b>0&&<span className='hig-swap-meta'><span className='hig-swap-pills'><SwapPill disabled={submitting} onClick={()=>typed(unitsToEntry(testAmount(token),fromMode,fromPrice))}><SwapIcon name='flask' size={14}/>{resolveMessage(m.swapTest, en.swapTest)}</SwapPill><SwapPill disabled={submitting} onClick={()=>typed(unitsToEntry(b,fromMode,fromPrice))}>{resolveMessage(m.swapMax, en.swapMax)}</SwapPill></span><SwapNumber value={token.balance} suffix={' '+token.symbol} options={swapBalanceOpt}/></span>
+   :<span className='hig-swap-meta'><SwapPill disabled={submitting} onClick={()=>show(onSlippageChange?'slippage':'settings')}><SwapIcon name='sliders' size={14}/><SwapNumber template={resolveMessage(m.swapSlippage, en.swapSlippage)} {...percentNumber(slippage)}/></SwapPill><span>{feeLine}</span></span>}
  </div>;};
- const receiveView=(view:SwapReceive)=>{const content=<>{view.qr&&<span className='hig-swap-qr'>{view.qr}</span>}<VerticalAddress address={view.address}/></>;return view.onCopy?<button type='button' className='hig-swap-receive' aria-label={m.copyAddress+': '+view.address} onClick={copyAddress}>{content}<PressDecoration kind='row'/></button>:<div className='hig-swap-receive'>{content}</div>;};
+ const receiveView=(view:SwapReceive)=>{const content=<>{view.qr&&<span className='hig-swap-qr'>{view.qr}</span>}<VerticalAddress address={view.address}/></>;return view.onCopy?<button type='button' className='hig-swap-receive' aria-label={resolveMessage(m.copyAddress, en.copyAddress)+': '+view.address} onClick={copyAddress}>{content}<PressDecoration kind='row'/></button>:<div className='hig-swap-receive'>{content}</div>;};
  const card=(side:'from'|'to')=>{
-  const token=side==='from'?from:to,label=side==='from'?m.swapFrom:m.swapTo,mode=side==='from'?fromMode:toMode,locked=side==='from'?lockFrom:lockTo;
+  const token=side==='from'?from:to,label=side==='from'?resolveMessage(m.swapFrom, en.swapFrom):resolveMessage(m.swapTo, en.swapTo),mode=side==='from'?fromMode:toMode,locked=side==='from'?lockFrom:lockTo;
   const cardUnits=side==='from'?units:receivedUnits,cardUsd=side==='from'?usd:receivedUsd;
   const shown=side==='from'?input:mode==='token'?receivedUnits:receivedUsd;
   return <div className='hig-swap-card' data-side={side} data-locked={locked||undefined}>
    <div className='hig-swap-slot'>
-    {!locked&&<button type='button' disabled={submitting} className='hig-swap-hit' aria-label={m.swapSelectToken(label)} onClick={()=>openPicker(side)}><PressDecoration kind='row'/></button>}
-    <div className='hig-swap-slot-content'>{token?token.caption!==undefined?account(side,token,token.caption,locked):header(side,token):<><span className='hig-swap-placeholder'>{label}…</span>{shortcuts&&hint&&!locked&&<kbd className='hig-swap-kbd'>{hint==='mac'?'⌘':m.swapControlKey} {side==='from'?'F':'K'}</kbd>}</>}</div>
+    {!locked&&<button type='button' disabled={submitting} className='hig-swap-hit' aria-label={resolveMessage(m.swapSelectToken, en.swapSelectToken)(label)} onClick={()=>openPicker(side)}><PressDecoration kind='row'/></button>}
+    <div className='hig-swap-slot-content'>{token?token.caption!==undefined?account(side,token,token.caption,locked):header(side,token):<><span className='hig-swap-placeholder'>{label}…</span>{shortcuts&&hint&&!locked&&<kbd className='hig-swap-kbd'>{hint==='mac'?'⌘':resolveMessage(m.swapControlKey, en.swapControlKey)} {side==='from'?'F':'K'}</kbd>}</>}</div>
    </div>
    {side==='from'&&showReceive&&receive?receiveView(receive):
     !(side==='to'&&showReceive)&&<div className='hig-swap-amount-area'>
      {!locked&&<button type='button' disabled={submitting} className='hig-swap-hit' tabIndex={-1} aria-hidden='true' onClick={()=>openPicker(side)}><PressDecoration kind='row'/></button>}
      <div className='hig-swap-amount-content'>
-      <div className='hig-swap-amount' data-muted={side==='to'||undefined} {...(side==='from'?{role:'textbox',tabIndex:0,'aria-label':m.swapAmount(label)}:{})}>
-       <NumberFlow value={shown} formattedValue={side==='from'&&mode==='token'?localizeDecimal(entry,locale):undefined} label={side==='to'?m.swapAmount(label):undefined} prefix={mode==='usd'?'$':''} suffix={side==='from'&&mode==='usd'&&entry.endsWith('.')?'.':''} options={{minimumFractionDigits:side==='from'?fraction:0,maximumFractionDigits:mode==='usd'?2:8,useGrouping:false}}/>
+      <div className='hig-swap-amount' data-muted={side==='to'||undefined} {...(side==='from'?{role:'textbox',tabIndex:0,'aria-label':resolveMessage(m.swapAmount, en.swapAmount)(label)}:{})}>
+       <NumberFlow value={shown} formattedValue={side==='from'&&mode==='token'?localizeDecimal(entry,locale):undefined} label={side==='to'?resolveMessage(m.swapAmount, en.swapAmount)(label):undefined} prefix={mode==='usd'?'$':''} suffix={side==='from'&&mode==='usd'&&entry.endsWith('.')?'.':''} options={{minimumFractionDigits:side==='from'?fraction:0,maximumFractionDigits:mode==='usd'?2:8,useGrouping:false}}/>
       </div>
-      {denominationSwitch&&<SwapPill disabled={submitting} aria-label={m.swapSwitchDenomination} onClick={()=>side==='from'?switchFromMode(fromMode==='usd'?'token':'usd'):applyToMode(toMode==='usd'?'token':'usd')}>
+      {denominationSwitch&&<SwapPill disabled={submitting} aria-label={resolveMessage(m.swapSwitchDenomination, en.swapSwitchDenomination)} onClick={()=>side==='from'?switchFromMode(fromMode==='usd'?'token':'usd'):applyToMode(toMode==='usd'?'token':'usd')}>
        <span aria-hidden='true' className='hig-swap-equals'>=</span>
        {mode==='token'?<NumberFlow value={cardUsd} options={swapUsdOpt}/>:<NumberFlow value={cardUnits} suffix={token?` ${token.symbol}`:''} options={swapUnitsOpt}/>}
        <SwapIcon name='flip' size={14}/>
@@ -265,14 +266,14 @@ export function SwapBlock({tokens,fromTokens,fromTokensLoading,chains,hotTokenId
   {title&&<ScreenHeader title={title} onBack={onBack} headingId={headingId}/>}
   {banner}
   {fromCard}
-  <div className='hig-swap-flip'>{oneWay?<span aria-hidden='true'><SwapIcon name='down' size={16}/></span>:<button type='button' aria-label={m.swapFlip} disabled={submitting||!from||!to} onClick={flip}><SwapIcon name='flip' size={16}/><PressDecoration kind='icon-button' disabled={submitting||!from||!to}/></button>}</div>
+  <div className='hig-swap-flip'>{oneWay?<span aria-hidden='true'><SwapIcon name='down' size={16}/></span>:<button type='button' aria-label={resolveMessage(m.swapFlip, en.swapFlip)} disabled={submitting||!from||!to} onClick={flip}><SwapIcon name='flip' size={16}/><PressDecoration kind='icon-button' disabled={submitting||!from||!to}/></button>}</div>
   {toCard}
-  {!showReceive&&(keypad==='always'||(keypad==='auto'&&touch))&&<SwapKeypad onKey={press} label={m.swapKeypad} deleteLabel={m.swapDelete}/>}
+  {!showReceive&&(keypad==='always'||(keypad==='auto'&&touch))&&<SwapKeypad onKey={press} label={resolveMessage(m.swapKeypad, en.swapKeypad)} deleteLabel={resolveMessage(m.swapDelete, en.swapDelete)}/>}
   {note&&<p className='hig-swap-note' data-tone={noteTone} role='note'>{noteTone==='muted'?note:<>{noteTone==='warning'?<TriangleAlert size={20} aria-hidden='true'/>:<CircleX size={20} aria-hidden='true'/>}<span>{note}</span></>}</p>}
   <div className='hig-swap-actions'>
-   {controls&&<IconButton disabled={submitting} className='hig-swap-settings-button' intent='secondary' label={m.swapSettings} suppressFeedback onClick={()=>show('settings')}><SwapIcon name='menu'/></IconButton>}
+   {controls&&<IconButton disabled={submitting} className='hig-swap-settings-button' intent='secondary' label={resolveMessage(m.swapSettings, en.swapSettings)} suppressFeedback onClick={()=>show('settings')}><SwapIcon name='menu'/></IconButton>}
    <Button fullWidth intent={actionIntent} busy={submitting} disabled={!showReceive&&!ready} onClick={submit}>{actionIcon}{actionText}</Button>
-   {controls&&<IconButton intent='secondary' label={m.swapReset} disabled={pristine||submitting} onClick={reset}><SwapIcon name='reset'/></IconButton>}
+   {controls&&<IconButton intent='secondary' label={resolveMessage(m.swapReset, en.swapReset)} disabled={pristine||submitting} onClick={reset}><SwapIcon name='reset'/></IconButton>}
   </div>
   {footer}
  </>:view==='from'?<SwapPicker side={view} onBack={back} tokens={fromTokens??tokens} loading={fromTokensLoading} chains={chainList} hotTokenIds={hotTokenIds} selected={from} onSelect={setFrom} wallet={wallet} onConnect={submitting?undefined:onConnect} onDisconnect={submitting?undefined:onDisconnect} receiving={isReceiving} onReceivingChange={receive?setReceiving:undefined}/>

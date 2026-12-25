@@ -8,12 +8,15 @@ const { HIGProvider } = require('../../packages/hig/native/src/provider');
 const { NumberFlow } = require('../../packages/hig/native/src/animated-number');
 const {
   createFormattedReelModel,
+  createNumberFlowRoll,
   createNumberReelModel,
   formatNumberReadout,
   formatOptionsKey,
+  numberFlowReelOffset,
   numberReelPlace,
   numberReelPlaces,
   numberTrendDirection,
+  sampleReelEasing,
   sampleReelEasingSlope,
 } = require('../../packages/hig/native/src/animated-number-model');
 const {
@@ -405,8 +408,23 @@ describe('animated-number-model coverage', () => {
     expect(sampleReelEasingSlope([], 0.5)).toBe(0);
     expect(sampleReelEasingSlope([0, 1], -0.1)).toBe(0);
     expect(sampleReelEasingSlope([0, 1], 1)).toBe(0);
+    expect(sampleReelEasingSlope([0, 1], Number.NaN)).toBe(0);
+    expect(sampleReelEasing([], 0.5)).toBe(0);
+    expect(sampleReelEasing([0, 1], Number.NaN)).toBe(0);
+    expect(numberFlowReelOffset(5, 0, 20)).toBe(0);
     expect(sampleReelEasingSlope([0, 0.25, 1], 0.25)).toBeCloseTo(0.5, 6);
     expect(sampleReelEasingSlope([0, 0.25, 1], 0.75)).toBeCloseTo(1.5, 6);
+
+    // createNumberFlowRoll settles cleanly on NaN frame timestamps or degenerate curve tables.
+    const nanRoll = createNumberFlowRoll(1, 500, [0, 0.5, 1]);
+    nanRoll.onStart(nanRoll, 0, 1000, null);
+    expect(nanRoll.onFrame(nanRoll, Number.NaN)).toBe(true);
+    expect(nanRoll.current).toBe(1);
+
+    const emptyCurveRoll = createNumberFlowRoll(1, 500, []);
+    emptyCurveRoll.onStart(emptyCurveRoll, 0, 1000, null);
+    expect(emptyCurveRoll.onFrame(emptyCurveRoll, 1100)).toBe(true);
+    expect(emptyCurveRoll.current).toBe(1);
   });
 });
 

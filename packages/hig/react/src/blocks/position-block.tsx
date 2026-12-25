@@ -1,7 +1,7 @@
 "use client";
 import React from 'react';
 import {Button} from '../button.js';
-import {Switch} from '../selection.js';
+import {Switch} from '../selection-controls.js';
 import {ListGroup,ListRow} from '../list-group.js';
 import {NumberFlow} from '../animated-number.js';
 import {figureProps,type Figure} from '../figure.js';

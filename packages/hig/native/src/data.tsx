@@ -13,10 +13,10 @@ import {Button} from './button.js';
 export type NumberTone='text'|'positive'|'negative'|'warning'|'muted'|'faint'|'up'|'down'|'action';
 /** Typography only: semantic tone owns colour and numeric glyphs remain tabular. */
 export type NumberReadoutStyle=Pick<TextStyle,'fontFamily'|'fontSize'|'fontWeight'|'lineHeight'|'letterSpacing'|'textAlign'|'textDecorationLine'|'textDecorationColor'|'textDecorationStyle'>;
-const numberTypographyKeys=new Set(['fontFamily','fontSize','fontWeight','lineHeight','letterSpacing','textAlign','textDecorationLine','textDecorationColor','textDecorationStyle']);
+const numberTypographyKeys=/* @__PURE__ */ new Set(['fontFamily','fontSize','fontWeight','lineHeight','letterSpacing','textAlign','textDecorationLine','textDecorationColor','textDecorationStyle']);
 const tabularStyle:TextStyle={fontVariant:['tabular-nums']};
 export interface NumberProps {value:number|null|undefined;options?:Intl.NumberFormatOptions;/** Host-owned display text for a finite value. Empty text falls back to locale formatting; never parse this text for submission. */formattedValue?:string;stale?:boolean;label?:string;/** Explicit semantic meaning; sign alone never chooses the tone. */tone?:NumberTone;/** Text typography, including an explicitly registered mono face. Does not style the animated wrapper. */style?:StyleProp<NumberReadoutStyle>;testID?:string;/** Font-scale cap for dense readouts, e.g. 2 for 200% at AX5. */maxFontSizeMultiplier?:number;/** Display-only affixes, omitted for unknown values. */prefix?:string;suffix?:string}
-export const NumberReadout=React.memo(function NumberReadout({value,options,formattedValue,stale,label,tone='text',style,testID,maxFontSizeMultiplier,prefix,suffix}:NumberProps){
+export const NumberReadout=/* @__PURE__ */ React.memo(function NumberReadout({value,options,formattedValue,stale,label,tone='text',style,testID,maxFontSizeMultiplier,prefix,suffix}:NumberProps){
  const {locale,numberFormat,staleLabel}=useReadoutFormat(options?.style==='currency');const colors=useColors();const reading=formatNumberReadout(value,locale,presentNumberFormat(options,numberFormat),formattedValue,prefix,suffix).text;const staleSuffix=stale?` ${staleLabel??en.stale}`:'';
  const color=colors[tone==='positive'||tone==='negative'||tone==='warning'||tone==='muted'||tone==='faint'||tone==='up'||tone==='down'||tone==='action'?tone:'text'];
  const textStyle=React.useMemo(()=>{
@@ -33,9 +33,9 @@ export const NumberReadout=React.memo(function NumberReadout({value,options,form
 const usdOpt:Intl.NumberFormatOptions={style:'currency',currency:'USD'};
 const pctOpt:Intl.NumberFormatOptions={maximumFractionDigits:3,style:'percent'};
 export function Usd(props:NumberProps){return <MemoizedUsd {...props}/>;}
-const MemoizedUsd=React.memo(function Usd(p:NumberProps){return <NumberReadout {...p} options={p.options?{...usdOpt,...p.options}:usdOpt}/>;});
+const MemoizedUsd=/* @__PURE__ */ React.memo(function Usd(p:NumberProps){return <NumberReadout {...p} options={p.options?{...usdOpt,...p.options}:usdOpt}/>;});
 export function Percent(props:NumberProps){return <MemoizedPercent {...props}/>;}
-const MemoizedPercent=React.memo(function Percent(p:NumberProps){return <NumberReadout {...p} value={p.value==null?p.value:p.value/100} options={p.options?{maximumFractionDigits:Math.max(3,p.options.minimumFractionDigits??0),...p.options,style:'percent'}:pctOpt}/>;});
+const MemoizedPercent=/* @__PURE__ */ React.memo(function Percent(p:NumberProps){return <NumberReadout {...p} value={p.value==null?p.value:p.value/100} options={p.options?{maximumFractionDigits:Math.max(3,p.options.minimumFractionDigits??0),...p.options,style:'percent'}:pctOpt}/>;});
 export function Metric({label,value}: {label:string;value:React.ReactNode}){return <Surface><Text>{label}</Text>{value}</Surface>;}
 export const Stat=Metric;
 export function Row({children}:React.PropsWithChildren){return <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',flexWrap:'wrap',gap:12,paddingVertical:12}}>{children}</View>;}
@@ -47,7 +47,7 @@ export interface ListProps<T> {
 function ListCell<T>({item,render}:{item:T;render:(item:T)=>React.ReactNode}){
  return <View>{render(item)}</View>;
 }
-const MemoizedListCell=React.memo(ListCell) as typeof ListCell;
+const MemoizedListCell=/* @__PURE__ */ React.memo(ListCell) as typeof ListCell;
 function EmptyList({empty}:{empty?:string}){
  const messages=useMessageOverrides();
  return <Text>{empty??messages.noItems??en.noItems}</Text>;
@@ -81,7 +81,7 @@ function NativeList<T>({contentContainerStyle,getItemLayout,items,keyFor,render,
  getItemLayout={getItemLayout} onLayout={compact?measureViewport:undefined} windowSize={windowSize} maxToRenderPerBatch={compact?4:undefined} updateCellsBatchingPeriod={compact?16:undefined}
  ListEmptyComponent={emptyComponent}
  ListFooterComponent={footer}/>;}
-const MemoizedNativeList=React.memo(NativeList) as typeof NativeList;
+const MemoizedNativeList=/* @__PURE__ */ React.memo(NativeList) as typeof NativeList;
 export function List<T>(props:ListProps<T>){return <MemoizedNativeList {...props}/>;}
 
 import {addressKind,addressGrid,type AddressKind,type AddressOrientation} from '@bloxwap/hig/contracts/address';

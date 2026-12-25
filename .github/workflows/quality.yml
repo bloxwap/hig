@@ -5,7 +5,7 @@ on:
   # On pull_request it would skip the workflow entirely and leave required
   # checks pending, so PRs use the inline paths-filter step below instead.
   push:
-    branches: [main, 'hig/**']
+    branches: [main]
     paths-ignore:
       - '**/*.md'
       - '.github/ISSUE_TEMPLATE/**'
@@ -55,14 +55,12 @@ jobs:
           persist-credentials: false
           clean: false
 
-      - name: Selective clean (preserve node_modules and generated fonts)
+      - name: Selective clean (preserve node_modules)
         if: github.event_name != 'pull_request' || steps.filter.outputs.code == 'true'
         run: |
           git clean -ffdx \
             -e node_modules \
-            -e '**/node_modules' \
-            -e packages/hig/native-fonts/dist \
-            -e packages/hig/og-fonts/dist
+            -e '**/node_modules'
 
       - name: Point temp dirs at $RUNNER_TEMP
         if: github.event_name != 'pull_request' || steps.filter.outputs.code == 'true'
@@ -85,18 +83,7 @@ jobs:
 
       - name: Native fonts (on-disk reuse, lazy Python on cache miss)
         if: github.event_name != 'pull_request' || steps.filter.outputs.code == 'true'
-        run: |
-          set -euo pipefail
-          if ! bash scripts/ci-native-fonts.sh; then
-            before_lines=$(wc -l < "$GITHUB_PATH" 2>/dev/null || echo 0)
-            bash scripts/ci-setup-python.sh
-            after_lines=$(wc -l < "$GITHUB_PATH" 2>/dev/null || echo 0)
-            if [ "$after_lines" -gt "$before_lines" ]; then
-              PATH="$(tail -n 1 "$GITHUB_PATH"):$PATH"
-              export PATH
-            fi
-            bash scripts/ci-native-fonts.sh
-          fi
+        run: bash scripts/ci-native-fonts.sh
 
       - name: Build packages
         if: github.event_name != 'pull_request' || steps.filter.outputs.code == 'true'
@@ -125,10 +112,13 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
+    env:
+      CARGO_INCREMENTAL: '0'
+      CARGO_PROFILE_DEV_DEBUG: 'line-tables-only'
     steps:
       - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         if: github.event_name == 'pull_request'
-        id: filter
+        id: pr_filter
         with:
           filters: |
             rust:
@@ -138,25 +128,45 @@ jobs:
               - 'scripts/pack-viewport-native.mjs'
               - '.github/workflows/quality.yml'
 
+      - name: Check Rust viewport inputs
+        id: filter
+        env:
+          PR_RUST: ${{ steps.pr_filter.outputs.rust }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+            echo "rust=${PR_RUST:-false}" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ "$GITHUB_EVENT_NAME" != "push" ] || [[ ! "$BEFORE" =~ ^[0-9a-f]{40}$ ]] || [[ "$BEFORE" =~ ^0+$ ]]; then
+            echo "rust=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if files=$(gh api "repos/$GH_REPO/compare/$BEFORE...$GITHUB_SHA" --jq 'if (.files | length) >= 300 then "__TRUNCATED__" else (.files[] | .filename, (.previous_filename // empty)) end' 2>/dev/null); then
+            if printf '%s\n' "$files" | grep -Eq '^(__TRUNCATED__|packages/hig/(rust|viewport)/|scripts/(build-viewport|pack-viewport-native)\.mjs$|\.github/workflows/quality\.yml$)'; then
+              echo "rust=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "rust=false" >> "$GITHUB_OUTPUT"
+            fi
+          else
+            echo "rust=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Skip Rust checks when viewport files did not change
-        if: github.event_name == 'pull_request' && steps.filter.outputs.rust != 'true'
+        if: steps.filter.outputs.rust != 'true'
         run: echo 'No Rust viewport inputs changed; skipping Rust checks.'
 
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        if: github.event_name != 'pull_request' || steps.filter.outputs.rust == 'true'
+        if: steps.filter.outputs.rust == 'true'
         with:
           fetch-depth: 1
           persist-credentials: false
 
-      - name: Install Mesa software Vulkan ICD for headless wgpu tests
-        if: github.event_name != 'pull_request' || steps.filter.outputs.rust == 'true'
-        run: |
-          set -euo pipefail
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers
-
       - name: Cache Cargo registry and target
-        if: github.event_name != 'pull_request' || steps.filter.outputs.rust == 'true'
+        if: steps.filter.outputs.rust == 'true'
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: |
@@ -164,21 +174,25 @@ jobs:
             ~/.cargo/registry/cache/
             ~/.cargo/git/db/
             packages/hig/rust/target
-          key: hig-rust-quality-${{ runner.os }}-${{ hashFiles('packages/hig/rust/rust-toolchain.toml', 'packages/hig/rust/Cargo.lock') }}
+          key: hig-rust-quality-v2-${{ runner.os }}-${{ hashFiles('packages/hig/rust/rust-toolchain.toml') }}-${{ hashFiles('packages/hig/rust/Cargo.lock') }}
           restore-keys: |
-            hig-rust-quality-${{ runner.os }}-
+            hig-rust-quality-v2-${{ runner.os }}-${{ hashFiles('packages/hig/rust/rust-toolchain.toml') }}-
 
-      - name: Ensure pinned Rust toolchain and wasm32 target
-        if: github.event_name != 'pull_request' || steps.filter.outputs.rust == 'true'
-        working-directory: packages/hig/rust
+      - name: Install Mesa software Vulkan ICD and pinned Rust wasm32 target in parallel
+        if: steps.filter.outputs.rust == 'true'
         run: |
           set -euo pipefail
-          rustup target add wasm32-unknown-unknown
-          rustc --version
-          cargo --version
+          rc=0
+          (sudo apt-get update && sudo DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=l apt-get install -y --no-install-recommends mesa-vulkan-drivers) &
+          p1=$!
+          (cd packages/hig/rust && rustup target add wasm32-unknown-unknown && rustc --version && cargo --version) &
+          p2=$!
+          wait "$p1" || rc=1
+          wait "$p2" || rc=1
+          exit "$rc"
 
       - name: Run Rust viewport workspace tests and wasm32 check
-        if: github.event_name != 'pull_request' || steps.filter.outputs.rust == 'true'
+        if: steps.filter.outputs.rust == 'true'
         working-directory: packages/hig/rust
         run: |
           set -euo pipefail

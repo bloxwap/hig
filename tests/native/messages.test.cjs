@@ -21,7 +21,8 @@ const pressables=tree=>tree.findAll(n=>n.props.accessibilityRole==='button'&&typ
 const buttonText=node=>node.findAllByType(RNText).map(n=>[].concat(n.props.children).join('')).join('');
 
 it('native defaults stay English without a provider',()=>{
- const tree=mount(h(View,null,h(Dialog,{open:true,onOpenChange:()=>{},title:'Review',description:'Verify amount'},null),h(Toast,{notices:[{id:'1',message:'Copied',severity:'success'}],onDismiss:()=>{}}),h(Button,{busy:true},'Confirm')));
+ function Probe(){return h(RNText,null,useMessages().close);}
+ const tree=mount(h(View,null,h(Probe),h(Dialog,{open:true,onOpenChange:()=>{},title:'Review',description:'Verify amount'},null),h(Toast,{notices:[{id:'1',message:'Copied',severity:'success'}],onDismiss:()=>{}}),h(Button,{busy:true},'Confirm')));
  expect(texts(tree)).toEqual(expect.arrayContaining(['Close','Copied','Confirm']));
  // Dismiss and busy wording are accessible names now: the toast shows an x and the busy button a spinner.
  expect(texts(tree).join('|')).not.toMatch(/Dismiss|Working/);

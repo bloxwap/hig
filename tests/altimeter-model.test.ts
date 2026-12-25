@@ -111,3 +111,32 @@ it('compacts horizontal runs between their endpoints without changing neighborin
  expect(sloped(compact)).toEqual(sloped(full));
  expect(trailPoints(ticks.slice(0,3),400,7,20,p=>p,true)).toEqual([[7,0],[20,0]]);
 });
+
+it('guards subnormal prices, huge timestamps, non-finite ladder bounds, and extreme smoothTrail slopes',()=>{
+ expect(tickSpacingFor(1e-319)).toBeGreaterThan(0);
+ expect(Number.isFinite(tickSpacingFor(1e-319))).toBe(true);
+ expect(tickSpacingFor(Number.MIN_VALUE)).toBe(1e-307);
+
+ expect(Number.isFinite(gridPhase(Number.MAX_VALUE))).toBe(true);
+ expect(gridPhase(Number.NaN)).toBe(0);
+ expect(gridPhase(Number.POSITIVE_INFINITY)).toBe(0);
+ expect(easeInOut(Number.NaN)).toBe(0);
+ expect(easeInOut(Number.POSITIVE_INFINITY)).toBe(1);
+
+ expect(ladderPrices(100,Number.POSITIVE_INFINITY,90,110)).toEqual([]);
+ expect(ladderPrices(100,1,Number.NEGATIVE_INFINITY,110)).toEqual([]);
+ expect(ladderPrices(100,1,90,Number.POSITIVE_INFINITY)).toEqual([]);
+ expect(ladderPrices(0,1e-300,1e100,2e100)).toEqual([]);
+
+ const recorded:number[]=[];
+ const sink={
+  moveTo:(x:number,y:number)=>recorded.push(x,y),
+  lineTo:(x:number,y:number)=>recorded.push(x,y),
+  bezierCurveTo:(...args:number[])=>recorded.push(...args),
+ };
+ smoothTrail([[0,0],[1e-300,1e20],[1,1]],sink);
+ expect(recorded.every(Number.isFinite)).toBe(true);
+ recorded.length=0;
+ smoothTrail([[0,-1e200],[1,0],[1e200,1],[1e200+1,2]],sink);
+ expect(recorded.every(Number.isFinite)).toBe(true);
+});

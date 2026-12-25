@@ -9,7 +9,7 @@ import {ListGroup,ListRow} from '../packages/hig/react/src/list-group';
 import {Text} from '../packages/hig/react/src/surface';
 import {Field,Input,SearchInput} from '../packages/hig/react/src/field';
 import {SegmentedControl,Switch} from '../packages/hig/react/src/selection';
-afterEach(cleanup);
+afterEach(()=>{cleanup();vi.useRealTimers();vi.restoreAllMocks();});
 const css=readFileSync('packages/hig/react/src/styles.css','utf8');
 const haptic=({kind,disabled}:PressDecorationInfo)=><input type='checkbox' className='host-haptic' data-host={kind} data-disabled={disabled||undefined} tabIndex={-1} aria-hidden='true'/>;
 describe('ListRow additions',()=>{

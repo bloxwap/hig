@@ -1,5 +1,6 @@
-import {it,expect,vi} from 'vitest';
+import {afterEach,it,expect,vi} from 'vitest';
 import {parseGalleryRoute,feedbackLog,recordingHapticBackend,recordingAudioBackend,dispatchLatency,soundCounts} from '../fixtures/native/native-verification';
+afterEach(()=>{vi.restoreAllMocks();});
 it('parses simulator deep links for the native gallery harness',()=>{
  expect(parseGalleryRoute('bloxwaphig://gallery?component=Slider&state=disabled&dir=rtl&diag=1&rows=20000')).toEqual({component:'Slider',state:'disabled',direction:'rtl',diagnostics:true,rows:10000});
  expect(parseGalleryRoute('bloxwaphig://gallery?dir=up&rows=-1&component=%E2%80%A6')).toEqual({component:'…'});
@@ -19,11 +20,14 @@ it('records haptic and sound adapter calls without changing their outcome',async
  expect(feedbackLog.entries(10).map(e=>`${e.channel} ${e.call} ${e.result}`)).toEqual(['haptic selection called','haptic selection resolved','haptic impact:light called','haptic impact:light rejected: unsupported hardware','sound play:tick volume 0.30']);
 });
 it('measures emit-to-play dispatch for simulator/emulator runs',()=>{
- feedbackLog.clear();dispatchLatency.clear();const player={play:vi.fn(),pause:vi.fn(),seekTo:vi.fn(async()=>{}),remove:vi.fn(),volume:1};
+ feedbackLog.clear();dispatchLatency.clear();
+ let now=1000;
+ vi.spyOn(performance,'now').mockImplementation(()=>now);
+ const player={play:vi.fn(),pause:vi.fn(),seekTo:vi.fn(async()=>{}),remove:vi.fn(),volume:1};
  const wrapped=recordingAudioBackend({create:()=>player},new Map([['tick-asset','tick']])).create('tick-asset');
- for(let i=0;i<20;i++){dispatchLatency.mark();wrapped.play();}wrapped.play();
- const summary=dispatchLatency.summary();expect(summary.count).toBe(20);expect(summary.p95).toBeLessThan(16);expect(player.play).toHaveBeenCalledTimes(21);
- expect(feedbackLog.entries(2).map(e=>e.result)).toEqual([expect.stringMatching(/^volume 1\.00 dispatch \d+\.\dms p95 \d+\.\dms$/),'volume 1.00']);
+ for(let i=0;i<20;i++){dispatchLatency.mark();now+=0.25*(i+1);wrapped.play();}wrapped.play();
+ const summary=dispatchLatency.summary();expect(summary).toEqual({count:20,p50:2.5,p95:4.75});expect(player.play).toHaveBeenCalledTimes(21);
+ expect(feedbackLog.entries(2).map(e=>e.result)).toEqual(['volume 1.00 dispatch 5.0ms p95 4.8ms','volume 1.00']);
 });
 it('counts play() calls against playbackStatusUpdate events per cue (#89)',()=>{
  soundCounts.clear();let emit:(status:{didJustFinish?:boolean;playing?:boolean;currentTime?:number;duration?:number})=>void=()=>{};

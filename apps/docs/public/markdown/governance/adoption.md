@@ -11,7 +11,7 @@ The active-repository matrix is `planning/adoption.json`, refreshed on 2026-10-2
 - remaining work
 - dated exceptions, each with scope, reason, owner, an expiry no more than 180 days ahead, and a tracking issue
 
-`tests/docs.test.ts` fails when a visible repository has no row or when a row is missing these fields. Product surfaces (bloxwap.app, bloxwap.pro, bloxwap.com, the React Native app) and the five SDK docs sites have their own rows under `surfaces`.
+Keep every visible repository in `planning/adoption.json` with all fields above filled in when reviewing organization adoption. Product surfaces (bloxwap.app, bloxwap.pro, bloxwap.com, the React Native app) and the five SDK docs sites have their own rows under `surfaces`.
 
 ## Status · 2026-10-27
 
@@ -42,5 +42,5 @@ Owner acceptance records product decisions and the six-locale glossary exception
 - Catalog entries need docs, code, platform and test coverage.
 - Source and bundle deltas must be measured in the owning repository.
 - A matrix row is "migrated" only when its owning PR is merged and its validation is linked. Open PRs are recorded as in progress, never as migrated.
-- #57 still has no owner approvals; named-owner and native-speaker decisions are never inferred from checks or merges.
+- Owner decisions were accepted in #57 on 2026-10-27 (see `evidence/adoption/owner-approval-2026-10-27.md`); future named-owner and native-speaker decisions are never inferred from checks or merges.
 - Physical hardware results are never inferred from simulator, emulator or browser evidence.

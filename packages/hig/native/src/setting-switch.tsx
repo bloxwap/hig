@@ -36,5 +36,3 @@ export function SettingCard({children,joined,testID}:React.PropsWithChildren<{jo
  const colors=useColors();const extended=React.Children.toArray(children).length>1;
  return <View testID={testID} style={{gap:12,paddingTop:4,paddingBottom:extended?16:4,paddingHorizontal:20,borderRadius:joined?0:20,backgroundColor:colors.surface}}>{children}</View>;
 }
-/** The shared header of a settings screen: Back on the leading edge, the title centred, a host control on the trailing edge. */
-export {SettingHeader} from './setting-header.js';

@@ -2,9 +2,9 @@
 
 Live price charts for web and React Native, with web outcome charts and accessible text summaries.
 
-Includes cross-platform `AltimeterChart` and web-only `OutcomeChart`, with their default `bitcoinPrice` and `championsLeagueWinner` feeds. The entry also exports the `PriceChart` candle adapter and `chartTheme`, which are no longer in the catalog. Native renders the altimeter with SVG and offers text alternatives for the other charts.
+Includes cross-platform `AltimeterChart` and web-only `OutcomeChart`, with their default `bitcoinPrice` and `championsLeagueWinner` feeds. The entry also exports the `PriceChart` candle adapter and `chartTheme`, which are no longer in the catalog. Native offers both the SVG altimeter (`@bloxwap/hig/native/chart`) and the 120 Hz Rust + `wgpu` viewport (`@bloxwap/hig/native/viewport`, exporting `HigViewport` and `HigFeed`), with text alternatives for outcome and candle charts.
 
-Issues #20 and #96. Entry: `@bloxwap/hig/chart`. Import `AltimeterChart` and `OutcomeChart` from `@bloxwap/hig/chart` for the DOM canvas only. On React Native, import `AltimeterChart` from `@bloxwap/hig/native/chart` and install the Expo-compatible version of `react-native-svg`. The native chart accepts the same price, feed, position, targets and DEGEN props and exposes the reading and target prices to accessibility services. It pauses rendering and disconnects its live feed while the app is in the background. Import `@bloxwap/hig/react/css` once on web; tokens CSS is a separate explicit import.
+Issues #20 and #96. Entry: `@bloxwap/hig/chart`. Import `AltimeterChart` and `OutcomeChart` from `@bloxwap/hig/chart` for the DOM canvas only. On React Native, import `AltimeterChart` from `@bloxwap/hig/native/chart` (requiring the Expo-compatible version of `react-native-svg`), or use `@bloxwap/hig/native/viewport` for the native GPU renderer and Hyperliquid feed engine. The native SVG chart accepts the same price, feed, position, targets and DEGEN props and exposes the reading and target prices to accessibility services. It pauses rendering and disconnects its live feed while the app is in the background. Import `@bloxwap/hig/react/css` once on web; tokens CSS is a separate explicit import.
 
 ```sh
 npm install @bloxwap/hig @bloxwap/chart@^0.5.0
@@ -20,10 +20,10 @@ Uncontrolled AltimeterChart and OutcomeChart expire data after 30 seconds withou
 
 | Component | Key props and behavior |
 | --- | --- |
-| `AltimeterChart` | Required `summary`; `price` (host-owned, `null` while unknown) or `feed`; `height` (default 320); `priceOptions`; optional `position`, `targets`, `targetLabelInsets`, `degen` (default false) and `onTargetCross`. |
+| `AltimeterChart` | Required `summary`; `price` (host-owned, `null` while unknown) or `feed`; `height` (default 320); `priceOptions`; optional `paused`, `position`, `targets`, `targetLabelInsets`, `degen` (default false), `onTargetCross`, and `motionBlur` (default `true`). Native also accepts `motionBlurView` and `borderRadius`. |
 | `AltimeterTarget` | `{id, price, label?, color?}`. A horizontal dotted level with an optional right-aligned text label and CSS color. |
 | `bitcoinPrice` | The default `feed`: the Bitcoin mid price from Hyperliquid's public best-bid/offer WebSocket. |
-| `OutcomeChart` | Required `summary`; `outcomes` (host-owned, `null` while unknown) or `feed`; `height` (default 360) and optional `targetLabelInsets`. |
+| `OutcomeChart` | Required `summary`; `outcomes` (host-owned, `null` while unknown) or `feed`; `height` (default 360); optional `paused` and `targetLabelInsets`. |
 | `championsLeagueWinner` | The default `feed`: the UEFA Champions League winner market on Hyperliquid's outcome markets. |
 | `outcomeColors` | The ten default trail and capsule colors, in order. |
 | `PriceChart` | `data`, required `summary`, `height`, and chart SDK props. Not in the catalog. |
@@ -141,6 +141,10 @@ The React Native altimeter draws with `react-native-svg` on iOS and Android, whe
 - **Reduced motion.** The driver steps the chart five times a second and nothing moves between steps.
 
 Measured on release builds of the Bloxwap app's trade screen, 30 seconds of the chart running. On an iPhone 17 Pro the screen went from 39 animation hitches (11 ms of hitch time a second) to between none and three (under 1.5 ms a second); the three are render-side, five seconds apart, and were in the traces of the earlier renderer too. On a Seeker (120 Hz) frames were presented one refresh apart 99.5% of the time or better (at most 4 of about 3,600 intervals were longer), the slowest 1% of UI frames fell from 48 ms to 20 ms, and the app's graphics memory fell from 229 MB to about 80 MB. For outcome and candle charts, native consumers use labeled readouts or lists.
+
+### Native GPU viewport (`@bloxwap/hig/native/viewport`)
+
+For a native 120 Hz Metal (iOS) / Vulkan (Android) altimeter renderer and shared Rust Hyperliquid WebSocket feed engine, import `HigViewport`, `HigFeed`, `isHigViewportAvailable`, `isHigViewportRustLinked`, and `colorToRgba8` from `@bloxwap/hig/native/viewport`. The Expo module (`expo-module.config.json`) autolinks on iOS and Android and resolves prebuilt staticlibs (`libhig_gpu.a`) via `viewport/ensure-prebuilt.mjs`; when Rust binaries are absent (`isHigViewportRustLinked() === false`), hosts can fall back to the SVG `AltimeterChart`. See the [viewport README](https://github.com/bloxwap/hig/blob/main/packages/hig/viewport/README.md) for crate architecture, build commands, and prebuilt resolution order.
 
 ## Validation and citation
 

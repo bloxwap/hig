@@ -1,11 +1,12 @@
 import {GestureSheetHeaderContext,GestureSheetSurfaceContext,SheetHeaderScrim} from './sheet-header-glow.js';
 import React from 'react';
 import {View,type PressableProps,type StyleProp,type ViewStyle} from 'react-native';
-import {useColors,useHIG,useMessages} from './provider.js';
+import {useColors,useHIG,useMessageOverrides, resolveMessage} from './provider.js';
+import * as en from '@bloxwap/hig/contracts/messages';
 import {Text} from './surface.js';
 import {IconButton} from './button.js';
 import {ChevronIcon,CloseIcon} from './icons.js';
-import {Badge} from './status.js';
+import {Badge} from './badge.js';
 import {stickyHeaderFill} from './sticky-header.js';
 export {ChevronIcon} from './icons.js';
 export {useStickyHeaderScroll,type StickyHeaderScroll} from './sticky-header.js';
@@ -62,7 +63,7 @@ export function HeaderClose({onClose,label,testID,closeProps}:{onClose:()=>void;
  * it. Import it from `@bloxwap/hig/native/screen-header` for a host pane that has no block.
  */
 export function ScreenHeader({title,onBack,backDisabled,backProps,action,testID,headingId,titleRef,badge,eyebrow,hideTitle,description,stickyHeader,scrolled,stickyHeaderBackground,inset,style,sideWidth=44}:ScreenHeaderProps){
- const colors=useColors(),t=useMessages(),{direction}=useHIG();
+ const colors=useColors(),t=useMessageOverrides(),{direction}=useHIG();
  const id=(part:string)=>testID===undefined?undefined:`${testID}-${part}`;
  // Clear white stays in the accessibility tree where opacity 0 might not; the title keeps its line so the header keeps its height.
  const ink=hideTitle?'#ffffff00':colors.text;
@@ -78,7 +79,7 @@ export function ScreenHeader({title,onBack,backDisabled,backProps,action,testID,
   </View>:<Text ref={titleRef as unknown as React.Ref<React.ComponentRef<typeof Text>>} testID={id('title')} nativeID={headingId} accessibilityRole='header' accessibilityHint={description} numberOfLines={1} style={{...grow,...heading}}>{title}</Text>;
  const row=<View testID={id('header')} style={[{flexDirection:'row',alignItems:'center',minHeight:height},pad?{paddingTop:pad,paddingHorizontal:pad}:undefined,stickyHeader?{overflow:'visible'}:undefined,fill,stickyHeader?undefined:style]}>
   {inSheet&&stickyHeader&&scrolled?<SheetHeaderScrim backdrop={sheetSurface??stickyHeaderBackground??colors.background}/>:null}
-  <View style={{minWidth:sideWidth,alignItems:'flex-start'}}>{onBack?<IconButton {...backProps} intent='ghost' label={t.back} disabled={backDisabled} suppressFeedback testID={id('back')} onPress={onBack}><View style={{transform:[{rotate:direction==='rtl'?'-90deg':'90deg'}]}}><ChevronIcon color={backDisabled?colors.faint:colors.text}/></View></IconButton>:null}</View>
+  <View style={{minWidth:sideWidth,alignItems:'flex-start'}}>{onBack?<IconButton {...backProps} intent='ghost' label={resolveMessage(t.back, en.back)} disabled={backDisabled} suppressFeedback testID={id('back')} onPress={onBack}><View style={{transform:[{rotate:direction==='rtl'?'-90deg':'90deg'}]}}><ChevronIcon color={backDisabled?colors.faint:colors.text}/></View></IconButton>:null}</View>
   {eyebrow?<View style={{flex:1,minWidth:0,gap:2}}><Text testID={id('eyebrow')} numberOfLines={1} style={{textAlign:'center',fontSize:12,lineHeight:16,letterSpacing:1.5,textTransform:'uppercase',color:colors.muted}}>{eyebrow}</Text>{titleNode}</View>:titleNode}
   <View style={{minWidth:sideWidth,alignItems:'flex-end'}}>{action}</View>
  </View>;

@@ -1,6 +1,6 @@
 import {basePath} from '../apps/docs/site-config.mjs';
 import {workspaceVersion} from './workspace-version.mjs';
-import {chromium} from '@playwright/test';
+import {chromium,expect} from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import assert from 'node:assert/strict';
 import {writeFileSync,readFileSync} from 'node:fs';
@@ -79,8 +79,8 @@ await page.goto(origin+'components/button/?preset=pro',{waitUntil:'networkidle'}
 assert.equal(await page.getByRole('heading',{name:'Button',exact:true}).count(),1);
 const states=page.getByRole('navigation',{name:'Example state'});
 await states.getByRole('link',{name:'Busy'}).click();
-assert.equal(new URL(page.url()).searchParams.get('state'),'busy');
-assert.equal(await page.getByRole('button',{name:'Review order',exact:false}).isDisabled(),true);
+await page.waitForURL(url=>url.searchParams.get('state')==='busy');
+await expect(page.getByRole('button',{name:'Review order',exact:false})).toBeDisabled();
 await page.getByRole('tab',{name:'React code',exact:true}).click();
 await page.waitForFunction(()=>document.querySelector('.example-frame code')?.textContent.includes('busy=true'));
 assert.equal(await page.locator('.code-toolbar .hig-button').count(),1);

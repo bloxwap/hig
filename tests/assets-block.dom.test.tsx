@@ -1,12 +1,21 @@
 // @vitest-environment jsdom
 import React from 'react';
-import {afterEach,describe,expect,it,vi} from 'vitest';
+import {afterEach,beforeEach,describe,expect,it,vi} from 'vitest';
 import {cleanup,fireEvent,render,screen,within} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {HIGProvider} from '../packages/hig/react/src/provider';
 import {AssetsBlock,filterAssets,type AssetCategory,type AssetItem} from '../packages/hig/react/src/blocks/assets-block';
 import * as blocks from '../packages/hig/react/src/blocks';
-afterEach(cleanup);
+const restore:(()=>void)[]=[];
+function setProp(target:object,key:PropertyKey,value:unknown){
+ const had=Object.prototype.hasOwnProperty.call(target,key);
+ const desc=Object.getOwnPropertyDescriptor(target,key);
+ Object.defineProperty(target,key,{configurable:true,writable:true,value});
+ restore.push(()=>{if(had&&desc)Object.defineProperty(target,key,desc);else delete (target as Record<PropertyKey,unknown>)[key];});
+}
+let user:ReturnType<typeof userEvent.setup>;
+beforeEach(()=>{user=userEvent.setup({delay:null});});
+afterEach(()=>{cleanup();for(const undo of restore.splice(0).reverse())undo();vi.useRealTimers();vi.unstubAllGlobals();vi.restoreAllMocks();});
 const categories:AssetCategory[]=[{id:'crypto',label:'Crypto',status:{label:'OPEN'}},{id:'commodities',label:'Commodities',status:{label:'OPEN'}},{id:'stocks',label:'Stocks'}];
 const assets:AssetItem[]=[
  {id:'BTC',name:'Bitcoin',symbol:'BTC',detail:'40×',category:'crypto',signal:'watch',position:true},
@@ -31,7 +40,7 @@ describe('AssetsBlock',()=>{
  it('draws the header, search, capsules, views and sections with status read in the heading',async()=>{
   const close=vi.fn();mount({onClose:close});
   expect(screen.getByRole('heading',{level:2,name:'Assets'})).toBeTruthy();
-  await userEvent.click(screen.getByRole('button',{name:'Close'}));expect(close).toHaveBeenCalledOnce();
+  await user.click(screen.getByRole('button',{name:'Close'}));expect(close).toHaveBeenCalledOnce();
   expect(screen.getByRole('searchbox',{name:'Search markets'})).toBeTruthy();
   expect(within(screen.getByRole('radiogroup',{name:'Market categories'})).getAllByRole('radio').map(r=>r.closest('label')?.textContent)).toEqual(['All','Crypto','Commodities','Stocks']);
   expect(within(screen.getByRole('group',{name:'View'})).getAllByRole('radio')).toHaveLength(3);
@@ -45,20 +54,20 @@ describe('AssetsBlock',()=>{
   expect(btc.getAttribute('aria-current')).toBe('true');
   expect(screen.getByRole('button',{name:'Ethereum, ETH · 25×, Rising'})).toBeTruthy();
   expect(screen.getByRole('button',{name:'Ripple, XRP'}).querySelector('.hig-assets-signal')).toBeTruthy();
-  await userEvent.click(btc);expect(select).toHaveBeenCalledWith(assets[0]);
+  await user.click(btc);expect(select).toHaveBeenCalledWith(assets[0]);
  });
  it('switches views and categories, searches, and shows the empty text for each case',async()=>{
   const onView=vi.fn();mount({onViewChange:onView});
   const views=within(screen.getByRole('group',{name:'View'})),capsules=within(screen.getByRole('radiogroup',{name:'Market categories'}));
-  await userEvent.click(views.getByRole('radio',{name:'Positions'}));
+  await user.click(views.getByRole('radio',{name:'Positions'}));
   expect(onView).toHaveBeenCalledWith('positions');
   expect(screen.queryByRole('button',{name:/Ethereum/})).toBeNull();
-  await userEvent.click(capsules.getByRole('radio',{name:'Commodities'}));
+  await user.click(capsules.getByRole('radio',{name:'Commodities'}));
   expect(screen.getByRole('status').textContent).toBe('No open positions');
-  await userEvent.click(views.getByRole('radio',{name:'Trend'}));
+  await user.click(views.getByRole('radio',{name:'Trend'}));
   expect(screen.getByRole('status').textContent).toBe('No trending markets');
-  await userEvent.click(views.getByRole('radio',{name:'All'}));await userEvent.click(capsules.getByRole('radio',{name:'All'}));
-  await userEvent.type(screen.getByRole('searchbox'),'zzz');
+  await user.click(views.getByRole('radio',{name:'All'}));await user.click(capsules.getByRole('radio',{name:'All'}));
+  await user.type(screen.getByRole('searchbox'),'zzz');
   expect(screen.getByRole('status').textContent).toBe('No results');
  });
  it('draws host trailing content before the disc, read through trailingLabel, and clears the query when clearable',async()=>{
@@ -72,7 +81,7 @@ describe('AssetsBlock',()=>{
   // Without clearable the field has no clear button; with it, the button empties the query.
   expect(screen.queryByRole('button',{name:'Clear search'})).toBeNull();
   cleanup();mount({clearable:true,query:'b',onQueryChange:onQuery});
-  await userEvent.click(screen.getByRole('button',{name:'Clear search'}));
+  await user.click(screen.getByRole('button',{name:'Clear search'}));
   expect(onQuery).toHaveBeenCalledWith('');
   expect(document.activeElement).toBe(screen.getByRole('searchbox'));
   cleanup();mount({clearable:true,query:''});expect(screen.queryByRole('button',{name:'Clear search'})).toBeNull();
@@ -158,7 +167,7 @@ describe('AssetsBlock opening countdown',()=>{
   vi.useFakeTimers({toFake:['setInterval','clearInterval']});
   const {act}=await import('@testing-library/react');
   // jsdom has no Web Animations; a stub that never finishes leaves each roll observable.
-  const original=Element.prototype.animate;const animate=vi.fn(()=>({cancel:vi.fn(),onfinish:null}) as unknown as Animation);Element.prototype.animate=animate;
+  const animate=vi.fn(()=>({cancel:vi.fn(),onfinish:null}) as unknown as Animation);setProp(Element.prototype,'animate',animate);
   try{
    let clock=1_000_000;const now=()=>clock;const opensAt=clock+65_000;
    const spy=vi.spyOn(globalThis,'setInterval');
@@ -181,7 +190,7 @@ describe('AssetsBlock opening countdown',()=>{
    rerender(tree({categories:cats(opensAt+10_000)}));
    expect(reading()).toBe('Opens in 0:01:09');expect(spy).toHaveBeenCalledTimes(2);
    spy.mockRestore();
-  }finally{Element.prototype.animate=original;vi.useRealTimers();}
+  }finally{vi.useRealTimers();}
  });
 });
 describe('AssetsBlock empty action, selected disc and keyboard',()=>{
@@ -191,7 +200,7 @@ describe('AssetsBlock empty action, selected disc and keyboard',()=>{
   const button=screen.getByRole('button',{name:'Browse all markets'});
   expect(button.getAttribute('data-testid')).toBe('browse-all');expect(button.classList.contains('hig-button')).toBe(true);
   expect(screen.getByRole('status').nextElementSibling).toBe(button);
-  await userEvent.click(button);expect(press).toHaveBeenCalledOnce();
+  await user.click(button);expect(press).toHaveBeenCalledOnce();
   cleanup();mount({assets:[],loading:true,emptyAction:action});expect(screen.queryByRole('button',{name:'Browse all markets'})).toBeNull();
   cleanup();mount({emptyAction:action});expect(screen.queryByRole('button',{name:'Browse all markets'})).toBeNull();
  });
@@ -230,16 +239,16 @@ describe('AssetsBlock empty action, selected disc and keyboard',()=>{
   // Focus stays in the field, so the active row is spoken through a polite live line, not an aria-activedescendant the rows cannot honour.
   const spoken=()=>container.querySelector('.hig-assets-cursor[aria-live="polite"]')?.textContent;
   expect(active()).toBeNull();expect(spoken()).toBe('');expect(search.hasAttribute('aria-activedescendant')).toBe(false);
-  await userEvent.keyboard('{ArrowDown}');expect(active()?.getAttribute('data-asset-id')).toBe('BTC');
+  await user.keyboard('{ArrowDown}');expect(active()?.getAttribute('data-asset-id')).toBe('BTC');
   expect(spoken()).toBe(active()?.getAttribute('aria-label'));expect(search.hasAttribute('aria-activedescendant')).toBe(false);
-  await userEvent.keyboard('{ArrowDown}');expect(active()?.getAttribute('data-asset-id')).toBe('XRP');
-  await userEvent.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}');expect(active()?.getAttribute('data-asset-id')).toBe('GOLD');
-  await userEvent.keyboard('{ArrowUp}');expect(active()?.getAttribute('data-asset-id')).toBe('XRP');
-  await userEvent.keyboard('{Enter}');expect(select).toHaveBeenCalledWith(assets[2]);
+  await user.keyboard('{ArrowDown}');expect(active()?.getAttribute('data-asset-id')).toBe('XRP');
+  await user.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}');expect(active()?.getAttribute('data-asset-id')).toBe('GOLD');
+  await user.keyboard('{ArrowUp}');expect(active()?.getAttribute('data-asset-id')).toBe('XRP');
+  await user.keyboard('{Enter}');expect(select).toHaveBeenCalledWith(assets[2]);
   expect(document.activeElement).toBe(search);
   // Typing resets the cursor; Enter then chooses the only match.
-  await userEvent.type(search,'gold');expect(active()).toBeNull();
-  await userEvent.keyboard('{Enter}');expect(select).toHaveBeenLastCalledWith(assets[3]);
+  await user.type(search,'gold');expect(active()).toBeNull();
+  await user.keyboard('{Enter}');expect(select).toHaveBeenLastCalledWith(assets[3]);
  });
  it('keeps the active row on its market when the host reorders or drops rows',async()=>{
   const select=vi.fn();const crypto=[assets[0],assets[1],assets[2]];
@@ -247,45 +256,45 @@ describe('AssetsBlock empty action, selected disc and keyboard',()=>{
   const {container,rerender}=render(<HIGProvider><AssetsBlock {...props} assets={crypto}/></HIGProvider>);
   const active=()=>container.querySelector('[data-active]')?.getAttribute('data-asset-id');
   screen.getByRole('searchbox').focus();
-  await userEvent.keyboard('{ArrowDown}{ArrowDown}');expect(active()).toBe('ETH');
+  await user.keyboard('{ArrowDown}{ArrowDown}');expect(active()).toBe('ETH');
   // A live update moves ETH to the end: the cursor follows it.
   rerender(<HIGProvider><AssetsBlock {...props} assets={[assets[2],assets[0],assets[1]]}/></HIGProvider>);
-  expect(active()).toBe('ETH');await userEvent.keyboard('{Enter}');expect(select).toHaveBeenLastCalledWith(assets[1]);
+  expect(active()).toBe('ETH');await user.keyboard('{Enter}');expect(select).toHaveBeenLastCalledWith(assets[1]);
   // ETH drops out, leaving one row: no highlight, and Enter does not pick the market the user never reached.
   select.mockClear();rerender(<HIGProvider><AssetsBlock {...props} assets={[assets[0]]}/></HIGProvider>);
-  expect(active()).toBeUndefined();await userEvent.keyboard('{Enter}');expect(select).not.toHaveBeenCalled();
+  expect(active()).toBeUndefined();await user.keyboard('{Enter}');expect(select).not.toHaveBeenCalled();
   // The arrows still work from there.
-  await userEvent.keyboard('{ArrowDown}');expect(active()).toBe('BTC');
+  await user.keyboard('{ArrowDown}');expect(active()).toBe('BTC');
  });
  it('with enterChoosesFirst, Enter chooses the first enabled match of a query the arrows have not entered',async()=>{
   const select=vi.fn();
   const {container}=mount({onSelect:select,enterChoosesFirst:true,assets:[{...assets[0],disabled:true},assets[1],assets[2],assets[3]]});
   const search=screen.getByRole('searchbox');
   // No query: Enter is not a choice.
-  search.focus();await userEvent.keyboard('{Enter}');expect(select).not.toHaveBeenCalled();
+  search.focus();await user.keyboard('{Enter}');expect(select).not.toHaveBeenCalled();
   // Two matches, the first disabled: the first enabled one is the top hit.
-  await userEvent.type(search,'t');
+  await user.type(search,'t');
   expect([...container.querySelectorAll('[data-asset-id]')].map(row=>row.getAttribute('data-asset-id'))).toEqual(['BTC','ETH']);
-  await userEvent.keyboard('{Enter}');expect(select).toHaveBeenLastCalledWith(assets[1]);
+  await user.keyboard('{Enter}');expect(select).toHaveBeenLastCalledWith(assets[1]);
   // The arrows still win once they move.
-  await userEvent.clear(search);await userEvent.type(search,'r');
+  await user.clear(search);await user.type(search,'r');
   expect([...container.querySelectorAll('[data-asset-id]')].map(row=>row.getAttribute('data-asset-id'))).toEqual(['ETH','XRP']);
-  await userEvent.keyboard('{ArrowDown}{ArrowDown}');expect(container.querySelector('[data-active]')?.getAttribute('data-asset-id')).toBe('XRP');
-  await userEvent.keyboard('{Enter}');expect(select).toHaveBeenLastCalledWith(assets[2]);
+  await user.keyboard('{ArrowDown}{ArrowDown}');expect(container.querySelector('[data-active]')?.getAttribute('data-asset-id')).toBe('XRP');
+  await user.keyboard('{Enter}');expect(select).toHaveBeenLastCalledWith(assets[2]);
  });
  it('without enterChoosesFirst, Enter does not choose among several matches',async()=>{
   const select=vi.fn();mount({onSelect:select});
-  const search=screen.getByRole('searchbox');await userEvent.type(search,'r');
-  await userEvent.keyboard('{Enter}');expect(select).not.toHaveBeenCalled();
+  const search=screen.getByRole('searchbox');await user.type(search,'r');
+  await user.keyboard('{Enter}');expect(select).not.toHaveBeenCalled();
  });
  it('moves focus between enabled rows with the arrow keys once a row has focus, and back to the field from the first',async()=>{
   const {container}=mount({assets:[assets[0],{...assets[1],disabled:true},assets[2],assets[3]]});
   const row=(id:string)=>container.querySelector<HTMLButtonElement>(`[data-asset-id="${id}"]`)!;
   row('BTC').focus();
-  await userEvent.keyboard('{ArrowDown}');expect(document.activeElement).toBe(row('XRP'));
-  await userEvent.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}');expect(document.activeElement).toBe(row('GOLD'));
-  await userEvent.keyboard('{ArrowUp}{ArrowUp}');expect(document.activeElement).toBe(row('BTC'));
-  await userEvent.keyboard('{ArrowUp}');expect(document.activeElement).toBe(screen.getByRole('searchbox'));
+  await user.keyboard('{ArrowDown}');expect(document.activeElement).toBe(row('XRP'));
+  await user.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}');expect(document.activeElement).toBe(row('GOLD'));
+  await user.keyboard('{ArrowUp}{ArrowUp}');expect(document.activeElement).toBe(row('BTC'));
+  await user.keyboard('{ArrowUp}');expect(document.activeElement).toBe(screen.getByRole('searchbox'));
   expect(container.querySelector('[data-active]')).toBeNull();
  });
  it('ignores Enter while an IME composition is open',()=>{
@@ -296,11 +305,10 @@ describe('AssetsBlock empty action, selected disc and keyboard',()=>{
   fireEvent.keyDown(search,{key:'Enter'});expect(select).toHaveBeenCalledWith(assets[3]);
  });
  it('focuses the search field on mount with autoFocusSearch and a fine pointer, and not by default',()=>{
-  const media=vi.fn(()=>({matches:true,addEventListener(){},removeEventListener(){}}));Object.defineProperty(window,'matchMedia',{configurable:true,value:media});
+  const media=vi.fn(()=>({matches:true,addEventListener(){},removeEventListener(){}}));setProp(window,'matchMedia',media);
   mount();expect(document.activeElement).not.toBe(screen.getByRole('searchbox'));
   cleanup();mount({autoFocusSearch:true});expect(document.activeElement).toBe(screen.getByRole('searchbox'));
   expect(media).toHaveBeenCalledWith('(pointer: fine)');
-  Reflect.deleteProperty(window,'matchMedia');
  });
 });
 
@@ -324,11 +332,11 @@ it('moves row focus past unmounted disabled markets in both directions',async()=
  expect(document.querySelectorAll('.hig-assets-row').length).toBeLessThan(30);
  const first=document.querySelector<HTMLButtonElement>('[data-asset-id="0"]')!;
  first.focus();
- await userEvent.keyboard('{Tab}');
+ await user.keyboard('{Tab}');
  expect(document.activeElement?.getAttribute('data-asset-id')).toBe('99');
- await userEvent.keyboard('{Enter}');
+ await user.keyboard('{Enter}');
  expect(choose).toHaveBeenCalledWith(markets[99]);
- await userEvent.keyboard('{ArrowUp}');
+ await user.keyboard('{ArrowUp}');
  expect(document.activeElement).toBe(first);
 });
 
@@ -452,10 +460,10 @@ it('moves between late catalog rows without scanning market IDs',async()=>{
  expect(mounted).toBeGreaterThan(0);
  expect(mounted).toBeLessThan(30);
  document.querySelector<HTMLButtonElement>('[data-asset-id="0"]')!.focus();
- await userEvent.keyboard('{Tab}');
+ await user.keyboard('{Tab}');
  expect(document.activeElement?.getAttribute('data-asset-id')).toBe('998');
  idReads=0;
- await userEvent.keyboard('{ArrowDown}');
+ await user.keyboard('{ArrowDown}');
  expect(document.activeElement?.getAttribute('data-asset-id')).toBe('999');
  expect(idReads).toBeLessThan(200);
 });

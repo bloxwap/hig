@@ -48,5 +48,24 @@ it('the Champions League feed follows the open winner market that resolves first
  expect(nextChampionsLeagueQuestion(questions)?.question).toBe(5);
  // Once this season settles and leaves the listing, the next season's market is next.
  expect(nextChampionsLeagueQuestion(questions.filter(q=>q.question!==5))?.question).toBe(7);expect(nextChampionsLeagueQuestion([])).toBeUndefined();
+ expect(nextChampionsLeagueQuestion([{question:1,name:'template:sportsTournamentWinner',description:null as never,namedOutcomes:[1]}])).toBeUndefined();
  expect(remainder([.22,.18,.14])).toBeCloseTo(.46);expect(remainder([.7,.6])).toBe(0);expect(remainder([.22,null])).toBeNull();
+ expect(remainder([.22,Number.NaN])).toBeNull();expect(remainder([.22,Number.POSITIVE_INFINITY])).toBeNull();
+});
+
+it('handles invalid outcomeTicks bounds/step and large outcomeScale arrays without crashing or overflowing stack',()=>{
+ expect(outcomeTicks({low:0,high:1,step:0})).toEqual([]);
+ expect(outcomeTicks({low:0,high:1,step:-0.1})).toEqual([]);
+ expect(outcomeTicks({low:0,high:1,step:Number.NaN})).toEqual([]);
+ expect(outcomeTicks({low:1,high:0,step:0.1})).toEqual([]);
+ expect(outcomeTicks({low:Number.NaN,high:1,step:0.1})).toEqual([]);
+ expect(outcomeTicks({low:0,high:Number.POSITIVE_INFINITY,step:0.1})).toEqual([]);
+ expect(outcomeTicks({low:0,high:1,step:1e-9})).toHaveLength(1001);
+ expect(outcomeScale(new Array(200_000).fill(0.5))).toEqual({low:0.48,high:0.52,step:0.01});
+ expect(outcomeScale([Number.NaN,Number.POSITIVE_INFINITY,0.5])).toEqual({low:0.48,high:0.52,step:0.01});
+ expect(outcomeScale([Number.NaN,Number.NEGATIVE_INFINITY])).toEqual(fullScale);
+ expect(outcomeY(0.5,200,10,{low:0.5,high:0.5,step:0.1})).toBe(100);
+ expect(outcomeY(Number.NaN,200,10)).toBe(100);
+ expect(outcomeY(1,0,-1e308)).toBe(0);
+ expect(capsuleCenters([10,Number.NaN,20,Number.POSITIVE_INFINITY,Number.NEGATIVE_INFINITY],200).every(Number.isFinite)).toBe(true);
 });

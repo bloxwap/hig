@@ -25,7 +25,7 @@ const host=(view,id)=>all(view,id).find(node=>typeof node.type==='string');
 const has=(view,id)=>all(view,id).length>0;
 const flat=node=>StyleSheet.flatten(typeof node.props.style==='function'?node.props.style({pressed:false}):node.props.style)??{};
 const text=node=>typeof node==='string'?node:node.children.map(text).join('');
-afterEach(()=>{if(root)act(()=>root.unmount());root=null;});
+afterEach(()=>{if(root)act(()=>root.unmount());root=null;jest.useRealTimers();jest.restoreAllMocks();});
 
 test('filterAssets groups by category and filters by view, category and query',()=>{
  const ids=sections=>sections.map(s=>[s.category.id,s.assets.map(a=>a.id)]);

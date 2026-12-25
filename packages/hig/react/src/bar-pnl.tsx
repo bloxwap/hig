@@ -46,11 +46,21 @@ export function barPnlLayout({entry,mark,liquidation,side,fit}:{entry:number;mar
  const result:BarPnlResult=!finite(entry)||!finite(mark)||mark===entry?'flat':(mark>entry)===(direction==='long')?'profit':'loss';
  if(!finite(entry))return {side:direction,result,positions:{},order:[]};
  const price=finite(mark)?mark:entry;
- const reach=liq!==null?Math.abs(entry-liq):Math.max(Math.abs(price-entry)*2,Math.abs(entry)*0.01,Number.MIN_VALUE);
+ const rawReach=liq!==null?Math.abs(entry-liq):Math.max(Math.abs(price-entry)*2,Math.abs(entry)*0.01,Number.MIN_VALUE);
  // `fit` scales the bar to the prices themselves, so the stretch from entry to mark fills it.
  const points=liq!==null?[entry,price,liq]:[entry,price];
- const low=fit?Math.min(...points):Math.min(entry-reach,price),high=fit?Math.max(...points):Math.max(entry+reach,price),span=high-low;
- const at=(value:number)=>span>0?Math.min(1,Math.max(0,(value-low)/span)):0.5;
+ const rawLow=fit?Math.min(...points):Math.min(entry-rawReach,price),rawHigh=fit?Math.max(...points):Math.max(entry+rawReach,price),rawSpan=rawHigh-rawLow;
+ let at:(value:number)=>number;
+ if(Number.isFinite(rawLow)&&Number.isFinite(rawHigh)&&Number.isFinite(rawSpan)){
+  at=(value:number)=>rawSpan>0?Math.min(1,Math.max(0,(value-rawLow)/rawSpan)):0.5;
+ }else{
+  const scale=Math.max(Math.abs(entry),Math.abs(price),liq!==null?Math.abs(liq):0,1);
+  const se=entry/scale,sp=price/scale,sl=liq!==null?liq/scale:null;
+  const sReach=sl!==null?Math.abs(se-sl):Math.max(Math.abs(sp-se)*2,Math.abs(se)*0.01,Number.MIN_VALUE);
+  const sPoints=sl!==null?[se,sp,sl]:[se,sp];
+  const sLow=fit?Math.min(...sPoints):Math.min(se-sReach,sp),sHigh=fit?Math.max(...sPoints):Math.max(se+sReach,sp),sSpan=sHigh-sLow;
+  at=(value:number)=>sSpan>0?Math.min(1,Math.max(0,(value/scale-sLow)/sSpan)):0.5;
+ }
  const positions:Partial<Record<BarPnlKind,number>>={entry:at(entry),mark:at(price)};
  if(liq!==null)positions.liquidation=at(liq);
  // Ties keep liquidation outermost and put mark on the side it would move to next.

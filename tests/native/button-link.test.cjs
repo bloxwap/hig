@@ -55,6 +55,10 @@ describe('Button href',()=>{
   expect(safeWebHref('#section')).toBe('#section');
   expect(safeWebHref('?tab=1')).toBe('?tab=1');
   expect(safeWebHref('//evil.com')).toBeUndefined();
+  expect(safeWebHref('/\\evil.com')).toBeUndefined();
+  expect(safeWebHref('/\\/evil.com')).toBeUndefined();
+  expect(safeWebHref('\\\\evil.com')).toBeUndefined();
+  expect(safeWebHref(' /\\evil.com')).toBeUndefined();
   expect(safeWebHref('javascript:alert(1)')).toBeUndefined();
   expect(safeWebHref('')).toBeUndefined();
   withOS('web',()=>{

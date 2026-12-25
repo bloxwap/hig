@@ -5,7 +5,7 @@ import {animatedNumberReading,createAnimatedNumberModel,createAnimatedNumberTran
 import {NumberFlowEngine,numberFlowCommit,numberFlowWebMotion,playSlideEffect,type NumberFlowSpin} from './animated-number-flow.js';
 import {forEachNumberFlowTurn,numberFlowNeutral,resolveNumberFlowTimings,type NumberFlowDigits,type NumberFlowTiming} from '@bloxwap/hig/contracts/number-flow';
 import {useLayoutDirection,useReadoutFormat,useReducedMotion} from './provider.js';
-import {tokens as higTokens} from '@bloxwap/hig/tokens';
+import {nativeMetrics as higTokens} from '@bloxwap/hig/tokens/native-metrics';
 import * as en from '@bloxwap/hig/contracts/messages';
 import {presentNumberFormat} from '@bloxwap/hig/contracts/environment';
 export type AnimatedNumberTrend=-1|0|1|((oldValue:number,newValue:number)=>-1|0|1);
@@ -87,7 +87,7 @@ function slideFrames(movement:-1|0|1){
  return {outgoing,incoming};
 }
 const useCommitEffect=typeof window==='undefined'?useEffect:useLayoutEffect;
-const slideDown=slideFrames(-1),slideFade=slideFrames(0),slideUp=slideFrames(1);
+const slideDown=/* @__PURE__ */ slideFrames(-1),slideFade=/* @__PURE__ */ slideFrames(0),slideUp=/* @__PURE__ */ slideFrames(1);
 function SlideReadout({optionsKey,duration=180,trend,options:requested,formattedValue,animateFormatted=false,animated=true,className,...rest}:AnimatedNumberProps&{optionsKey?:string}){
  const {locale,numberFormat,staleLabel}=useReadoutFormat(requested?.style==='currency');const direction=useLayoutDirection(),reducedMotion=useReducedMotion()||!animated,hidden=typeof document!=='undefined'&&document.visibilityState==='hidden';const props={...rest,options:presentNumberFormat(requested,numberFormat)};const element=useRef<HTMLSpanElement>(null);const previous=useRef<{value:number|null|undefined;signature:string;getModel:()=>ReturnType<typeof createAnimatedNumberModel>}|null>(null);const generation=useRef(0);const active=useRef<Animation[]>([]);
  const known=props.value!=null&&Number.isFinite(props.value),own=known&&!!formattedValue;
@@ -151,7 +151,7 @@ function SlideReadout({optionsKey,duration=180,trend,options:requested,formatted
 
 interface FlowMember {measure:()=>void;flip:()=>void}
 interface FlowGroup {join:(member:FlowMember)=>()=>void;willUpdate:()=>void;didUpdate:()=>void}
-const FlowGroupContext=React.createContext<FlowGroup|null>(null);
+const FlowGroupContext=/* @__PURE__ */ React.createContext<FlowGroup|null>(null);
 /**
  * Moves the flowing figures inside it together: when one changes width, its neighbours in the group slide to their new
  * positions instead of jumping, as the parts of a single figure do. For a row of figures that read as one, such as the units

@@ -15,7 +15,7 @@ import * as model from '@bloxwap/hig/contracts/avatar';
 vi.mock('@bloxwap/hig/contracts/avatar',async importOriginal=>{const actual=await importOriginal<typeof import('@bloxwap/hig/contracts/avatar')>();return {...actual,beamAvatar:vi.fn(actual.beamAvatar),avatarSide:vi.fn(actual.avatarSide)};});
 const computed=()=>vi.mocked(model.beamAvatar).mock.calls.length;
 const rendered=()=>vi.mocked(model.avatarSide).mock.calls.length;
-afterEach(cleanup);
+afterEach(()=>{cleanup();vi.restoreAllMocks();});
 const address='0x1111111111111111111111111111111111111111';
 const vivid=['#00FF00','#00BBFF','#FF14A0','#FFFA00','#C300FF'];
 const avatar=()=>document.querySelector<HTMLElement>('.hig-avatar')!;

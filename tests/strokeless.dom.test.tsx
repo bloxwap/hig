@@ -14,7 +14,7 @@ import * as asyncResult from '../packages/hig/react/src/async-result';
 import {InstallCommand} from '../packages/hig/react/src/blocks';
 import {Toaster,toast,dismissToast} from '../packages/hig/react/src/toast';
 import {HIGProvider} from '../packages/hig/react/src/provider';
-afterEach(()=>{dismissToast();cleanup();});
+afterEach(()=>{dismissToast();cleanup();vi.useRealTimers();vi.unstubAllGlobals();vi.restoreAllMocks();});
 const css='\n'+readFileSync('packages/hig/react/src/styles.css','utf8');
 /** Every declaration block written for exactly this selector, joined. */
 const rule=(selector:string)=>{const blocks=css.split(`\n${selector} {`).slice(1).map(rest=>rest.slice(0,rest.indexOf('}')));if(!blocks.length)throw new Error(`No rule for ${selector}`);return blocks.join(';');};

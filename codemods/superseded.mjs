@@ -37,7 +37,7 @@ export function replaceSuperseded(source){
  const fromHIG=specifier=>specifier.startsWith('@bloxwap/hig/');
  const rename=(element,specifier)=>{
   const imported=(element.propertyName??element.name).text;
-  const next=supersededNames[imported]??(imported==='WalletAddressCoreProps'&&webWalletAddress.has(specifier)?'WalletAddressProps':undefined);
+  const next=(Object.hasOwn(supersededNames,imported)?supersededNames[imported]:undefined)??(imported==='WalletAddressCoreProps'&&webWalletAddress.has(specifier)?'WalletAddressProps':undefined);
   if(!next)return;
   const local=element.name.text,typeOnly=element.isTypeOnly?'type ':'';
   edits.push({start:element.getStart(file),end:element.end,value:`${typeOnly}${next===local?next:`${next} as ${local}`}`});
@@ -46,9 +46,9 @@ export function replaceSuperseded(source){
   if((ts.isImportDeclaration(node)||ts.isExportDeclaration(node))&&node.moduleSpecifier&&ts.isStringLiteral(node.moduleSpecifier)&&fromHIG(node.moduleSpecifier.text)){
    const bindings=ts.isImportDeclaration(node)?node.importClause?.namedBindings:node.exportClause;
    if(bindings&&(ts.isNamedImports(bindings)||ts.isNamedExports(bindings)))for(const element of bindings.elements)rename(element,node.moduleSpecifier.text);
-   else if(bindings&&supersededPaths[node.moduleSpecifier.text])warnings.push(`Namespace use of ${node.moduleSpecifier.text}: check it for ${Object.keys(supersededNames).join(', ')}`);
+   else if(bindings&&Object.hasOwn(supersededPaths,node.moduleSpecifier.text))warnings.push(`Namespace use of ${node.moduleSpecifier.text}: check it for ${Object.keys(supersededNames).join(', ')}`);
   }
-  if(ts.isStringLiteralLike(node)&&supersededPaths[node.text]){
+  if(ts.isStringLiteralLike(node)&&Object.hasOwn(supersededPaths,node.text)){
    const quote=source[node.getStart(file)];edits.push({start:node.getStart(file),end:node.end,value:quote+supersededPaths[node.text]+quote});
   }
   if(ts.isJsxAttribute(node)&&node.name.getText(file)==='dgen')warnings.push('The chart prop `dgen` is now `degen`; rename it by hand');

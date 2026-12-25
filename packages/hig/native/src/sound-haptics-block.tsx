@@ -4,7 +4,8 @@ import {formatNumber} from './number-format.js';
 import {useColors,useFills,useLayoutDirection,useNumberLocale} from './provider.js';
 import {Text} from './surface.js';
 import {Button} from './button.js';
-import {SettingCard,SettingHeader,SettingSwitch,type SettingAction} from './setting-switch.js';
+import {ScreenHeader} from './screen-header.js';
+import {SettingCard,SettingSwitch,type SettingAction} from './setting-switch.js';
 import {StickyHeaderLayout} from './sticky-header.js';
 export type {SettingAction} from './setting-switch.js';
 import {ChevronIcon} from './icons.js';
@@ -113,7 +114,7 @@ export function SoundHapticsBlock({title,description,sections,onBack,headerActio
  const choices=device?.choices;
  const goBack=()=>setDeviceId(null);
  const selectDevice=(value:string)=>{choices?.onValueChange(value);goBack();};
- const header=<SettingHeader testID='sound' title={choices?.label??title} onBack={choices?goBack:onBack} action={headerAction}/>;
+ const header=<ScreenHeader testID='sound' title={choices?.label??title} onBack={choices?goBack:onBack} action={headerAction}/>;
  const body=choices?<View style={{marginTop:16}}><RadioGroup label={choices.label} options={choices.options} value={choices.value} disabled={device?.disabled} onValueChange={selectDevice}/></View>:<>
   {description?<Text testID='sound-description' style={{...caption,marginTop:16,paddingHorizontal:4}}>{description}</Text>:null}
   {sections.length>0?<View testID='sound-sections' style={{gap:8,marginTop:16}}>{sections.map(section=><SoundCard key={section.id} onChooseDevice={setDeviceId} {...section}/>)}</View>:null}

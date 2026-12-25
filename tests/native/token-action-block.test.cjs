@@ -21,7 +21,6 @@ const title=view=>text(all(view,'token-title').find(node=>typeof node.type==='st
 const bars=view=>view.findAllByType(BarMark);
 const total=view=>bars(view)[0].findAllByType(NumberFlow)[0];
 const buttons=view=>view.findAllByType(Button).filter(button=>String(button.props.testID).startsWith('token-action-'));
-const label=button=>text(button.findAll(node=>typeof node.type==='string'&&node.props.testID===button.props.testID)[0]??button);
 afterEach(()=>{if(root)act(()=>root.unmount());root=undefined;});
 
 it('shows the header: the symbol as the heading, Back only with onBack, and the host action on the trailing edge',()=>{

@@ -9,12 +9,20 @@ export function decimal(value:string|number,places=100):string {
  const digits=match[1]+(match[2]??''),point=match[1].length+exponent;
  const whole=point<=0?'0':digits.slice(0,point).padEnd(point,'0');
  const fraction=(point<0?'0'.repeat(-point)+digits:digits.slice(point)).slice(0,places).replace(/0+$/,'');
- return whole.replace(/^0+(?=\d)/,'')+(fraction?'.'+fraction:'');
+ const result=whole.replace(/^0+(?=\d)/,'')+(fraction?'.'+fraction:'');
+ if(result.length>1000)throw new RangeError('Invalid decimal precision or length');
+ return result;
 }
+function checkPlaces(places:number){if(!Number.isInteger(places)||places<0||places>100)throw new RangeError('Invalid decimal precision');}
 function parts(value:string|number){const [whole,fraction='']=decimal(value).split('.');return {n:BigInt(whole+fraction),scale:fraction.length};}
-function format(n:bigint,scale:number,places=100){const raw=n.toString().padStart(scale+1,'0');return decimal(scale?raw.slice(0,-scale)+'.'+raw.slice(-scale):raw,places);}
-export function decimalMultiply(a:string|number,b:string|number,places=100){const x=parts(a),y=parts(b);return format(x.n*y.n,x.scale+y.scale,places);}
-export function decimalDivide(a:string|number,b:string|number,places=18){const x=parts(a),y=parts(b);if(!y.n)return '0';if(!Number.isInteger(places)||places<0||places>100)throw new RangeError('Invalid decimal precision');return format(x.n*10n**BigInt(y.scale+places)/(y.n*10n**BigInt(x.scale)),places);}
+function format(n:bigint,scale:number,places:number){
+ const raw=n.toString().padStart(scale+1,'0');
+ const whole=scale?raw.slice(0,-scale):raw;
+ const fraction=scale?raw.slice(-scale).slice(0,places).replace(/0+$/,''):'';
+ return whole+(fraction?'.'+fraction:'');
+}
+export function decimalMultiply(a:string|number,b:string|number,places=100){checkPlaces(places);const x=parts(a),y=parts(b);return format(x.n*y.n,x.scale+y.scale,places);}
+export function decimalDivide(a:string|number,b:string|number,places=18){checkPlaces(places);const x=parts(a),y=parts(b);if(!y.n)return '0';return format(x.n*10n**BigInt(y.scale+places)/(y.n*10n**BigInt(x.scale)),places,places);}
 export function decimalCompare(a:string|number,b:string|number){const x=parts(a),y=parts(b),left=x.n*10n**BigInt(y.scale),right=y.n*10n**BigInt(x.scale);return left<right?-1:left>right?1:0;}
 interface DecimalGlyphs {separator:string;digits:readonly string[]}
 const localeGlyphs=new Map<string,DecimalGlyphs|null>();

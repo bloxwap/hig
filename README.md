@@ -88,17 +88,16 @@ Start the test consumers together with `bun run dev:fixtures`: Vite at port `517
 
 ### Compiler
 
-Type checking and package/docs builds use [`tsrs`](https://github.com/oxc-project/tsrs) `0.18.0-ts7.1.0-dev.20260929`, with native binaries for macOS on Apple silicon and Linux x64/arm64. On Windows or an Intel Mac, use the TypeScript 7.0.2 fallbacks:
+Type checking and package/docs builds use [`tsrs`](https://github.com/oxc-project/tsrs) `0.18.0-ts7.1.0-dev.20260929`, with native binaries for macOS on Apple silicon and Linux x64/arm64. On Windows or an Intel Mac, `scripts/compiler.mjs` automatically falls back to TypeScript 7.1.2 (`typescript-7`), so `bun run build`, `bun run typecheck`, and `bun run docs:check` work without separate scripts. To force TypeScript 7.1.2 on a supported platform, pass `--tsc` directly:
 
 ```sh
-bun run build:tsc
-bun run typecheck:tsc
-bun run docs:check:tsc
+node scripts/build.mjs --tsc
+node scripts/tsc.mjs --tsc --noEmit
 ```
 
 Token aliases come from `packages/hig/tokens/source.json`; authored palette provenance is pinned in `packages/hig/tokens/upstream-palette.json`. Never edit generated outputs directly: run `bun run generate` and keep source and generated changes together.
 
-Publishing a GitHub release tagged `v*` triggers the maintainer-approved npm workflow. Local `release:dry-run` only builds and verifies artifacts; it never publishes. See the [release guide](docs/governance/release.md) for the full validation and release process.
+Publishing a GitHub release tagged `v*` triggers the npm release workflow. Local `release:dry-run` only builds and verifies artifacts; it never publishes. See the [release guide](docs/governance/release.md) for the full validation and release process.
 
 ## License
 

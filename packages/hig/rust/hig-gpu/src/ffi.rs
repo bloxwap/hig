@@ -25,6 +25,15 @@ fn ffi_catch<T>(default: T, f: impl FnOnce() -> T) -> T {
     catch_unwind(AssertUnwindSafe(f)).unwrap_or(default)
 }
 
+#[inline]
+fn sanitize_dpr(dpr: f32) -> f32 {
+    if dpr.is_finite() {
+        dpr.clamp(1.0, 8.0)
+    } else {
+        1.0
+    }
+}
+
 #[repr(C)]
 pub struct HigTargetSpecC {
     pub price: f64,
@@ -236,6 +245,11 @@ fn create_viewport_with_surface(
         wgpu::TextureFormat::Rgba8Unorm
     };
 
+    let max_dim = device.limits().max_texture_dimension_2d.max(1);
+    let safe_w = width_px.clamp(1, max_dim);
+    let safe_h = height_px.clamp(1, max_dim);
+    let safe_dpr = sanitize_dpr(dpr);
+
     let surface_slot = surface.map(|surf| {
         let caps = surf.get_capabilities(&adapter);
         let present_mode = if caps.present_modes.contains(&wgpu::PresentMode::Fifo) {
@@ -261,8 +275,8 @@ fn create_viewport_with_surface(
         let config = wgpu::SurfaceConfiguration {
             usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
             format,
-            width: width_px.max(1),
-            height: height_px.max(1),
+            width: safe_w,
+            height: safe_h,
             present_mode,
             desired_maximum_frame_latency: 2,
             alpha_mode,
@@ -276,10 +290,9 @@ fn create_viewport_with_surface(
         }
     });
 
-    let safe_dpr = dpr.max(1.0);
     let mut scene = AltimeterScene::new(
-        (width_px.max(1) as f64) / (safe_dpr as f64),
-        (height_px.max(1) as f64) / (safe_dpr as f64),
+        (safe_w as f64) / (safe_dpr as f64),
+        (safe_h as f64) / (safe_dpr as f64),
         safe_dpr,
     );
     scene.set_flags(SceneFlags {
@@ -296,8 +309,8 @@ fn create_viewport_with_surface(
             renderer,
             surface: surface_slot,
             scene,
-            width_px: width_px.max(1),
-            height_px: height_px.max(1),
+            width_px: safe_w,
+            height_px: safe_h,
             dpr: safe_dpr,
             display_p3,
             bound_slot: None,
@@ -842,11 +855,15 @@ pub extern "C" fn hig_vp_attach_android_window(
             } else {
                 wgpu::SurfaceColorSpace::Auto
             };
+            let max_dim = inner.renderer.device.limits().max_texture_dimension_2d.max(1);
+            let w = width_px.clamp(1, max_dim);
+            let h = height_px.clamp(1, max_dim);
+            let d = sanitize_dpr(dpr);
             let config = wgpu::SurfaceConfiguration {
                 usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
                 format: inner.renderer.format,
-                width: width_px.max(1),
-                height: height_px.max(1),
+                width: w,
+                height: h,
                 present_mode,
                 desired_maximum_frame_latency: 2,
                 alpha_mode,
@@ -858,9 +875,6 @@ pub extern "C" fn hig_vp_attach_android_window(
                 surface: surf,
                 config,
             });
-            let w = width_px.max(1);
-            let h = height_px.max(1);
-            let d = dpr.max(1.0);
             inner.width_px = w;
             inner.height_px = h;
             inner.dpr = d;
@@ -899,10 +913,10 @@ pub extern "C" fn hig_vp_resize(vp: *mut HigViewport, width_px: u32, height_px: 
             return;
         }
         let mut inner = unsafe { &*vp }.inner.lock();
-        let max_dim = inner.renderer.device.limits().max_texture_dimension_2d;
+        let max_dim = inner.renderer.device.limits().max_texture_dimension_2d.max(1);
         inner.width_px = width_px.clamp(1, max_dim);
         inner.height_px = height_px.clamp(1, max_dim);
-        inner.dpr = dpr.max(1.0);
+        inner.dpr = sanitize_dpr(dpr);
         let w = inner.width_px;
         let h = inner.height_px;
         let d = inner.dpr;

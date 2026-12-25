@@ -48,6 +48,7 @@
     "screenheader",
     "pinned-headers",
     "shared-host-hooks",
+    "advancedblock",
     "when-to-use-and-examples",
     "states-interaction-and-accessibility",
     "platform-mapping-and-limits",
@@ -65,6 +66,7 @@
     "states-interaction-and-accessibility",
     "moved-from-bloxwaphigreactchart-96",
     "platform-mapping-and-limits",
+    "native-gpu-viewport-bloxwaphignativeviewport",
     "validation-and-citation"
   ],
   "/docs/guides/components/fields/": [

@@ -1,5 +1,5 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react';
-import type {ChoicesProps} from './selection.js';
+import type {ChoicesProps} from './selection-controls.js';
 
 import {rowMeasurements} from './row-measurements.js';
 

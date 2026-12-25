@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import React from 'react';
 import {readFileSync} from 'node:fs';
-import {afterEach,beforeAll,describe,expect,it,vi} from 'vitest';
-import {act,cleanup,render,screen,waitFor} from '@testing-library/react';
+import {afterEach,beforeAll,beforeEach,describe,expect,it,vi} from 'vitest';
+import {act,cleanup,fireEvent,render,screen,waitFor} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {Toaster,toast,dismissToast,ToastAction,PINNED_TOASTER} from '../packages/hig/react/src/toast';
 import {Toast} from '../packages/hig/react/src/status';
@@ -10,7 +10,9 @@ import {Button} from '../packages/hig/react/src/button';
 import {HIGProvider} from '../packages/hig/react/src/provider';
 // jsdom has no pointer capture, which Sonner asks for on every press inside a toast.
 beforeAll(()=>{Element.prototype.setPointerCapture??=()=>{};});
-afterEach(()=>{dismissToast();cleanup();});
+let user:ReturnType<typeof userEvent.setup>;
+beforeEach(()=>{user=userEvent.setup({delay:null});});
+afterEach(()=>{dismissToast();cleanup();vi.useRealTimers();});
 const css=readFileSync('packages/hig/react/src/styles.css','utf8'),tokens=readFileSync('packages/hig/tokens/dist/tokens.css','utf8');
 const capsules=()=>[...document.querySelectorAll<HTMLElement>('.hig-toast-item')];
 const host=()=>document.querySelector<HTMLElement>('[data-sonner-toaster]')!;
@@ -26,7 +28,7 @@ describe('web toasts: the unified API over Sonner',()=>{
   // Tile (holding the symbol), message, action, close: the action sits before the close button.
   expect([...capsule.children].map(child=>child.className.split(' ')[0]||child.tagName.toLowerCase())).toEqual(['hig-toast-tile','hig-toast-message','hig-button','hig-toast-close']);
   expect(capsule.querySelector('.hig-toast-tile > svg.hig-toast-icon')).toBeTruthy();
-  await userEvent.click(screen.getByRole('button',{name:'Retry'}));expect(retry).toHaveBeenCalledTimes(1);
+  await user.click(screen.getByRole('button',{name:'Retry'}));expect(retry).toHaveBeenCalledTimes(1);
   // Sonner's region takes the provider's name for it.
   expect(document.querySelector('section[aria-label^="Notifications reçues"]')).toBeTruthy();
   // An explicit name wins; a notice without a description stays a full pill.
@@ -65,16 +67,24 @@ describe('web toasts: the unified API over Sonner',()=>{
    act(()=>{vi.advanceTimersByTime(100);});expect(expired).toHaveBeenCalledTimes(1);
   }finally{vi.useRealTimers();}
  });
- it('tells the owner how a notice ended: dismissed by its close button or by dismissToast, or timed out',async()=>{
-  render(<HIGProvider><Toaster/></HIGProvider>);
-  const closed=vi.fn(),dropped=vi.fn(),expired=vi.fn(),untouched=vi.fn();
-  act(()=>{toast('First',{duration:Infinity,onDismiss:closed,onAutoClose:untouched});toast('Second',{id:'second',duration:Infinity,onDismiss:dropped});toast('Third',{duration:30,onAutoClose:expired,onDismiss:untouched});});
-  await userEvent.click(await screen.findByRole('button',{name:'Dismiss First'}));
-  await waitFor(()=>expect(closed).toHaveBeenCalledTimes(1));
-  act(()=>{dismissToast('second');});
-  await waitFor(()=>expect(dropped).toHaveBeenCalledTimes(1));
-  await waitFor(()=>expect(expired).toHaveBeenCalledTimes(1));
-  expect(untouched).not.toHaveBeenCalled();
+ it('tells the owner how a notice ended: dismissed by its close button or by dismissToast, or timed out',()=>{
+  vi.useFakeTimers({toFake:['setTimeout','clearTimeout','requestAnimationFrame','cancelAnimationFrame','Date']});
+  try{
+   render(<HIGProvider><Toaster/></HIGProvider>);
+   const closed=vi.fn(),dropped=vi.fn(),expired=vi.fn(),untouched=vi.fn();
+   act(()=>{toast('First',{duration:Infinity,onDismiss:closed,onAutoClose:untouched});toast('Second',{id:'second',duration:Infinity,onDismiss:dropped});toast('Third',{duration:1000,onAutoClose:expired,onDismiss:untouched});});
+   act(()=>{vi.advanceTimersByTime(0);});
+   fireEvent.click(screen.getByRole('button',{name:'Dismiss First'}));
+   act(()=>{vi.advanceTimersByTime(40);});
+   expect(closed).toHaveBeenCalledTimes(1);
+   act(()=>{dismissToast('second');});
+   act(()=>{vi.advanceTimersByTime(40);});
+   expect(dropped).toHaveBeenCalledTimes(1);
+   expect(expired).not.toHaveBeenCalled();
+   act(()=>{vi.advanceTimersByTime(920);});
+   expect(expired).toHaveBeenCalledTimes(1);
+   expect(untouched).not.toHaveBeenCalled();
+  }finally{vi.useRealTimers();}
  });
  it('gives Sonner the shared stack figures and offsets that clear the safe area',async()=>{
   const {rerender}=render(<HIGProvider direction='rtl'><Toaster/></HIGProvider>);
@@ -177,7 +187,7 @@ describe('toast presentation options',()=>{
   expect(capsule.dataset.layout).toBe('stacked');
   expect(primary.closest('.hig-toast-actions')?.getAttribute('data-count')).toBe('2');
   expect(primary.dataset.rank).toBe('primary');expect(screen.getByRole('button',{name:'Close'}).dataset.rank).toBe('secondary');
-  await userEvent.click(primary);expect(confirm).toHaveBeenCalledTimes(1);
+  await user.click(primary);expect(confirm).toHaveBeenCalledTimes(1);
   expect(css).toContain(".hig-toast-action[data-rank='secondary'] { color:var(--hig-muted); }");
  });
  it('makes the tile and message one control with onPress, apart from the close button',async()=>{
@@ -187,7 +197,7 @@ describe('toast presentation options',()=>{
   const body=await screen.findByRole('button',{name:'Open the tournament'});
   expect(body.classList.contains('hig-toast-body')).toBe(true);expect(body.querySelector('.hig-toast-tile')).toBeTruthy();
   expect(body.contains(screen.getByRole('button',{name:"Dismiss It's live"}))).toBe(false);
-  await userEvent.click(body);expect(open).toHaveBeenCalledTimes(1);
+  await user.click(body);expect(open).toHaveBeenCalledTimes(1);
  });
 });
 
@@ -195,7 +205,7 @@ it('runs onClose for the close control only, before onDismiss, and not for dismi
  const order:string[]=[];
  render(<HIGProvider><Toaster/></HIGProvider>);
  act(()=>{toast('Minimums',{id:'a',duration:Infinity,onClose:()=>order.push('close'),onDismiss:()=>order.push('dismiss')});});
- await userEvent.click(await screen.findByRole('button',{name:'Dismiss Minimums'}));
+ await user.click(await screen.findByRole('button',{name:'Dismiss Minimums'}));
  await waitFor(()=>expect(order).toEqual(['close','dismiss']));
  act(()=>{toast('Bridge',{id:'b',duration:Infinity,onClose:()=>order.push('close b')});});
  await screen.findByRole('button',{name:'Dismiss Bridge'});

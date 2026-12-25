@@ -10,7 +10,8 @@ import { ScanLine } from '@bloxwap/icons/native/scan-line';
 import { Wallet } from '@bloxwap/icons/native/wallet';
 import React,{createContext} from 'react';
 import {Image,Pressable,View,type FlatListProps,type Insets,type ViewStyle} from 'react-native';
-import {useColors,useFills,useHIG,useMessages} from './provider.js';
+import {useColors,useFills,useHIG,useMessageOverrides, resolveMessage} from './provider.js';
+import * as en from '@bloxwap/hig/contracts/messages';
 import {Heading,Text} from './surface.js';
 import {IconButton} from './button.js';
 import {ChevronIcon} from './icons.js';
@@ -51,9 +52,9 @@ export function SwapKeypad({onKey,label,deleteLabel}: {onKey:(key:string)=>void;
 }
 /** A view's heading: the title, with Back before it when the view can be left. Shared by the pushed views and a titled main view. */
 export function SwapHeader({title,onBack}: {title:string;onBack?:()=>void}){
- const colors=useColors();const t=useMessages();const {direction}=useHIG();
+ const colors=useColors();const t=useMessageOverrides();const {direction}=useHIG();
  return <View testID='swap-header' style={{flexDirection:'row',alignItems:'center',gap:4,minHeight:44,paddingStart:onBack?0:4}}>
-  {onBack?<IconButton intent='ghost' label={t.back} suppressFeedback testID='swap-back' onPress={onBack}><View style={{transform:[{rotate:direction==='rtl'?'-90deg':'90deg'}]}}><ChevronIcon color={colors.text}/></View></IconButton>:null}
+  {onBack?<IconButton intent='ghost' label={resolveMessage(t.back, en.back)} suppressFeedback testID='swap-back' onPress={onBack}><View style={{transform:[{rotate:direction==='rtl'?'-90deg':'90deg'}]}}><ChevronIcon color={colors.text}/></View></IconButton>:null}
   <Heading style={{fontWeight:'700',flexShrink:1}}>{title}</Heading>
  </View>;
 }

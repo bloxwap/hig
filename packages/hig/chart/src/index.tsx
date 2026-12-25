@@ -4,11 +4,11 @@
 import React,{Suspense,lazy,useMemo} from 'react';
 import type {ChartProps} from '@bloxwap/chart/react';
 import type {DeepPartial,ChartConfig} from '@bloxwap/chart/config';
-import {tokens} from '@bloxwap/hig/tokens';
+import {nativeSrgb} from '@bloxwap/hig/tokens/native-colors';
 import * as en from '@bloxwap/hig/contracts/messages';
 import {useHIG,useColors} from '@bloxwap/hig/react/provider';
-const Chart=lazy(()=>import('@bloxwap/chart/react').then(m=>({default:m.Chart})));
-export const chartTheme:DeepPartial<ChartConfig>={theme:{background:tokens.colors.surface.srgb,textColor:tokens.colors.text.srgb,borderColor:tokens.colors.border.srgb,fontFamily:'Bloxwap Sans, system-ui, sans-serif',monoFamily:'Bloxwap Mono, monospace'},grid:{color:tokens.colors.border.srgb},crosshair:{color:tokens.colors.muted.srgb,labelBackground:tokens.colors.action.srgb,labelColor:tokens.colors.onAction.srgb},series:{upColor:tokens.colors.buy.srgb,downColor:tokens.colors.sell.srgb}};
+const Chart=/* @__PURE__ */ lazy(()=>import('@bloxwap/chart/react').then(m=>({default:m.Chart})));
+export const chartTheme:DeepPartial<ChartConfig>={theme:{background:nativeSrgb.surface,textColor:nativeSrgb.text,borderColor:nativeSrgb.border,fontFamily:'Bloxwap Sans, system-ui, sans-serif',monoFamily:'Bloxwap Mono, monospace'},grid:{color:nativeSrgb.border},crosshair:{color:nativeSrgb.muted,labelBackground:nativeSrgb.action,labelColor:nativeSrgb.onAction},series:{upColor:nativeSrgb.buy,downColor:nativeSrgb.sell}};
 /** Web canvas only. Native uses labeled price rows; no embedded engine or WebView claim. */
 export function PriceChart({summary,...props}:ChartProps & {summary:string}){const {messages}=useHIG();const colors=useColors();const theme=useMemo(()=>({...chartTheme,crosshair:{...chartTheme.crosshair,labelBackground:colors.action,labelColor:colors.onAction}}),[colors]);return <figure><figcaption>{summary}</figcaption><Suspense fallback={<p role='status'>{messages.loadingChart??en.loadingChart}</p>}><Chart {...props} preset={theme}/></Suspense></figure>;}
 export {AltimeterChart,type AltimeterChartProps,type AltimeterPosition} from './altimeter-chart.js';

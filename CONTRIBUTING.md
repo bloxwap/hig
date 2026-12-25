@@ -13,7 +13,7 @@ Every PR:
 2. Runs `bun install --frozen-lockfile`, `bun run check` and `bun run bench:check`. See the [quality guide](docs/governance/quality.md) for the package, example, docs and browser checks relevant to the change.
 3. Updates source and generated artifacts together and keeps examples out of runtime packages.
 4. Labels evidence as automated, browser, iOS Simulator, Android emulator or physical device. It never claims a mock or simulator proves physical sound, haptics, VoiceOver or display output.
-5. Moves a performance budget only on purpose: when a change rightly costs more, `npm run bench:update` rewrites `scripts/perf/budgets.json` in the same PR, and the PR says which budget moved and why.
+5. Moves a performance budget only on purpose: when a change rightly costs more, `bun run bench:update` rewrites `scripts/perf/budgets.json` in the same PR, and the PR says which budget moved and why.
 6. Lists checks it did not run and any upstream gaps. Every drift exception it adds has an owner, a reason, an expiry no more than 180 days ahead, and a tracking issue.
 
 Cite HIG with a version and an immutable commit permalink. Publication runs only through the guarded release process (#56). The dry run never publishes, tags or creates releases.

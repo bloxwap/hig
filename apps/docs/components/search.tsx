@@ -1,8 +1,7 @@
 'use client';
 
-import { experimental_useSearch as useSearch } from 'fumadocs-core/search/client';
 import type { SortedResult } from 'fumadocs-core/search';
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { SearchReply, SearchRequest } from './search.worker';
 import {
   SearchDialog, SearchDialogClose, SearchDialogContent, SearchDialogHeader,
@@ -14,6 +13,35 @@ import { asset } from '@/lib/site';
 
 function NoResults() {
   return <div role="status" className="search-empty"><EmptyState title="No results" description="Try a shorter or different term, or browse the documentation navigation." /></div>;
+}
+
+function useDebouncedSearch(run: (query: string) => Promise<SortedResult[]>, delayMs = 150) {
+  const [search, setSearch] = useState('');
+  const [state, setState] = useState<{query: string; run?: typeof run; items?: SortedResult[]; error?: unknown}>({query: ''});
+  const empty = search.length === 0;
+  if (empty && (state.query !== '' || state.items !== undefined || state.error !== undefined)) {
+    setState({query: ''});
+  }
+  useEffect(() => {
+    if (empty) return;
+    let active = true;
+    const timer = setTimeout(async () => {
+      try {
+        const items = await run(search);
+        if (active) setState({query: search, run, items});
+      } catch (error) {
+        if (active) setState(prev => ({...prev, query: search, run, error}));
+      }
+    }, delayMs);
+    return () => { active = false; clearTimeout(timer); };
+  }, [search, empty, delayMs, run]);
+  return {
+    search,
+    onSearchChange: setSearch,
+    isLoading: !empty && (state.query !== search || state.run !== run),
+    items: empty ? null : (state.items ?? null),
+    error: empty ? undefined : state.error,
+  };
 }
 
 export default function StaticSearch(props: SharedProps) {
@@ -49,7 +77,7 @@ export default function StaticSearch(props: SharedProps) {
     });
     return results;
   },[stop]);
-  const { search, onSearchChange, isLoading, data, error } = useSearch(run,{delayMs:150});
+  const { search, onSearchChange, isLoading, items, error } = useDebouncedSearch(run, 150);
   return <SearchDialog search={search} onSearchChange={onSearchChange} isLoading={isLoading} {...props}>
     <SearchDialogOverlay />
     <SearchDialogContent
@@ -69,7 +97,7 @@ export default function StaticSearch(props: SharedProps) {
       <span role="status" className="hig-sr-only">{isLoading ? 'Searching documentation…' : ''}</span>
       {error
         ? <div className="search-error"><Alert title="Search is unavailable" severity="error"><p>Edit your query to retry, or browse the documentation navigation.</p></Alert></div>
-        : <SearchDialogList className="search-results" items={data?.items ?? null} Empty={NoResults} />}
+        : <SearchDialogList className="search-results" items={items} Empty={NoResults} />}
     </SearchDialogContent>
   </SearchDialog>;
 }

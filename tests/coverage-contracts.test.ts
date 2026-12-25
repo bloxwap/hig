@@ -62,6 +62,10 @@ describe('address coverage',()=>{
   expect(solVert[0].leading).toBe('Sola');
 
   expect(addressGrid('','solana','horizontal')).toEqual([]);
+  const unknownVert=addressGrid('0x1234567890abcdef','unknown' as never,'vertical');
+  expect(unknownVert.map(r=>r.leading+r.middle+r.trailing).join('')).toBe('0x1234567890abcdef');
+  const protoVert=addressGrid('0x1234567890abcdef','toString' as never,'vertical');
+  expect(protoVert).toEqual(unknownVert);
  });
 });
 
@@ -225,6 +229,8 @@ describe('format coverage',()=>{
   expect(intlSignDisplaySupported('unknown' as SignDisplay)).toBe(false);
 
   expect(formatNumber(1.5,'en-US',{signDisplay:'exceptZero'})).toBe('+1.5');
+  expect(formatNumber(42,'en-US',null as never)).toBe('42');
+  expect(formatSignedNumber(42,'en-US',null as never)).toBe('42');
   expect(formatSignedNumber(null)).toBe('—');
   expect(formatSignedNumber(Number.NaN)).toBe('—');
   expect(formatSignedNumber(12.5)).toBe('12.5');
@@ -370,6 +376,12 @@ describe('format coverage',()=>{
   expect(seen).toEqual([null]);
   stopNan();
 
+  const farSeen:(number|null)[]=[];
+  const stopFar=watchCountdown(10_000+1e19,s=>farSeen.push(s));
+  expect(farSeen).toEqual([null]);
+  expect(vi.getTimerCount()).toBe(0);
+  stopFar();
+
   const ticks:(number|null)[]=[];
   const stop=watchCountdown(12_500,s=>ticks.push(s));
   expect(ticks).toEqual([3]);
@@ -490,6 +502,10 @@ describe('messages, motion-blur, number-flow, referral & toast coverage',()=>{
   expect(defaultMessages.pageOf('1','3')).toBe('Page 1 of 3');
   expect(resultCount(1,'en-US')).toBe('1 result');
   expect(resultCount(2,'en-US')).toBe('2 results');
+  expect(resultCount(1200,'en-US')).toBe('1,200 results');
+  expect(resultCount(1200,'bad_locale!!!')).toBe('1200 results');
+  expect(resultCount(1200,'bad_locale!!!')).toBe('1200 results');
+  expect(resultCount(1200,'en-US')).toBe('1,200 results');
   expect(resultCount(2,'de-DE')).toBe('2 results');
   expect(defaultMessages.progressValue('5','10')).toBe('5 of 10');
   expect(defaultMessages.reviewAssetOrder('ETH')).toBe('Review ETH order');

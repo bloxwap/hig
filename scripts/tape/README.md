@@ -1,14 +1,14 @@
 # tape: scripted trade videos from the real web app
 
-`npm run tape` records the web app's trade screen in a phone-sized headless Chromium while a
+`bun run tape` records the web app's trade screen in a phone-sized headless Chromium while a
 **scripted price** plays for one coin. It taps the real UP / DOWN / CLOSE controls at the times
 the script gives. The output is an H.264 MP4 with the app's own sounds as AAC-LC (the payout
 chimes while P&L climbs, the tap and win cues), plus a poster JPEG.
 
 ```sh
-npm run tape -- --script scripts/tape/examples/btc-long.json
+bun run tape -- --script scripts/tape/examples/btc-long.json
 # → artifacts/tape/btc-long.mp4 (1206×2622, the iPhone 17 Pro's screen, 120 fps) and artifacts/tape/btc-long.jpg
-npm run tape -- --script my.json --url http://localhost:3000 --device story --headed  # 1080×1920 (9:16)
+bun run tape -- --script my.json --url http://localhost:3000 --device story --headed  # 1080×1920 (9:16)
 ```
 
 Needs `ffmpeg` on PATH and the Playwright Chromium that `playwright-core` (a HIG dev dependency through Playwright)
@@ -16,11 +16,11 @@ resolves. Each frame is rendered on its own (see Capture below), so a 24 s take 
 5½ minutes on an M-series Mac; `--live` records in real time instead, for drafts.
 
 Copied on 2026-12-08 from the monorepo's `tooling/scripts/tape/`, unchanged apart from paths, so it can grow a
-UI here. `npm run tape:studio` is that UI (see Studio below).
+UI here. `bun run tape:studio` is that UI (see Studio below).
 
 ## Studio
 
-`npm run tape:studio` opens a local page at http://127.0.0.1:3917/ for writing and recording tapes
+`bun run tape:studio` opens a local page at http://127.0.0.1:3917/ for writing and recording tapes
 without editing JSON:
 
 - Start from an example, a JSON file or a shape preset (Rally, Dump, Fakeout, scaled by Move %),
@@ -29,7 +29,7 @@ without editing JSON:
   the taps. The chart is the compiled tape, made by the same `compileTape` the recorder uses, and
   the summary shows the price move while the position is held.
 - **Record** runs `recordTape` and plays the MP4 on the page when it is done. Recordings go to
-  `artifacts/tape/studio/`. **Download script** saves the JSON for `npm run tape`, and
+  `artifacts/tape/studio/`. **Download script** saves the JSON for `bun run tape`, and
   **Copy CLI command** copies the matching command.
 
 The studio records at 120 fps with a 4 s tail by default (the CLI uses 1.5 s), so the payout toast
@@ -155,7 +155,7 @@ vertical wall. At 40×, +0.65% on the price is about +26% on the position.
 - `clock.mjs`: the page's virtual clock (timers, animation frames, CSS and Web Animations, Web Audio) for frame-exact capture.
 - `cli.mjs`: arguments.
 - `studio/`: the local studio page (`server.mjs`, `index.html`, `studio.js`, `studio.css`) and its tests.
-- `tape.test.mjs`: unit tests. `npm run test:tape` runs them with the studio's.
+- `tape.test.mjs`: unit tests. `bun run test:tape` runs them with the studio's.
 
 ## Known limits
 

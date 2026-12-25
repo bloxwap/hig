@@ -17,8 +17,10 @@ const {confettiDuration,confettiStarPoints,confettiStarWedge}=require('@bloxwap/
 const {HIGProvider}=require('../../packages/hig/native/src/provider');
 const {Confetti,confetti,mirrorConfetti}=require('../../packages/hig/native/src/confetti');
 const h=React.createElement;
-let root;
-afterEach(()=>{if(root)act(()=>root.unmount());root=null;mockTimings.length=0;mockClocks.length=0;mockStyles.length=0;mockCancel.mockClear();RN.AccessibilityInfo.isReduceMotionEnabled.mockImplementation(()=>Promise.resolve(false));});
+const seeded=seed=>()=>{seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296;};
+let root,randomSpy;
+beforeEach(()=>{randomSpy=jest.spyOn(Math,'random').mockImplementation(seeded(1));});
+afterEach(()=>{if(root)act(()=>root.unmount());root=null;randomSpy?.mockRestore();mockTimings.length=0;mockClocks.length=0;mockStyles.length=0;mockCancel.mockClear();RN.AccessibilityInfo.isReduceMotionEnabled.mockImplementation(()=>Promise.resolve(false));});
 async function withOS(os,run){const descriptor=Object.getOwnPropertyDescriptor(RN.Platform,'OS');Object.defineProperty(RN.Platform,'OS',{value:os,configurable:true});try{return await run();}finally{Object.defineProperty(RN.Platform,'OS',descriptor);}}
 const tree=(props={},provider={})=>h(HIGProvider,provider,h(Confetti,{testID:'confetti',...props}));
 /** Lets the promises in flight run: the layer's question to the system about reduced motion, and what follows from its answer. */

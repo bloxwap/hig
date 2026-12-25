@@ -3,7 +3,8 @@ import {View,type ScrollViewProps} from 'react-native';
 import {useColors,useHIG} from './provider.js';
 import {Text} from './surface.js';
 import {Button} from './button.js';
-import {SettingCard,SettingHeader,SettingSwitch,type SettingAction} from './setting-switch.js';
+import {ScreenHeader} from './screen-header.js';
+import {SettingCard,SettingSwitch,type SettingAction} from './setting-switch.js';
 import {StickyHeaderLayout} from './sticky-header.js';
 /** One kind of notification. Every word is host text. */
 export interface NotificationsItem {
@@ -59,7 +60,7 @@ export function NotificationsBlock({title,description,items=[],groups,onBack,hea
   </View>;
  };
  const cards=items.map(card);
- const header=<SettingHeader testID='notifications' title={title} onBack={onBack} action={headerAction}/>;
+ const header=<ScreenHeader testID='notifications' title={title} onBack={onBack} action={headerAction}/>;
  const body=<>
   {description?<Text testID='notifications-description' style={{fontSize:14,lineHeight:21,color:colors.muted,marginTop:16,paddingHorizontal:4}}>{description}</Text>:null}
   {items.length>0?<View testID='notifications-items' style={{gap:8,marginTop:16}}>{cards}</View>:null}

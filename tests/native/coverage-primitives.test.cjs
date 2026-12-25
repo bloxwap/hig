@@ -66,6 +66,7 @@ afterEach(() => {
   root = null;
  }
  jest.useRealTimers();
+ jest.restoreAllMocks();
 });
 
 function mount(element, options) {
@@ -280,6 +281,11 @@ describe('backdrop-blur-view.web.tsx', () => {
 describe('button-tint.ts & button.tsx', () => {
  it('handles invalid colors in translucent/buttonTint/halo, pressed styles, IconButton style fn, and Link/Button web+error paths', async () => {
   expect(translucent('not-a-color', 0.5)).toBeUndefined();
+  expect(translucent('#00ff3f', 2)).toBe('#00ff3fff');
+  expect(translucent('#00ff3f', -1)).toBe('#00ff3f00');
+  expect(translucent('#00ff3f', Number.NaN)).toBe('#00ff3f00');
+  expect(translucent('green', 2)).toBe('rgba(0,128,0,1)');
+  expect(translucent('green', Number.NaN)).toBe('rgba(0,128,0,0)');
   expect(buttonTint('not-a-color')).toBe('transparent');
 
   // Button halo undefined branch via unparseable market color + pressed style opacity (enabled & disabled)
@@ -1257,50 +1263,53 @@ describe('status.tsx', () => {
 
   // Toast web live-region timer: normal fire, rapid replace clearing previous timer, removal before timer fires, unmount cleanup
   jest.useFakeTimers();
-  withPlatform('web', () => {
-   const webToast = mount(
-    React.createElement(Toast, { notices: [{ id: 'w1', message: 'First', severity: 'info' }] }),
-   );
-   // Replace before 25ms -> clears timer.current
-   act(() =>
-    root.update(React.createElement(Toast, { notices: [{ id: 'w2', message: 'Second', severity: 'info' }] })),
-   );
-   // Advance 25ms -> announces 'Second'
-   act(() => jest.advanceTimersByTime(30));
-   expect(webToast.findAll(n => n.props.accessibilityLiveRegion === 'polite')[0].props.children).toBe('Second');
+  try {
+   withPlatform('web', () => {
+    const webToast = mount(
+     React.createElement(Toast, { notices: [{ id: 'w1', message: 'First', severity: 'info' }] }),
+    );
+    // Replace before 25ms -> clears timer.current
+    act(() =>
+     root.update(React.createElement(Toast, { notices: [{ id: 'w2', message: 'Second', severity: 'info' }] })),
+    );
+    // Advance 25ms -> announces 'Second'
+    act(() => jest.advanceTimersByTime(30));
+    expect(webToast.findAll(n => n.props.accessibilityLiveRegion === 'polite')[0].props.children).toBe('Second');
 
-   // Add w3 then clear notices before 25ms -> timer fires when previous.current no longer matches delta.next
-   act(() =>
-    root.update(React.createElement(Toast, { notices: [{ id: 'w3', message: 'Third', severity: 'info' }] })),
-   );
-   act(() => root.update(React.createElement(Toast, { notices: [] })));
-   act(() => jest.advanceTimersByTime(30));
+    // Add w3 then clear notices before 25ms -> timer fires when previous.current no longer matches delta.next
+    act(() =>
+     root.update(React.createElement(Toast, { notices: [{ id: 'w3', message: 'Third', severity: 'info' }] })),
+    );
+    act(() => root.update(React.createElement(Toast, { notices: [] })));
+    act(() => jest.advanceTimersByTime(30));
 
-   // Add w4 then unmount before 25ms -> cleanup clears pending timer
-   act(() =>
-    root.update(React.createElement(Toast, { notices: [{ id: 'w4', message: 'Fourth', severity: 'info' }] })),
-   );
+    // Add w4 then unmount before 25ms -> cleanup clears pending timer
+    act(() =>
+     root.update(React.createElement(Toast, { notices: [{ id: 'w4', message: 'Fourth', severity: 'info' }] })),
+    );
+    act(() => root.unmount());
+    root = null;
+   });
+
+   // useTransientNotice: replace active timer, dismiss, and call show after unmount
+   let api;
+   function NoticeHost() {
+    api = useTransientNotice(1000);
+    return React.createElement(Text, null, api.notice ? api.notice.message : 'none');
+   }
+   mount(React.createElement(NoticeHost));
+   act(() => api.show('First'));
+   act(() => api.show('Second', 'warning'));
+   expect(api.notice.message).toBe('Second');
+   act(() => api.dismiss());
+   expect(api.notice).toBeNull();
+   const staleShow = api.show;
    act(() => root.unmount());
    root = null;
-  });
-
-  // useTransientNotice: replace active timer, dismiss, and call show after unmount
-  let api;
-  function NoticeHost() {
-   api = useTransientNotice(1000);
-   return React.createElement(Text, null, api.notice ? api.notice.message : 'none');
+   staleShow('After unmount');
+  } finally {
+   jest.useRealTimers();
   }
-  mount(React.createElement(NoticeHost));
-  act(() => api.show('First'));
-  act(() => api.show('Second', 'warning'));
-  expect(api.notice.message).toBe('Second');
-  act(() => api.dismiss());
-  expect(api.notice).toBeNull();
-  const staleShow = api.show;
-  act(() => root.unmount());
-  root = null;
-  staleShow('After unmount');
-  jest.useRealTimers();
 
   // StatusIndicator unknown runtime state fallback
   mount(React.createElement(StatusIndicator, { label: 'Feed', state: 'custom-state' }));

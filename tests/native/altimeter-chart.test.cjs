@@ -22,7 +22,7 @@ beforeEach(()=>{
  jest.spyOn(global,'cancelAnimationFrame').mockImplementation(()=>{});
  jest.spyOn(AppState,'addEventListener').mockImplementation((event,fn)=>{if(event==='change')appChange=fn;return {remove:jest.fn()};});
 });
-afterEach(()=>{if(root)act(()=>root.unmount());root=null;jest.restoreAllMocks();});
+afterEach(()=>{if(root)act(()=>root.unmount());root=null;jest.useRealTimers();jest.restoreAllMocks();});
 
 it('reads percentage profit and independently paints the short trail and net-loss capsule',()=>{
  mount({price:99,position:{side:'short',breakEvenPrice:100,pnl:-2,capsule:{returnRatio:-.02}},targets:[{id:'entry',price:100,label:'Entry'}]},true);

@@ -29,12 +29,12 @@ export const numberFlowDefaults:{readonly transform:NumberFlowResolvedTiming;rea
 
 const beziers:Readonly<Record<string,readonly [number,number,number,number]>>={standard:[0.22,1,0.36,1],linear:[0,0,1,1],ease:[0.25,0.1,0.25,1],'ease-in':[0.42,0,1,1],'ease-out':[0,0,0.58,1],'ease-in-out':[0.42,0,0.58,1]};
 const finite=(value:unknown):value is number=>typeof value==='number'&&Number.isFinite(value);
-const validEasing=(easing:unknown):easing is NumberFlowEasing=>easing==='number-flow'||(typeof easing==='string'&&easing in beziers)||(Array.isArray(easing)&&easing.length===4&&easing.every(finite)&&easing[0]>=0&&easing[0]<=1&&easing[2]>=0&&easing[2]<=1);
+const validEasing=(easing:unknown):easing is NumberFlowEasing=>easing==='number-flow'||(typeof easing==='string'&&Object.hasOwn(beziers,easing))||(Array.isArray(easing)&&easing.length===4&&easing.every(finite)&&easing[0]>=0&&easing[0]<=1&&easing[2]>=0&&easing[2]<=1);
 
 /** The control points of a curve, or `null` for `'number-flow'`, which is sampled rather than a bezier. */
 export function numberFlowBezier(easing:NumberFlowEasing):readonly [number,number,number,number]|null{
  if(easing==='number-flow')return null;
- return typeof easing==='string'?beziers[easing]??beziers.standard:easing;
+ return typeof easing==='string'?(Object.hasOwn(beziers,easing)?beziers[easing]:beziers.standard):easing;
 }
 let sampledEasingCSS:string|undefined;
 /** The curve as a CSS easing function, for the Web Animations API. `linear()` needs a browser from 2023; pass `sampled=false` for the nearest bezier instead. */
@@ -67,7 +67,10 @@ export function numberFlowEasingSamples(easing:NumberFlowEasing):readonly number
 }
 /** Progress along a sampled curve at time `progress` (0 to 1), interpolated between the two nearest samples. */
 export function sampleNumberFlowEasing(samples:readonly number[],progress:number):number{
- const scaled=Math.max(0,Math.min(1,progress))*(samples.length-1),index=Math.floor(scaled),start=samples[index],end=samples[index+1]??start;
+ if(!samples.length)return 0;
+ if(Number.isNaN(progress)||progress<=0)return samples[0];
+ if(progress>=1)return samples[samples.length-1];
+ const scaled=progress*(samples.length-1),index=Math.floor(scaled),start=samples[index],end=samples[index+1]??start;
  return start+(end-start)*(scaled-index);
 }
 const clamped=(value:number)=>Math.max(0,Math.min(numberFlowMaxDuration,value));
@@ -167,7 +170,7 @@ export function numberFlowDeltas(previous:readonly NumberFlowPlace[],next:readon
  return deltas;
 }
 /** The glyph index a reel shows at a position that has turned any number of times either way. */
-export function numberFlowGlyph(position:number,length=10):number{return ((Math.round(position)%length)+length)%length;}
+export function numberFlowGlyph(position:number,length=10):number{if(!Number.isFinite(position)||!Number.isFinite(length)||!(length>0))return 0;return ((Math.round(position)%length)+length)%length;}
 // Arabic-script decimal digits and separators remain eligible for a left-to-right reel.
 const reorderedNumberText=/[\u0590-\u065f\u066d-\u06ef\u06fa-\u08ff\u200e\u200f\u202a-\u202e\u2066-\u2069\ufb1d-\ufdff\ufe70-\ufefc\u{10800}-\u{10fff}\u{1e800}-\u{1eeff}]/u;
 /** Whether text can be drawn place by place from left to right without reordering it: no bidi controls and no right-to-left letters (Arabic-script digits are fine). */

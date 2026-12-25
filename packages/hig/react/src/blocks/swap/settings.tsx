@@ -3,7 +3,7 @@ import React,{useEffect,useRef,useState} from 'react';
 import * as en from '@bloxwap/hig/contracts/messages';
 import {PressDecoration,useHIG} from '../../provider.js';
 import {Field,Input} from '../../field.js';
-import {SegmentedControl} from '../../selection.js';
+import {SegmentedControl} from '../../selection-controls.js';
 import {SwapIcon,SwapNumber,SwapViewHeader,formatPercent,percentNumber,usdNumber,type SwapDenomination} from './shared.js';
 export interface SwapFee {label:string;usd:number}
 export const slippagePresets=[0.001,0.005,0.01] as const;

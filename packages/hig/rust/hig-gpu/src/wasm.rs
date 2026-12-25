@@ -101,23 +101,30 @@ impl WasmHigViewport {
         } else {
             wgpu::SurfaceColorSpace::Auto
         };
+        let max_dim = device.limits().max_texture_dimension_2d.max(1);
+        let safe_w = width_px.clamp(1, max_dim);
+        let safe_h = height_px.clamp(1, max_dim);
+        let safe_dpr = if dpr.is_finite() { dpr.clamp(1.0, 8.0) } else { 1.0 };
         let config = wgpu::SurfaceConfiguration {
             usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
             format,
-            width: width_px.max(1),
-            height: height_px.max(1),
+            width: safe_w,
+            height: safe_h,
             present_mode: wgpu::PresentMode::Fifo,
             desired_maximum_frame_latency: 2,
-            alpha_mode: caps.alpha_modes[0],
+            alpha_mode: caps
+                .alpha_modes
+                .first()
+                .copied()
+                .unwrap_or(wgpu::CompositeAlphaMode::Auto),
             view_formats: vec![],
             color_space,
         };
         surface.configure(&device, &config);
 
-        let safe_dpr = dpr.max(1.0);
         let scene = AltimeterScene::new(
-            (width_px.max(1) as f64) / (safe_dpr as f64),
-            (height_px.max(1) as f64) / (safe_dpr as f64),
+            (safe_w as f64) / (safe_dpr as f64),
+            (safe_h as f64) / (safe_dpr as f64),
             safe_dpr,
         );
         let renderer = GpuRenderer::new(device, queue, format);
@@ -132,9 +139,10 @@ impl WasmHigViewport {
     }
 
     pub fn resize(&mut self, width_px: u32, height_px: u32, dpr: f32) {
-        self.config.width = width_px.max(1);
-        self.config.height = height_px.max(1);
-        self.dpr = dpr.max(1.0);
+        let max_dim = self.renderer.device.limits().max_texture_dimension_2d.max(1);
+        self.config.width = width_px.clamp(1, max_dim);
+        self.config.height = height_px.clamp(1, max_dim);
+        self.dpr = if dpr.is_finite() { dpr.clamp(1.0, 8.0) } else { 1.0 };
         self.surface.configure(&self.renderer.device, &self.config);
         self.scene.resize(
             (self.config.width as f64) / (self.dpr as f64),

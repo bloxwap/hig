@@ -5,7 +5,7 @@ import {assertUniqueKeys} from '@bloxwap/hig/contracts/invariants';
 import React,{useCallback,useEffect,useId,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {useControllable,useLayoutDirection,useLocale} from './provider.js';
 import {SelectWindow} from './select-window.js';
-import type {ChoicesProps} from './selection.js';
+import type {ChoicesProps} from './selection-controls.js';
 
 const Option=React.memo(function Option({option,index,id,selected,active,size,onHighlight,onChoose}:{
  option:ChoicesProps['options'][number];index:number;id:string;selected:boolean;active:boolean;size?:number;

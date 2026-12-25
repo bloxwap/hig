@@ -186,6 +186,38 @@ describe('compile', () => {
   test('a script tick overrides the inferred one', () => {
     assert.equal(compileTape(parseTapeScript({ ...base(), tick: 0.5 })).tick, 0.5);
   });
+
+  test('handles adjacent same-step keyframes, extreme prices and non-finite inputs without NaN or RangeError', () => {
+    assert.equal(easeAt('linear', Number.NaN), 0);
+    assert.equal(easeAt('ease', Number.NaN), 0);
+    assert.equal(easeAt('spring', Number.NaN), 0);
+    assert.equal(tickDecimals(0), 0);
+    assert.equal(tickDecimals(1e-200), 100);
+    assert.equal(snap(100, 1e-105, 105), 100);
+    assert.throws(() => hlTick(Number.POSITIVE_INFINITY), /positive/);
+    assert.throws(() => parseTapeScript({ ...base(), tick: 1e-200 }), /tick/);
+    const sameStep = compileTape(
+      parseTapeScript({
+        ...base(),
+        durationMs: 1_000,
+        stepMs: 50,
+        path: [{ t: 0, p: 100 }, { t: 1, p: 200 }, { t: 1_000, p: 300 }],
+        events: [],
+      }),
+    );
+    assert.ok(sameStep.bids.every(Number.isFinite));
+    const huge = compileTape(
+      parseTapeScript({
+        ...base(),
+        durationMs: 1_000,
+        stepMs: 50,
+        noise: { bps: 50, seed: 1 },
+        path: [{ t: 0, p: 1e308 }, { t: 1_000, p: 1e308 }],
+        events: [],
+      }),
+    );
+    assert.ok(huge.bids.every(Number.isFinite));
+  });
 });
 
 describe('installTape', () => {
@@ -358,10 +390,11 @@ describe('installTape', () => {
   test('start() plays the compiled path and returns a wall-clock stamp once', (t) => {
     let now = 1_000;
     t.mock.method(performance, 'now', () => now);
+    t.mock.method(Date, 'now', () => 1_700_000_000_000);
     const tape = install();
     assert.equal(tape.startedAt, null);
     const wall = tape.start();
-    assert.ok(Math.abs(wall - Date.now()) < 50);
+    assert.equal(wall, 1_700_000_000_000);
     assert.equal(tape.start(), null);
     now += 450;
     // Four steps into an eased climb from 64000 toward 64500: above the start, far below the top.
@@ -471,7 +504,8 @@ describe('installAudioTap', () => {
     return /** @type {any} */ (globalThis).__tapeAudio;
   }
 
-  test('duplicates speaker connections into one recorded stream, leaving other edges alone', async () => {
+  test('duplicates speaker connections into one recorded stream, leaving other edges alone', async (t) => {
+    t.mock.method(performance, 'now', () => 1_000);
     const tape = install();
     const ctx = new FakeContext();
     const gain = new FakeAudioNode(ctx);
@@ -494,7 +528,7 @@ describe('installAudioTap', () => {
     const result = await tape.stop();
     assert.equal(result.base64, Buffer.from([1, 2, 3]).toString('base64'));
     assert.equal(result.contexts, 1);
-    assert.ok(result.offsetMs >= 0 && result.offsetMs < 50);
+    assert.equal(result.offsetMs, 0);
   });
 
   test('a context that first sounds after start() records with an offset', async (t) => {

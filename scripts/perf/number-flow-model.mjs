@@ -28,10 +28,10 @@ function time(run){
  return {opsPerSec:Math.round(1000/best),usPerOp:Math.round(best*1e5)/100};
 }
 const kept=new Intl.NumberFormat('en-US',usd),webBefore=web.createAnimatedNumberModel(1234.56,'en-US',usd),webAfter=web.createAnimatedNumberModel(1240.61,'en-US',usd);
-const nativeBefore=native.createNumberReelModel(1234.56,'en-US',usd,undefined,'ltr'),nativeAfter=native.createNumberReelModel(1240.61,'en-US',usd,undefined,'ltr');
+const nativeAfter=native.createNumberReelModel(1240.61,'en-US',usd,undefined,'ltr');
 const placesBefore=web.numberFlowPlaces(webBefore),placesAfter=web.numberFlowPlaces(webAfter),samples=flow.numberFlowEasingSamples('number-flow');
 // A reel with three turns in flight, as one has when values arrive faster than it settles.
-const roll=native.createNumberFlowRoll(3,900,samples);roll.onStart(roll,2,0,null);roll.turns.push({delta:2,start:100,duration:900},{delta:-1,start:200,duration:900});let clock=0;
+const roll=native.createNumberFlowRoll(3,900,samples);roll.onStart(roll,2,0,null);roll.turns.push({delta:2,start:100,duration:900,samples},{delta:-1,start:200,duration:900,samples});let clock=0;
 const cases={
  // Formatting, the floor under every model.
  'Intl.NumberFormat: construct (currency)':()=>new Intl.NumberFormat('en-US',usd),
@@ -67,7 +67,7 @@ const cases={
  'contracts numberFlowEasingSamples (bezier, cached)':()=>flow.numberFlowEasingSamples('ease-out'),
  'contracts numberFlowEasingCSS (number-flow)':()=>flow.numberFlowEasingCSS('number-flow'),
  // Native UI thread, per frame per reel in flight.
- 'native roll onFrame (3 turns in flight)':()=>{roll.turns.length=0;roll.turns.push({delta:3,start:0,duration:900},{delta:2,start:100,duration:900},{delta:-1,start:200,duration:900});return roll.onFrame(roll,clock=(clock+16.7)%800)||true;},
+ 'native roll onFrame (3 turns in flight)':()=>{roll.turns.length=0;roll.turns.push({delta:3,start:0,duration:900,samples},{delta:2,start:100,duration:900,samples},{delta:-1,start:200,duration:900,samples});return roll.onFrame(roll,clock=(clock+16.7)%800)||true;},
  'native sampleReelEasing':()=>native.sampleReelEasing(samples,(cursor++&255)/255)+1,
  'native numberFlowReelOffset':()=>native.numberFlowReelOffset(next(values),10,24)||true,
 };

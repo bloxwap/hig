@@ -3,7 +3,7 @@ import {memoizedRenderer} from './flat-list-options.js';
 import {assertUniqueKeys,paginationValue} from '@bloxwap/hig/contracts/invariants';
 import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {Animated,Easing,FlatList,Platform,Pressable,View,useWindowDimensions} from 'react-native';
-import {tokens} from '@bloxwap/hig/tokens';
+import {nativeMetrics as tokens} from '@bloxwap/hig/tokens/native-metrics';
 import {ChevronIcon} from './icons.js';
 import {formatNumber} from './number-format.js';
 import * as en from '@bloxwap/hig/contracts/messages';
@@ -36,7 +36,7 @@ export function Accordion({title,children,open,onOpenChange}:React.PropsWithChil
 }
 type NavigationItem={label:string;id:string;active?:boolean;onNavigate:()=>void};
 const navigationKey=(item:NavigationItem)=>item.id;
-const NavigationButton=React.memo(function NavigationButton({label,active,onNavigate,background}:{label:string;active:boolean;onNavigate:()=>void;background:string}){
+const NavigationButton=/* @__PURE__ */ React.memo(function NavigationButton({label,active,onNavigate,background}:{label:string;active:boolean;onNavigate:()=>void;background:string}){
  return <Button fullWidth intent='ghost' accessibilityState={{selected:active}} onPress={onNavigate} style={{alignItems:'flex-start',backgroundColor:background}}>{label}</Button>;
 });
 function navigationButton(item:NavigationItem,activeBackground:string){
@@ -70,14 +70,14 @@ export function Pagination({page,total,onPageChange}: {page:number;total:number;
  </Inline>,[page,total,onPageChange,reading,previous,next]);
 }
 type SearchResult={id:string;label:string;onSelect:()=>void};
-const SearchButton=React.memo(Button);
-const ResultButton=React.memo(function ResultButton({result}:{result:SearchResult}){
+const SearchButton=/* @__PURE__ */ React.memo(Button);
+const ResultButton=/* @__PURE__ */ React.memo(function ResultButton({result}:{result:SearchResult}){
  return <SearchButton intent='ghost' onPress={result.onSelect}>{result.label}</SearchButton>;
 });
 const resultKey=(result:SearchResult)=>result.id;
 const resultButton=(result:SearchResult)=><ResultButton key={result.id} result={result}/>;
 const renderResult=({item}:{item:SearchResult})=>resultButton(item);
-const SearchResults=React.memo(function SearchResults({results}:{results:readonly SearchResult[]}){
+const SearchResults=/* @__PURE__ */ React.memo(function SearchResults({results}:{results:readonly SearchResult[]}){
  const {height}=useWindowDimensions();
  const viewport=Math.max(56,height*.6);
  return <FlatList {...memoizedRenderer} data={results} keyExtractor={resultKey} renderItem={renderResult}

@@ -1,7 +1,8 @@
 import {GestureSheetHeaderContext,GestureSheetSurfaceContext,SheetHeaderScrim,useBlockHorizontalInset} from './sheet-header-glow.js';
 import React from 'react';
 import {View,type ScrollViewProps,type StyleProp,type ViewStyle} from 'react-native';
-import {useColors,useFills,useLayoutDirection,useMessages,useNumberLocale,usePresentNumber} from './provider.js';
+import {useColors,useFills,useLayoutDirection,useMessageOverrides, resolveMessage,useNumberLocale,usePresentNumber} from './provider.js';
+import * as en from '@bloxwap/hig/contracts/messages';
 import {Text} from './surface.js';
 import {Button} from './button.js';
 import {SwitchRow} from './switch-row.js';
@@ -96,8 +97,8 @@ export interface PositionBlockProps {
 }
 const hidden={accessible:false,accessibilityElementsHidden:true,importantForAccessibility:'no-hide-descendants' as const};
 function HeaderRow({title,onClose,onBack,headerAction,headingId,backProps,closeProps}:Omit<PositionBlockHeaderProps,'style'|'testID'|'scrolled'|'stickyHeaderBackground'>){
- const t=useMessages();
- return <ScreenHeader testID='position' title={title} onBack={onBack} backProps={backProps} headingId={headingId} action={headerAction??(onClose?<HeaderClose testID='position-close' label={t.close} onClose={onClose} closeProps={closeProps}/>:null)}/>;
+ const t=useMessageOverrides();
+ return <ScreenHeader testID='position' title={title} onBack={onBack} backProps={backProps} headingId={headingId} action={headerAction??(onClose?<HeaderClose testID='position-close' label={resolveMessage(t.close, en.close)} onClose={onClose} closeProps={closeProps}/>:null)}/>;
 }
 /** The PositionBlock header on its own: put it in a scroller's sticky header and render `PositionBlock` with `header={false}` under it. It carries the block's top and side padding. */
 export function PositionBlockHeader({style,testID,scrolled,stickyHeaderBackground,...props}:PositionBlockHeaderProps){

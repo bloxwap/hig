@@ -132,7 +132,8 @@ describe('Brand, Surface, Tooltip, Slider, Button, AssetBalanceRow, BarPnl, Data
 });
 
 describe('Dialog, AlertDialog, Menu, Provider, Selection and Status coverage',()=>{
- it('covers Dialog app-modal motion, AlertDialog outside-pointer prevent and cancel messages',async()=>{
+ it('covers Dialog app-modal motion, AlertDialog outside-pointer prevent and cancel messages',()=>{
+  vi.useFakeTimers();
   const outside=vi.fn();
   const d1=render(
    <HIGProvider reducedMotion={false}>
@@ -140,7 +141,7 @@ describe('Dialog, AlertDialog, Menu, Provider, Selection and Status coverage',()
    </HIGProvider>,
   );
   expect(screen.getByRole('dialog').getAttribute('data-modal-motion')).toBe('full');
-  await new Promise(r=>setTimeout(r,10));
+  act(()=>{vi.runOnlyPendingTimers();});
   fireEvent.pointerDown(document.body);
   expect(outside).toHaveBeenCalledTimes(1);
   d1.rerender(
@@ -157,7 +158,7 @@ describe('Dialog, AlertDialog, Menu, Provider, Selection and Status coverage',()
     <AlertDialog open onOpenChange={()=>{}} title='Confirm' contentProps={{onPointerDownOutside:alertOutside}}>Sure?</AlertDialog>
    </HIGProvider>,
   );
-  await new Promise(r=>setTimeout(r,10));
+  act(()=>{vi.runOnlyPendingTimers();});
   fireEvent.pointerDown(document.body);
   expect(alertOutside).toHaveBeenCalledTimes(1);
   expect(screen.getByRole('button',{name:'Cancel'})).toBeTruthy();

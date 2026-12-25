@@ -12,5 +12,7 @@ it('prefers an explicit textDirection such as expo-localization getLocales()[0]'
  expect(localeDirection({languageTag:'en-US'})).toBe('ltr');
 });
 it('returns undefined when the locale names no language, so HIGProvider keeps its I18nManager default',()=>{
- for(const value of [undefined,null,'','  ','und','und-Arab','1234','e',{},{languageTag:null},{textDirection:null}])expect(localeDirection(value as never)).toBeUndefined();
+ const cyclic:Record<string,unknown>={};
+ cyclic.languageTag=cyclic;
+ for(const value of [undefined,null,'','  ','und','und-Arab','1234','e',{},{languageTag:null},{textDirection:null},cyclic,{languageTag:{languageTag:'ar'}},{languageTag:123},123,Symbol('locale')])expect(localeDirection(value as never)).toBeUndefined();
 });

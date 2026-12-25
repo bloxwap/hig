@@ -29,8 +29,18 @@ export interface BarMarkProps extends Omit<React.HTMLAttributes<HTMLElement>,'ti
 const amount=(value:number)=>Number.isFinite(value)&&value>0?value:0;
 /** Shares of the whole for each element, and the empty remainder, as fractions of 1. Negative and non-finite values count as nothing. */
 export function barMarkShares(elements:readonly BarMarkElement[],total?:number):{shares:number[];rest:number}{
- const values=elements.map(element=>amount(element.value)),sum=values.reduce((a,b)=>a+b,0),whole=Math.max(amount(total??0),sum);
- return whole>0?{shares:values.map(value=>value/whole),rest:(whole-sum)/whole}:{shares:values.map(()=>0),rest:1};
+ const values=elements.map(element=>amount(element.value)),given=amount(total??0);
+ let maxValue=given;
+ for(const value of values)if(value>maxValue)maxValue=value;
+ if(!(maxValue>0))return {shares:values.map(()=>0),rest:1};
+ let sum=0;for(const value of values)sum+=value;
+ if(Number.isFinite(sum)){
+  const whole=Math.max(given,sum);
+  return {shares:values.map(value=>value/whole),rest:Math.max(0,(whole-sum)/whole)};
+ }
+ const scaled=values.map(value=>value/maxValue),scaledGiven=given/maxValue;
+ const scaledSum=scaled.reduce((a,b)=>a+b,0),scaledWhole=Math.max(scaledGiven,scaledSum);
+ return {shares:scaled.map(value=>value/scaledWhole),rest:Math.max(0,(scaledWhole-scaledSum)/scaledWhole)};
 }
 const percentOptions:Intl.NumberFormatOptions={style:'percent',maximumFractionDigits:1};
 const BarContents=React.memo(function BarContents({elements,total,legend}:Pick<BarMarkProps,'elements'|'total'|'legend'>){

@@ -10,13 +10,13 @@ pub mod targets;
 pub use altimeter::{
     format_signed_percent, format_signed_percent_with, format_usd, format_usd_with,
     numeric_atlas_slot, AltimeterScene, GlyphLookup, LabelSlotRect, MonospaceGridLookup,
-    NumberFormatSpec, NumericGlyph, PositionState, SceneFlags, EM_DASH_BYTE, NUMERIC_ATLAS_CHARS,
+    NumberFormatSpec, NumericGlyph, PositionState, SceneFlags, EM_DASH_BYTE,
 };
 pub use number_reel::{
     ease_out_opacity, number_flow_delta, sample_number_flow_curve, sample_number_flow_slope,
     NumberReelState, ReelSlotKey, NUMBER_FLOW_CURVE,
 };
-pub use color::{overlay_rgba, pack_rgba8, rgba8_to_linear, unpack_rgba8, ThemePalette};
+pub use color::{overlay_rgba, rgba8_to_linear, unpack_rgba8, ThemePalette};
 pub use draw_list::{
     DrawList, GlyphInstance, QuadInstance, SceneUniforms, TrailVertex, ATLAS_CJK_LABELS,
     ATLAS_MSDF_NUMERIC, QUAD_DASHED_LINE, QUAD_PILL_CAPSULE, QUAD_RING_SDF, QUAD_SOLID,

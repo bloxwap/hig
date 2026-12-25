@@ -1,8 +1,9 @@
-import {primaryButtonInk} from '@bloxwap/hig/tokens';
+import {primaryButtonInk} from '@bloxwap/hig/tokens/theme';
 import {buttonTint} from './button-tint.js';
 import React from 'react';
 import {Pressable,View,type ScrollViewProps} from 'react-native';
-import {useColors,useFills,useHIG,useMessages} from './provider.js';
+import {useColors,useFills,useHIG,useMessageOverrides, resolveMessage} from './provider.js';
+import * as en from '@bloxwap/hig/contracts/messages';
 import {Text} from './surface.js';
 import {Button} from './button.js';
 import {PresetGroup,type PresetOption} from './preset-group.js';
@@ -118,7 +119,7 @@ const hidden={accessible:false,accessibilityElementsHidden:true,importantForAcce
  * TargetBlock's parts (the headline, the Custom row, PresetGroup and the actions row) without its price card and unit control.
  */
 export function PresetPickerBlock<T extends string|number=number>({title,value,valueOptions,valuePrefix,valueSuffix,valueLabel,formattedValue,animateFormatted,presets,selected,onPresetChange,presetsLabel,columns,adjustable,custom,intent='primary',children,onSubmit,submitLabel,submitDisabled,busy,onCancel,cancelLabel,suppressFeedback,onBack,backProps,headerAction,headingId,stickyHeader,stickyHeaderBackground,scrollComponent,testID='preset-picker'}:PresetPickerBlockProps<T>){
- const colors=useColors(),fills=useFills(),t=useMessages(),{direction}=useHIG();
+ const colors=useColors(),fills=useFills(),t=useMessageOverrides(),{direction}=useHIG();
  const id=(part:string)=>`${testID}-${part}`;
  const destructive=intent==='destructive',onFill=destructive?colors.negative:primaryButtonInk(colors);
  const customSelected=custom?(custom.selected??custom.value!==undefined):false;
@@ -158,7 +159,7 @@ export function PresetPickerBlock<T extends string|number=number>({title,value,v
   {chips}
   {children}
   <View testID={id('actions')} style={{direction,flexDirection:'row',gap:8}}>
-   {onCancel?<PickerAction testID={id('cancel')} intent='secondary' suppressFeedback={suppressFeedback} onPress={onCancel} style={actionStyle}>{cancelLabel??t.cancel}</PickerAction>:null}
+   {onCancel?<PickerAction testID={id('cancel')} intent='secondary' suppressFeedback={suppressFeedback} onPress={onCancel} style={actionStyle}>{cancelLabel??resolveMessage(t.cancel, en.cancel)}</PickerAction>:null}
    <PickerAction testID={id('confirm')} intent={intent} disabled={submitDisabled} busy={busy} suppressFeedback={suppressFeedback} onPress={onSubmit} style={actionStyle}>{submitLabel}</PickerAction>
   </View>
  </>;

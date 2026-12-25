@@ -129,7 +129,7 @@ function downloadFile(urlString, destPath, { allowLocalHttp = false, redirects =
 
 function requiredEntries(platform) {
   if (platform === 'all') return [...PLATFORM_FILES.ios, ...PLATFORM_FILES.android];
-  const entries = PLATFORM_FILES[platform];
+  const entries = typeof platform === 'string' && Object.hasOwn(PLATFORM_FILES, platform) ? PLATFORM_FILES[platform] : undefined;
   if (!entries) throw new Error(`Unsupported platform "${platform}" (expected ios, android, or all)`);
   return entries;
 }

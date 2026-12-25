@@ -1,5 +1,5 @@
 import type {FeedbackAdapter,FeedbackCapability} from '@bloxwap/hig/contracts/feedback';
-import {presets} from './contract.js';
+import {presetFor} from './presets.js';
 const vibrationPatterns={selection:[8],success:[30,60,40],warning:[40,100,40],error:[40,40,40,40,40]} as const;
 type HapticCue=keyof typeof vibrationPatterns;
 export interface BrowserVibrationBackend {vibrate:(pattern:number|number[])=>boolean}
@@ -19,7 +19,7 @@ export function createBrowserHapticAdapter(backend?:BrowserVibrationBackend|Impe
   return {available:!!target,mechanism:target?'browser-vibration':'none',observed:false,reason:target?'Patterns approximate native cues; physical observation pending':'Imperative iOS feedback is unavailable; use an eligible physical-tap target'};
  };
  const cancel=()=>{target?.vibrate(0);};
- return {get capability(){return capability();},play(event,prefs){if(dead||!prefs.haptics)return;const cue=presets[event.intent].haptic;if(!cue)return;
+ return {get capability(){return capability();},play(event,prefs){if(dead||!prefs.haptics)return;const cue=presetFor(event.intent)?.haptic;if(!cue)return;
   if(imperative){if(!capability().available)return;try{return imperative.triggerHaptic(cue).then(()=>{},()=>{});}catch{return;}}
   target?.vibrate([...vibrationPatterns[cue]]);
  },cancel,dispose(){if(dead)return;dead=true;cancel();}};

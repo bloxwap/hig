@@ -1,5 +1,6 @@
 import {execFile} from 'node:child_process';
-import {mkdirSync,copyFileSync,existsSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
+import {mkdirSync,existsSync,readdirSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
+import {join} from 'node:path';
 import {promisify} from 'node:util';
 import {transform} from 'esbuild';
 import {compilerCommand} from './compiler.mjs';
@@ -35,12 +36,25 @@ for(const p of ordered){
  (waves[level]??=[]).push(p);
 }
 
+const stripDistComments=async dir=>{
+ if(!existsSync(dir))return;
+ const files=readdirSync(dir,{recursive:true}).map(String).filter(file=>file.endsWith('.js'));
+ await Promise.all(files.map(async file=>{
+  const full=join(dir,file);
+  const {code}=await transform(readFileSync(full,'utf8'),{loader:'js',legalComments:'none'});
+  writeFileSync(full,code);
+ }));
+};
+
 const compileEntry=async p=>{
  rmSync(`packages/hig/${p}/dist`,{recursive:true,force:true});
  await execInherited(compilerCommand[0],[...compilerCommand.slice(1),'-p',`packages/hig/${p}/tsconfig.json`]);
+ await stripDistComments(`packages/hig/${p}/dist`);
  if(p==='tokens'){
   mkdirSync('packages/hig/tokens/dist',{recursive:true});
-  for(const f of ['tokens.css','manifest.json'])copyFileSync(`packages/hig/tokens/generated/${f}`,`packages/hig/tokens/dist/${f}`);
+  const {code}=await transform(readFileSync('packages/hig/tokens/generated/tokens.css','utf8'),{loader:'css',minify:true});
+  writeFileSync('packages/hig/tokens/dist/tokens.css',code);
+  writeFileSync('packages/hig/tokens/dist/manifest.json',JSON.stringify(JSON.parse(readFileSync('packages/hig/tokens/generated/manifest.json','utf8'))));
  }else if(p==='react'){
   for(const css of ['styles.css','base.css']){
    const src=`packages/hig/react/src/${css}`;

@@ -4,7 +4,7 @@ import {PositionSummaryRow,type ManagePositionBlockSummary} from './manage-posit
 import {ScreenHeader} from './screen-header.js';
 import {ListGroup} from '../list-group.js';
 import {Button} from '../button.js';
-import {SegmentedControl} from '../selection.js';
+import {SegmentedControl} from '../selection-controls.js';
 export interface OpenPosition extends Omit<ManagePositionBlockSummary,'onSelect'> {
  id:string;side:'long'|'short';
 }

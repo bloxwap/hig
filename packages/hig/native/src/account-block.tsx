@@ -2,7 +2,8 @@ import React from 'react';
 import {View,VirtualizedList,type FlatListProps,type ScrollViewProps} from 'react-native';
 import {ListWithIntro,PickerFlatList,sectionCellCount,sectionForCell} from './picker-flat-list.js';
 import {StickyHeaderLayout} from './sticky-header.js';
-import {useColors,useHIG,useMessages} from './provider.js';
+import {useColors,useHIG,useMessageOverrides, resolveMessage} from './provider.js';
+import * as en from '@bloxwap/hig/contracts/messages';
 import {Text} from './surface.js';
 import {Button,IconButton} from './button.js';
 import {ChevronIcon,QrIcon} from './icons.js';
@@ -237,7 +238,7 @@ const noAssets:readonly AccountAsset[]=[];
 
 /** The account as one screen: a header, the total with the deposit action, the pinned asset, then every other holding by value. */
 export function AccountBlock({title,onBack,onShowAddress,headerAction,balance,assets=noAssets,sections,pinnedSymbol=usdc,pinnedId,order,onDeposit,depositLabel,onAssetSelect:hostSelect,stickyHeader,stickyHeaderBackground,scrollComponent,headingId,testID}:AccountBlockProps){
- const colors=useColors(),t=useMessages(),{direction}=useHIG();
+ const colors=useColors(),t=useMessageOverrides(),{direction}=useHIG();
  const selection=React.useRef({hostSelect,sections});
  React.useLayoutEffect(()=>{selection.current={hostSelect,sections};},[hostSelect,sections]);
  const select=React.useCallback((asset:AccountAsset,sectionId?:string)=>{
@@ -280,13 +281,13 @@ export function AccountBlock({title,onBack,onShowAddress,headerAction,balance,as
   return <View testID='account-assets' style={{gap:8,marginTop:16}}><HoldingRow key={pinned.id} asset={pinned} pin pinId={pinnedId} onAssetSelect={onAssetSelect}/>{rest.map(asset=><HoldingRow key={asset.id} asset={asset} pinId={pinnedId} onAssetSelect={onAssetSelect}/>)}</View>;
  },[windowed,flat,shown,pinnedSymbol,pinnedId,order,onAssetSelect,readTotal]);
  const header=<View testID='account-header' style={{flexDirection:'row',alignItems:'center',minHeight:44}}>
-  <View style={{minWidth:44,alignItems:'flex-start'}}>{onBack?<IconButton intent='ghost' label={t.back} suppressFeedback testID='account-back' onPress={onBack}><View style={{transform:[{rotate:direction==='rtl'?'-90deg':'90deg'}]}}><ChevronIcon color={colors.text}/></View></IconButton>:null}</View>
-  <Text testID='account-title' nativeID={headingId} accessibilityRole='header' numberOfLines={1} style={{flex:1,textAlign:'center',fontSize:17,lineHeight:24,fontWeight:'600',color:colors.text}}>{title??t.account}</Text>
-  <View style={{minWidth:44,alignItems:'flex-end'}}>{headerAction??(onShowAddress?<IconButton intent='ghost' label={t.showAddress} testID='account-address' onPress={onShowAddress}><QrIcon color={colors.text}/></IconButton>:null)}</View>
+  <View style={{minWidth:44,alignItems:'flex-start'}}>{onBack?<IconButton intent='ghost' label={resolveMessage(t.back, en.back)} suppressFeedback testID='account-back' onPress={onBack}><View style={{transform:[{rotate:direction==='rtl'?'-90deg':'90deg'}]}}><ChevronIcon color={colors.text}/></View></IconButton>:null}</View>
+  <Text testID='account-title' nativeID={headingId} accessibilityRole='header' numberOfLines={1} style={{flex:1,textAlign:'center',fontSize:17,lineHeight:24,fontWeight:'600',color:colors.text}}>{title??resolveMessage(t.account, en.account)}</Text>
+  <View style={{minWidth:44,alignItems:'flex-end'}}>{headerAction??(onShowAddress?<IconButton intent='ghost' label={resolveMessage(t.showAddress, en.showAddress)} testID='account-address' onPress={onShowAddress}><QrIcon color={colors.text}/></IconButton>:null)}</View>
  </View>;
  const summary=<View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:12,marginTop:8}}>
-   <View style={{flexShrink:1}}><NumberFlow value={total} options={usd} label={t.accountBalance} testID='account-balance' style={{fontSize:32,lineHeight:40,fontWeight:'600'}}/></View>
-   {onDeposit?<Button testID='account-deposit' onPress={onDeposit}>{depositLabel??t.deposit}</Button>:null}
+   <View style={{flexShrink:1}}><NumberFlow value={total} options={usd} label={resolveMessage(t.accountBalance, en.accountBalance)} testID='account-balance' style={{fontSize:32,lineHeight:40,fontWeight:'600'}}/></View>
+   {onDeposit?<Button testID='account-deposit' onPress={onDeposit}>{depositLabel??resolveMessage(t.deposit, en.deposit)}</Button>:null}
   </View>;
  const listProps={testID,header,headerTestID:'account-sticky-header',sticky:true,scrollComponent,background:stickyHeaderBackground,direction,inset:16,rowHeight:68};
  if(flatHoldings)return <PickerFlatList<AccountAsset|null> {...listProps} listComponent={ListWithIntro<AccountAsset>} data={flatHoldings}

@@ -31,3 +31,26 @@ it('uses the rendered offset at non-binary fractional boundaries',()=>{
   expect(metrics.rowAt(top-Number.EPSILON*top)).toBe(i-1);
  }
 });
+
+it('guards negative, fractional, non-finite, and out-of-range indices without hanging',()=>{
+ const metrics=rowMeasurements(10,40);
+ expect(metrics.measure(-1,50)).toBe(false);
+ expect(metrics.measure(0.5,50)).toBe(false);
+ expect(metrics.measure(10,50)).toBe(false);
+ expect(metrics.measure(0,Number.NaN)).toBe(false);
+ expect(metrics.measure(0,-10)).toBe(false);
+ expect(metrics.measure(0,Number.POSITIVE_INFINITY)).toBe(false);
+ expect(metrics.measure(0,50)).toBe(true);
+ expect(metrics.offset(0.5)).toBe(0);
+ expect(metrics.offset(-1)).toBe(0);
+ expect(metrics.offset(Number.NaN)).toBe(0);
+ expect(metrics.offset(Number.NEGATIVE_INFINITY)).toBe(0);
+ expect(metrics.offset(2**32)).toBe(metrics.offset(10));
+ expect(metrics.offset(Number.POSITIVE_INFINITY)).toBe(metrics.offset(10));
+ expect(rowMeasurements(Number.NaN,40).offset(5)).toBe(0);
+ expect(rowMeasurements(Number.POSITIVE_INFINITY,40).offset(5)).toBe(0);
+ expect(rowMeasurements(10,0).rowAt(5)).toBe(0);
+ expect(rowMeasurements(10,Number.NaN).rowAt(5)).toBe(0);
+ expect(rowMeasurements(10,40).rowAt(Number.NaN)).toBe(0);
+ expect(rowMeasurements(10,40).rowAt(Number.POSITIVE_INFINITY)).toBe(9);
+});

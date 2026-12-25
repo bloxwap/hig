@@ -4,7 +4,7 @@ import {afterEach,describe,expect,it,vi} from 'vitest';
 import {act,cleanup,render} from '@testing-library/react';
 import {HIGProvider,useHIG,usePresentNumber,useReadoutFormat} from '../packages/hig/react/src/provider';
 import {ListRow} from "../packages/hig/react/src/list-group";
-afterEach(()=>{cleanup();vi.unstubAllGlobals();});
+afterEach(()=>{cleanup();vi.unstubAllGlobals();vi.restoreAllMocks();});
 describe('HIGProvider context value',()=>{
  it('updates only currency subscribers when currency display changes',()=>{
   const reads={plain:0,currency:0};

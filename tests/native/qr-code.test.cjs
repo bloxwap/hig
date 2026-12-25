@@ -53,7 +53,7 @@ it('paints from the provider roles, so the code follows the provider’s colour 
  const source=readFileSync('packages/hig/native/src/qr-code.tsx','utf8');
  expect(source).toMatch(/color\?\?colors\.text/);expect(source).toMatch(/background\?\?colors\.background/);expect(source).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
  // One encoder for both platforms: the entry's only imports are React, React Native, react-native-svg and HIG.
- expect([...source.matchAll(/from '([^']+)'/g)].map(match=>match[1]).sort()).toEqual(['./provider.js','@bloxwap/hig/contracts/qr','@bloxwap/hig/contracts/qr','react','react-native','react-native-svg']);
+ expect([...source.matchAll(/from '([^']+)'/g)].map(match=>match[1]).sort()).toEqual(['./provider.js','@bloxwap/hig/contracts/messages','@bloxwap/hig/contracts/qr','@bloxwap/hig/contracts/qr','react','react-native','react-native-svg']);
 });
 it('uses high error correction and clears the centre under an arena image, centred in the square',()=>{
  let tree=mount(h(QRCode,{value:ethereum,arena:'https://example.test/eth.png',size:370,quietZone:0,testID:'qr'}));

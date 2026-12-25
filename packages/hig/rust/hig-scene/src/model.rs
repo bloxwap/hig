@@ -39,7 +39,7 @@ pub fn tick_spacing_for(price: f64) -> f64 {
     if !price.is_finite() || price <= 0.0 {
         return 0.01;
     }
-    let raw = price / 10_000.0;
+    let raw = (price / 10_000.0).max(1e-307);
     if raw >= 0.01 {
         return (raw * 100.0).ceil() / 100.0;
     }
@@ -69,13 +69,16 @@ pub fn label_decimals_for(spacing: f64, price: f64) -> u32 {
 
 /// Horizontal offset of the grid at `now_ms`, within `(-50.0, 0.0]`.
 pub fn grid_phase(now_ms: f64) -> f64 {
-    let phase = -((now_ms * ALTIMETER_FLOW_PX) / 1000.0) % ALTIMETER_FLOW_PX;
+    if !now_ms.is_finite() {
+        return 0.0;
+    }
+    let phase = -(((now_ms % 1000.0) * ALTIMETER_FLOW_PX) / 1000.0) % ALTIMETER_FLOW_PX;
     if phase == 0.0 { 0.0 } else { phase }
 }
 
 /// Cubic-bezier `(0.42, 0, 0.58, 1)` ease-in-out at normalized time `t`.
 pub fn ease_in_out(t: f64) -> f64 {
-    if t <= 0.0 {
+    if !t.is_finite() || t <= 0.0 {
         return 0.0;
     }
     if t >= 1.0 {
@@ -127,21 +130,6 @@ impl TweenState {
         let t = ((now_ms - self.start) / ALTIMETER_EASE_MS).max(0.0);
         let delta = self.to - self.from;
         self.from + delta * t * t * (3.0 - 2.0 * t) + self.tangent * t * (1.0 - t) * (1.0 - t)
-    }
-
-    /// Instantaneous price velocity (price units / ms) at `now_ms`.
-    pub fn velocity_at(self, now_ms: f64) -> f64 {
-        if !self.to.is_finite()
-            || self.from == self.to
-            || now_ms < self.start
-            || now_ms - self.start >= ALTIMETER_EASE_MS
-        {
-            return 0.0;
-        }
-        let t = (now_ms - self.start) / ALTIMETER_EASE_MS;
-        ((self.to - self.from) * 6.0 * t * (1.0 - t)
-            + self.tangent * (1.0 - t) * (1.0 - 3.0 * t))
-            / ALTIMETER_EASE_MS
     }
 
     /// Step/retarget the 300ms monotone Hermite tween, preserving forward velocity without overshoot.

@@ -5,7 +5,6 @@ const {create:render,act}=require('react-test-renderer');
 const {StyleSheet}=require('react-native');
 const {HIGProvider}=require('../../packages/hig/native/src/provider');
 const header=require('../../packages/hig/native/src/screen-header');
-const {SettingHeader}=require('../../packages/hig/native/src/setting-switch');
 const icons=require('../../packages/hig/native/src/icons');
 const {ProfileBlock}=require('../../packages/hig/native/src/profile-block');
 const {SignalsBlock}=require('../../packages/hig/native/src/signals-block');
@@ -21,7 +20,8 @@ const text=node=>typeof node==='string'?node:node.children.map(text).join('');
 afterEach(()=>{if(root)act(()=>root.unmount());root=undefined;});
 
 it('publishes the block header as ScreenHeader with its chevron, the same component the settings blocks draw',()=>{
- expect(header.ScreenHeader).toBe(SettingHeader);expect(header.ChevronIcon).toBe(icons.ChevronIcon);
+ const view=mount(h(SignalsBlock,{title:'Signals',groups:[],onBack:()=>{}}));
+ expect(view.findByType(header.ScreenHeader).props.title).toBe('Signals');expect(header.ChevronIcon).toBe(icons.ChevronIcon);
  const exportsMap=JSON.parse(readFileSync('packages/hig/package.json','utf8')).exports;
  expect(exportsMap['./native/screen-header']).toEqual({types:'./native/dist/screen-header.d.ts',import:'./native/dist/screen-header.js',default:'./native/dist/screen-header.js'});
 });

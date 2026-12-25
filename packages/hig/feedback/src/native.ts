@@ -1,5 +1,5 @@
 import type {FeedbackAdapter,FeedbackEvent,FeedbackPreferences} from '@bloxwap/hig/contracts/feedback';
-import {presets} from './contract.js';
+import {presetFor,type presets} from './presets.js';
 export interface NativePlayer {play:()=>void;pause:()=>void;seekTo:(seconds:number)=>Promise<void>;remove:()=>void;volume:number}
 export interface NativeAudioBackend {create:(asset:unknown)=>NativePlayer;configure?:()=>Promise<void>}
 export type CueAssets=Readonly<Partial<Record<NonNullable<(typeof presets)[keyof typeof presets]['sound']>,unknown>>>;
@@ -24,7 +24,7 @@ export function createNativeSoundAdapter(backend:NativeAudioBackend,assets:CueAs
  const dispatch=(player:NativePlayer,volume:number)=>{if(active!==player)stopActive();active=player;if(volumes.get(player)!==volume){player.volume=volume;volumes.set(player,volume);}try{void player.seekTo(0).catch(()=>{});}catch{/* Playing from the current position beats dropping the cue. */}player.play();};
  const cancel=()=>{epoch++;preparationGeneration++;active=undefined;for(const player of players.values())try{player.pause();}catch{/* Continue cleaning other players. */}};
  return {capability:{available:true,mechanism:'native-audio',observed:false,reason:'Backend supplied; playback latency/silent mode/interruption observations pending'},preload,
- play(event:FeedbackEvent,prefs:FeedbackPreferences){if(dead||!prefs.sound||prefs.volume<=0)return;const cue=presets[event.intent].sound;if(!cue||assets[cue]==null)return;const generation=++epoch;const cached=players.get(cue);if(cached)return dispatch(cached,prefs.volume);stopActive();
+ play(event:FeedbackEvent,prefs:FeedbackPreferences){if(dead||!prefs.sound||prefs.volume<=0)return;const cue=presetFor(event.intent)?.sound;if(!cue||assets[cue]==null)return;const generation=++epoch;const cached=players.get(cue);if(cached)return dispatch(cached,prefs.volume);stopActive();
   return preload(cue).then(()=>{const player=players.get(cue);if(!dead&&generation===epoch&&player)dispatch(player,prefs.volume);if(!dead&&!ready)void preload().catch(()=>{});});},cancel,
  dispose(){if(dead)return;dead=true;cancel();for(const player of players.values())try{player.remove();}catch{/* Release all remaining players. */}players.clear();}
  };
@@ -40,7 +40,7 @@ export function expoAudioBackend(source:ExpoAudio|(()=>ExpoAudio)):NativeAudioBa
  return {create:asset=>load().createAudioPlayer(asset as Parameters<ExpoAudio['createAudioPlayer']>[0]),configure:()=>load().setAudioModeAsync({playsInSilentMode:false,shouldPlayInBackground:false,interruptionMode:'doNotMix'})};
 }
 export interface NativeHapticBackend {selection:()=>Promise<void>;impact:(style:'light'|'medium'|'heavy')=>Promise<void>;notification:(type:'success'|'warning'|'error')=>Promise<void>}
-export function createNativeHapticAdapter(backend:NativeHapticBackend,available=true):FeedbackAdapter {let dead=false;return {capability:{available,mechanism:available?'native-haptics':'none',observed:false,reason:'Native backend supplied; OS settings/hardware may suppress output'},play(event,prefs){if(dead||!available||!prefs.haptics)return;if(event.impact)return backend.impact(event.impact);const cue=presets[event.intent].haptic;return cue==='selection'?backend.selection():cue?backend.notification(cue):undefined;},dispose(){dead=true;}};}
+export function createNativeHapticAdapter(backend:NativeHapticBackend,available=true):FeedbackAdapter {let dead=false;return {capability:{available,mechanism:available?'native-haptics':'none',observed:false,reason:'Native backend supplied; OS settings/hardware may suppress output'},play(event,prefs){if(dead||!available||!prefs.haptics)return;if(event.impact)return backend.impact(event.impact);const cue=presetFor(event.intent)?.haptic;return cue==='selection'?backend.selection():cue?backend.notification(cue):undefined;},dispose(){dead=true;}};}
 type ExpoHaptics=typeof import('expo-haptics');
 export function expoHapticBackend(source:ExpoHaptics|(()=>ExpoHaptics)):NativeHapticBackend{
  const load=moduleLoader(source);

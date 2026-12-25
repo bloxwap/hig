@@ -26,7 +26,8 @@ export interface MotionBlurCopy {offset:number;opacity:number}
 export function motionBlurTravel(displacement:number,elapsedMs:number):number{
  'worklet';
  if(!(elapsedMs>0)||elapsedMs>100||!Number.isFinite(displacement))return 0;
- return displacement/elapsedMs*motionBlurShutterMs;
+ const travel=displacement/elapsedMs*motionBlurShutterMs;
+ return Number.isFinite(travel)?travel:0;
 }
 /** How strongly a travel of `travel` pixels in one shutter is smeared, from 0 (sharp) to 1 (full weight). */
 export function motionBlurWeight(travel:number):number{
@@ -43,14 +44,15 @@ const noCopy:MotionBlurCopy={offset:0,opacity:0};
 export function motionBlurCopy(travel:number,index:number,count:number):MotionBlurCopy{
  'worklet';
  const weight=motionBlurWeight(travel);
- if(!weight||count<1||index<1||index>count)return noCopy;
+ if(!weight||!Number.isFinite(count)||!Number.isFinite(index)||count<1||index<1||index>count)return noCopy;
  const length=Math.min(Math.abs(travel),motionBlurMaxLength);
  return {offset:-Math.sign(travel)*length*index/count,opacity:motionBlurOpacity*weight*(count+1-index)/count};
 }
 /** Every trailing copy for content that moves `travel` pixels in one shutter, nearest first. Empty when it is too slow to smear. */
 export function motionBlurCopies(travel:number,count=2):MotionBlurCopy[]{
- if(!motionBlurWeight(travel))return [];
- return Array.from({length:count},(_,index)=>motionBlurCopy(travel,index+1,count));
+ if(!motionBlurWeight(travel)||!Number.isFinite(count)||count<1)return [];
+ const safeCount=Math.min(64,Math.floor(count));
+ return Array.from({length:safeCount},(_,index)=>motionBlurCopy(travel,index+1,safeCount));
 }
 /**
  * The travel in one shutter, through a movement that follows `samples` (progress at equal steps of time, first 0 and last 1)
@@ -59,11 +61,13 @@ export function motionBlurCopies(travel:number,count=2):MotionBlurCopy[]{
  */
 export function motionBlurTravels(samples:readonly number[],distance:number,durationMs:number):number[]{
  const length=samples.length,steps=length-1,out=new Array<number>(length);
- if(steps<1||!(durationMs>0)||!Number.isFinite(distance))return out.fill(0);
+ if(steps<1||!Number.isFinite(durationMs)||!(durationMs>0)||!Number.isFinite(distance))return out.fill(0);
  const stepMs=durationMs/steps;
+ if(!(stepMs>0))return out.fill(0);
  for(let index=0;index<length;index++){
   const first=index>0?index-1:0,last=index<steps?index+1:steps;
-  out[index]=(samples[last]-samples[first])*distance/((last-first)*stepMs)*motionBlurShutterMs;
+  const value=(samples[last]-samples[first])*distance/((last-first)*stepMs)*motionBlurShutterMs;
+  out[index]=Number.isFinite(value)?value:0;
  }
  return out;
 }

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import React,{useState} from 'react';
-import {afterEach,describe,expect,it,vi} from 'vitest';
+import {afterEach,beforeEach,describe,expect,it,vi} from 'vitest';
 import {cleanup,fireEvent,render,screen,within} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {HIGProvider} from '../packages/hig/react/src/provider';
@@ -9,6 +9,8 @@ import {SwapSheet} from '../packages/hig/react/src/blocks/swap-sheet';
 import {readFileSync} from 'node:fs';
 import {applyAmountKey,fuzzyMatch,sanitizeAmount,testAmount,unitsToEntry} from '../packages/hig/react/src/blocks/swap/shared';
 const originalAnimate=HTMLElement.prototype.animate;
+let user:ReturnType<typeof userEvent.setup>;
+beforeEach(()=>{user=userEvent.setup({delay:null});});
 afterEach(()=>{cleanup();if(originalAnimate)Object.defineProperty(HTMLElement.prototype,'animate',{value:originalAnimate,configurable:true});else delete (HTMLElement.prototype as {animate?:unknown}).animate;});
 /** jsdom has no Web Animations: with this stub a rolling place keeps its leaving digits mounted, as it does mid-animation in a browser. */
 const mockAnimate=()=>Object.defineProperty(HTMLElement.prototype,'animate',{value:vi.fn(()=>({cancel:vi.fn()})),configurable:true});
@@ -76,7 +78,7 @@ describe('SwapBlock',()=>{
  it('pushes the token picker as a view: search, chain filter, hot section and keyboard',async()=>{
   const from=vi.fn();
   render(<SwapBlock tokens={tokens} hotTokenIds={['8453-eth','1-usdc']} onFromChange={from} onSubmit={()=>{}} keypad='never'/>);
-  await userEvent.click(screen.getByRole('button',{name:'Select From token'}));
+  await user.click(screen.getByRole('button',{name:'Select From token'}));
   const sheet=screen.getByRole('group',{name:'From'});expect(screen.queryByRole('dialog')).toBeNull();
   // The picker replaces the cards inside the panel; the title takes focus without a hardware pointer to type with.
   expect(document.querySelector('.hig-swap-panel')?.getAttribute('data-view')).toBe('from');expect(screen.queryByRole('textbox',{name:'From amount'})).toBeNull();
@@ -84,13 +86,13 @@ describe('SwapBlock',()=>{
   expect(within(sheet).getAllByRole('listitem').map(spoken)).toEqual(['ETHEtherBase','USDUSD CoinEthereum','ETHEtherEthereum2$4,000.00','USDUSD CoinBase']);
   expect(within(sheet).getByText('Hot')).toBeTruthy();expect(within(sheet).getByText('All tokens')).toBeTruthy();
   // Chains are the standalone Filter: one radio group.
-  await userEvent.click(within(within(sheet).getByRole('radiogroup',{name:'Chains'})).getByRole('radio',{name:'Base'}));
+  await user.click(within(within(sheet).getByRole('radiogroup',{name:'Chains'})).getByRole('radio',{name:'Base'}));
   expect(within(sheet).getAllByRole('listitem')).toHaveLength(2);expect(within(sheet).queryByText('Hot')).toBeNull();
-  await userEvent.click(within(sheet).getByRole('radio',{name:'All'}));
+  await user.click(within(sheet).getByRole('radio',{name:'All'}));
   const search=within(sheet).getByRole('searchbox',{name:'Search name or paste address'});
-  await userEvent.type(search,'0xa0b8');expect(within(sheet).getAllByRole('listitem')).toHaveLength(1);
-  await userEvent.clear(search);await userEvent.type(search,'zzz');expect(within(sheet).getByRole('status').textContent).toBe('No tokens found');
-  await userEvent.clear(search);await userEvent.type(search,'usd');await userEvent.keyboard('{ArrowDown}{Enter}');
+  await user.type(search,'0xa0b8');expect(within(sheet).getAllByRole('listitem')).toHaveLength(1);
+  await user.clear(search);await user.type(search,'zzz');expect(within(sheet).getByRole('status').textContent).toBe('No tokens found');
+  await user.clear(search);await user.type(search,'usd');await user.keyboard('{ArrowDown}{Enter}');
   expect(from).toHaveBeenCalledWith(baseUsdc);expect(screen.queryByRole('group',{name:'From'})).toBeNull();
   // Choosing pops back to the cards and returns focus to the slot that pushed.
   expect(document.activeElement).toBe(screen.getByRole('button',{name:'Select From token'}));
@@ -104,13 +106,13 @@ describe('SwapBlock',()=>{
  });
  it('flips the pair, enters Max and Test, and converts the entry when the denomination switches',async()=>{
   render(<Host initialFrom={eth} initialTo={usdc}/>);
-  await userEvent.click(screen.getByRole('button',{name:'Max'}));expect(reading(amount())).toBe('$4000');
-  await userEvent.click(screen.getByRole('button',{name:'Test'}));expect(reading(amount())).toBe('$1');
+  await user.click(screen.getByRole('button',{name:'Max'}));expect(reading(amount())).toBe('$4000');
+  await user.click(screen.getByRole('button',{name:'Test'}));expect(reading(amount())).toBe('$1');
   const [fromPill,toPill]=screen.getAllByRole('button',{name:'Switch between dollars and token units'});
   expect(reading(fromPill)).toBe('0.0005 ETH');
-  await userEvent.click(fromPill);expect(reading(amount())).toBe('0.0005');expect(reading(fromPill)).toBe('$1.00');
-  expect(reading(toPill)).toBe('1 USDC');await userEvent.click(toPill);expect(reading(toPill)).toBe('$1.00');
-  await userEvent.click(screen.getByRole('button',{name:'Swap direction'}));
+  await user.click(fromPill);expect(reading(amount())).toBe('0.0005');expect(reading(fromPill)).toBe('$1.00');
+  expect(reading(toPill)).toBe('1 USDC');await user.click(toPill);expect(reading(toPill)).toBe('$1.00');
+  await user.click(screen.getByRole('button',{name:'Swap direction'}));
   expect(screen.getByRole('button',{name:'Select From token'}).parentElement?.textContent).toContain('USD Coin');
  });
  it('shows the host quote, fee and slippage on the To card',()=>{
@@ -121,14 +123,14 @@ describe('SwapBlock',()=>{
  });
  it('resets the entry and the pair, and tells the host',async()=>{
   const reset=vi.fn();render(<Host initialFrom={eth} initialTo={usdc} onReset={reset}/>);type('9');
-  await userEvent.click(screen.getByRole('button',{name:'Reset'}));
+  await user.click(screen.getByRole('button',{name:'Reset'}));
   expect(reading(amount())).toBe('$0');expect(screen.getByText('From…')).toBeTruthy();expect(reset).toHaveBeenCalledTimes(1);
  });
  it('submits the named action once and blocks while submitting',async()=>{
   const submit=vi.fn();const view=render(<Host initialFrom={eth} initialTo={baseUsdc} onSubmit={submit}/>);type('5');
-  await userEvent.click(action());expect(submit).toHaveBeenCalledWith('bridge');
+  await user.click(action());expect(submit).toHaveBeenCalledWith('bridge');
   view.rerender(<Host initialFrom={eth} initialTo={baseUsdc} onSubmit={submit} submitting/>);
-  expect(action().getAttribute('aria-busy')).toBe('true');await userEvent.click(action());expect(submit).toHaveBeenCalledTimes(1);
+  expect(action().getAttribute('aria-busy')).toBe('true');await user.click(action());expect(submit).toHaveBeenCalledTimes(1);
  });
  it('swaps the amount for the receive view and copies the address through the host',async()=>{
   const copy=vi.fn(),connect=vi.fn();const address='0x71C7656EC7ab88b098defB751B7401B5f6d8976F';
@@ -136,36 +138,36 @@ describe('SwapBlock',()=>{
   expect(screen.queryByRole('textbox')).toBeNull();expect(screen.getByTestId('qr')).toBeTruthy();
   const view=screen.getByRole('button',{name:`Copy address: ${address}`});
   expect([...view.querySelectorAll('[data-anchor]')].map(node=>node.textContent).join('')).toBe('0x71C7976F');
-  await userEvent.click(view);expect(copy).toHaveBeenCalledTimes(1);
-  expect(action().textContent).toBe('Send from your wallet');await userEvent.click(action());expect(connect).toHaveBeenCalledTimes(1);
+  await user.click(view);expect(copy).toHaveBeenCalledTimes(1);
+  expect(action().textContent).toBe('Send from your wallet');await user.click(action());expect(connect).toHaveBeenCalledTimes(1);
  });
  it('offers connect and the receive view in the From picker, and the recipient field in the To picker',async()=>{
   const connect=vi.fn(),receiving=vi.fn(),recipient=vi.fn(),scan=vi.fn();
   render(<Host wallet={{connected:false}} onConnect={connect} receive={{address:'0xabc'}} onReceivingChange={receiving} recipient='' onRecipientChange={recipient} onScanRecipient={scan}/>);
-  await userEvent.click(screen.getByRole('button',{name:'Select From token'}));
-  await userEvent.click(screen.getByRole('button',{name:'Connect wallet'}));expect(connect).toHaveBeenCalled();
+  await user.click(screen.getByRole('button',{name:'Select From token'}));
+  await user.click(screen.getByRole('button',{name:'Connect wallet'}));expect(connect).toHaveBeenCalled();
   // Generate address is a switch: it reports the change and stays on the picker, so the user can go on to pick a chain and an asset.
-  await userEvent.click(screen.getByRole('switch',{name:'Generate address'}));expect(receiving).toHaveBeenCalledWith(true);expect(screen.getByRole('group',{name:'From'})).toBeTruthy();
-  await userEvent.click(screen.getByRole('button',{name:'Back'}));
-  await userEvent.click(screen.getByRole('button',{name:'Select To token'}));
-  await userEvent.type(screen.getByRole('textbox',{name:'Recipient address'}),'0');expect(recipient).toHaveBeenCalledWith('0');
-  await userEvent.click(screen.getByRole('button',{name:'Scan QR code'}));expect(scan).toHaveBeenCalled();
+  await user.click(screen.getByRole('switch',{name:'Generate address'}));expect(receiving).toHaveBeenCalledWith(true);expect(screen.getByRole('group',{name:'From'})).toBeTruthy();
+  await user.click(screen.getByRole('button',{name:'Back'}));
+  await user.click(screen.getByRole('button',{name:'Select To token'}));
+  await user.type(screen.getByRole('textbox',{name:'Recipient address'}),'0');expect(recipient).toHaveBeenCalledWith('0');
+  await user.click(screen.getByRole('button',{name:'Scan QR code'}));expect(scan).toHaveBeenCalled();
  });
  it('pushes settings, then slippage and fees one level deeper, with Back and Escape popping one level',async()=>{
   const slippage=vi.fn(),denomination=vi.fn();
   render(<Host initialFrom={eth} initialTo={usdc} onSlippageChange={slippage} onDenominationChange={denomination} fee={0.27} fees={[{label:'Network',usd:0.19},{label:'Relayer',usd:0.08}]} settings={<p>Host row</p>}/>);
-  await userEvent.click(screen.getByRole('button',{name:'Settings'}));
+  await user.click(screen.getByRole('button',{name:'Settings'}));
   const sheet=screen.getByRole('group',{name:'Settings'});expect(within(sheet).getByText('Host row')).toBeTruthy();
-  await userEvent.click(within(sheet).getByRole('radio',{name:'Units'}));expect(denomination).toHaveBeenCalledWith('token');
-  await userEvent.click(within(sheet).getByRole('button',{name:/^Slippage/}));
-  expect(screen.getByRole('heading',{name:'Slippage'})).toBeTruthy();await userEvent.click(screen.getByRole('radio',{name:'1%'}));expect(slippage).toHaveBeenLastCalledWith(0.01);
-  const custom=screen.getByRole('textbox',{name:'Custom slippage (%)'});await userEvent.clear(custom);await userEvent.type(custom,'2.5');expect(slippage).toHaveBeenLastCalledWith(0.025);
-  await userEvent.click(screen.getByRole('button',{name:'Back'}));
-  await userEvent.click(within(screen.getByRole('group',{name:'Settings'})).getByRole('button',{name:/^Fees/}));
+  await user.click(within(sheet).getByRole('radio',{name:'Units'}));expect(denomination).toHaveBeenCalledWith('token');
+  await user.click(within(sheet).getByRole('button',{name:/^Slippage/}));
+  expect(screen.getByRole('heading',{name:'Slippage'})).toBeTruthy();await user.click(screen.getByRole('radio',{name:'1%'}));expect(slippage).toHaveBeenLastCalledWith(0.01);
+  const custom=screen.getByRole('textbox',{name:'Custom slippage (%)'});await user.clear(custom);await user.type(custom,'2.5');expect(slippage).toHaveBeenLastCalledWith(0.025);
+  await user.click(screen.getByRole('button',{name:'Back'}));
+  await user.click(within(screen.getByRole('group',{name:'Settings'})).getByRole('button',{name:/^Fees/}));
   expect(screen.getByRole('group',{name:'Fees'}).textContent).toContain('Network$0.19');expect(screen.getByRole('group',{name:'Fees'}).textContent).toContain('Total$0.27');
   expect(document.querySelector('.hig-swap-view')?.getAttribute('data-direction')).toBe('push');
-  await userEvent.keyboard('{Escape}');expect(screen.getByRole('group',{name:'Settings'})).toBeTruthy();expect(document.querySelector('.hig-swap-view')?.getAttribute('data-direction')).toBe('pop');
-  await userEvent.keyboard('{Escape}');expect(document.querySelector('.hig-swap-panel')?.getAttribute('data-view')).toBe('main');
+  await user.keyboard('{Escape}');expect(screen.getByRole('group',{name:'Settings'})).toBeTruthy();expect(document.querySelector('.hig-swap-view')?.getAttribute('data-direction')).toBe('pop');
+  await user.keyboard('{Escape}');expect(document.querySelector('.hig-swap-panel')?.getAttribute('data-view')).toBe('main');
   expect(document.activeElement).toBe(screen.getByRole('button',{name:'Settings'}));expect(reading(amount())).toBe('0');
  });
  it('opens the pickers from the keyboard shortcuts unless they are turned off',()=>{
@@ -191,7 +193,7 @@ describe('SwapBlock',()=>{
  it('fixes the denomination when the switch is turned off: no conversion capsules and no setting',async()=>{
   render(<Host initialFrom={eth} initialTo={usdc} denominationSwitch={false}/>);type('5');
   expect(screen.queryByRole('button',{name:'Switch between dollars and token units'})).toBeNull();expect(reading(amount())).toBe('$5');
-  await userEvent.click(screen.getByRole('button',{name:'Settings'}));
+  await user.click(screen.getByRole('button',{name:'Settings'}));
   expect(screen.queryByRole('radio',{name:'Units'})).toBeNull();expect(screen.getByRole('button',{name:/^Fees/})).toBeTruthy();
   cleanup();
   // The fixed denomination follows the `denomination` prop.
@@ -210,13 +212,13 @@ describe('SwapBlock',()=>{
   expect(screen.queryByRole('button',{name:'Select To token'})).toBeNull();expect(screen.queryByRole('button',{name:'Swap direction'})).toBeNull();expect(document.querySelector('.hig-swap-flip > span')).toBeTruthy();
   // Before an amount the usual prompt shows; the host label names the action only once it is ready.
   expect(action().textContent).toBe('Enter an amount');type('5');expect(action().textContent).toBe('Stake');
-  await userEvent.click(action());expect(submit).toHaveBeenCalledWith('send');
+  await user.click(action());expect(submit).toHaveBeenCalledWith('send');
   fireEvent.keyDown(window,{key:'k',ctrlKey:true});expect(screen.queryByRole('group',{name:'To'})).toBeNull();
   view.unmount();
   // A wallet destination shows its shortened address and can be a button, for example to change the recipient.
   render(<Host initialFrom={usdc} destination={{title:'Recipient wallet',address:'0x9e0fD0622874ca1cBf79DA087BaF4622Faf77688',onPress:press}}/>);
   const wallet=screen.getByRole('button',{name:'Recipient wallet'});expect(wallet.closest('.hig-swap-card')?.textContent).toBe('Recipient wallet0x9e0f…7688');expect(wallet.closest('.hig-swap-card')?.querySelector('.hig-swap-meta svg')).toBeTruthy();
-  await userEvent.click(wallet);expect(press).toHaveBeenCalledTimes(1);type('5');expect(action().textContent).toBe('Send');
+  await user.click(wallet);expect(press).toHaveBeenCalledTimes(1);type('5');expect(action().textContent).toBe('Send');
  });
  it('keeps a locked side fixed: no picker, no shortcut, and reset leaves its token',async()=>{
   const reset=vi.fn();render(<Host initialFrom={eth} initialTo={usdc} lockFrom lockTo oneWay actionLabel='Unstake' onReset={reset}/>);
@@ -225,9 +227,9 @@ describe('SwapBlock',()=>{
   fireEvent.keyDown(window,{key:'f',metaKey:true});expect(document.querySelector('.hig-swap-panel')?.getAttribute('data-view')).toBe('main');
   // Only locked tokens and no amount: nothing to reset.
   expect(screen.getByRole('button',{name:'Reset'})).toHaveProperty('disabled',true);
-  type('3');expect(action().textContent).toBe('Unstake');await userEvent.click(screen.getByRole('button',{name:'Reset'}));
+  type('3');expect(action().textContent).toBe('Unstake');await user.click(screen.getByRole('button',{name:'Reset'}));
   expect(reading(amount())).toBe('$0');expect(screen.getByText('Ether')).toBeTruthy();expect(screen.getByText('USD Coin')).toBeTruthy();expect(reset).toHaveBeenCalledTimes(1);
-  await userEvent.click(screen.getByRole('button',{name:'Max'}));expect(reading(amount())).toBe('$4000');
+  await user.click(screen.getByRole('button',{name:'Max'}));expect(reading(amount())).toBe('$4000');
  });
  it('presents a token with a caption as an account: name over caption, one disc, Max only, and a chevron while it can be changed',async()=>{
   const account:SwapToken={id:'hl',symbol:'USDC',name:'USDC on Hyperliquid',chain:'Hyperliquid',chainId:'hl',balance:234.68,price:1,caption:'$234.68 available'};
@@ -235,7 +237,7 @@ describe('SwapBlock',()=>{
   const from=document.querySelector(".hig-swap-card[data-side='from']") as HTMLElement;
   expect(from.querySelector('[data-account]')?.textContent).toBe('USDUSDC on Hyperliquid$234.68 availableMax');
   expect(screen.queryByRole('button',{name:'Test'})).toBeNull();expect(from.querySelector('.hig-swap-identity strong svg')).toBeTruthy();
-  await userEvent.click(screen.getByRole('button',{name:'Max'}));expect(reading(amount())).toBe('$234.68');
+  await user.click(screen.getByRole('button',{name:'Max'}));expect(reading(amount())).toBe('$234.68');
   view.unmount();
   render(<Host initialFrom={account} lockFrom destination={{title:'Papertrade'}}/>);
   expect(document.querySelector(".hig-swap-card[data-side='from'] .hig-swap-identity strong svg")).toBeNull();
@@ -245,9 +247,9 @@ describe('SwapBlock',()=>{
   const view=render(<Host initialFrom={eth} destination={{title:'To',subtitle:'Pick a destination',pending:true,onPress:pick}} onSubmit={submit}/>);type('5');
   expect(action().textContent).toBe('Pick a destination');expect(action()).toHaveProperty('disabled',true);
   expect(document.querySelector("[data-side='to']")?.getAttribute('data-pending')).toBe('true');
-  await userEvent.click(screen.getByRole('button',{name:'To'}));expect(pick).toHaveBeenCalledTimes(1);
+  await user.click(screen.getByRole('button',{name:'To'}));expect(pick).toHaveBeenCalledTimes(1);
   view.rerender(<Host initialFrom={eth} destination={{title:'Recipient wallet',address:'0x9e0fD0622874ca1cBf79DA087BaF4622Faf77688'}} onSubmit={submit}/>);
-  expect(action().textContent).toBe('Send');await userEvent.click(action());expect(submit).toHaveBeenCalledWith('send');
+  expect(action().textContent).toBe('Send');await user.click(action());expect(submit).toHaveBeenCalledWith('send');
  });
  it('shows label and value rows as the bottom card, alone or under a destination',async()=>{
   const submit=vi.fn(),rows=[{label:'Staked',value:'11.0735 HYPE'},{label:'Fee tier',value:'Wood'}];
@@ -255,7 +257,7 @@ describe('SwapBlock',()=>{
   const card=document.querySelector(".hig-swap-card[data-side='to']") as HTMLElement;
   expect([...card.querySelectorAll('dl > div')].map(row=>[row.querySelector('dt')?.textContent,row.querySelector('dd')?.textContent])).toEqual([['Staked','11.0735 HYPE'],['Fee tier','Wood']]);
   expect(card.querySelector('.hig-swap-slot')).toBeNull();expect(screen.queryByRole('button',{name:'Swap direction'})).toBeNull();
-  type('2');expect(action().textContent).toBe('Stake');await userEvent.click(action());expect(submit).toHaveBeenCalledWith('send');
+  type('2');expect(action().textContent).toBe('Stake');await user.click(action());expect(submit).toHaveBeenCalledWith('send');
   view.unmount();
   render(<Host initialFrom={eth} destination={{title:'Pool'}} details={rows}/>);
   const both=document.querySelector(".hig-swap-card[data-side='to']") as HTMLElement;expect(both.querySelector('.hig-swap-slot')).toBeTruthy();expect(both.querySelectorAll('dl > div')).toHaveLength(2);
@@ -266,7 +268,7 @@ describe('SwapBlock',()=>{
  it('adds a heading with optional Back, a note in a tone, an action icon, and can drop the settings and reset buttons',async()=>{
   const back=vi.fn();
   const view=render(<Host initialFrom={eth} initialTo={usdc} title='Withdraw from Papertrade' onBack={back} note='The minimum withdrawal is $10.00.' controls={false} actionIcon={<i data-testid='icon'/>}/>);
-  expect(screen.getByRole('heading',{name:'Withdraw from Papertrade'})).toBeTruthy();await userEvent.click(screen.getByRole('button',{name:'Back'}));expect(back).toHaveBeenCalledTimes(1);
+  expect(screen.getByRole('heading',{name:'Withdraw from Papertrade'})).toBeTruthy();await user.click(screen.getByRole('button',{name:'Back'}));expect(back).toHaveBeenCalledTimes(1);
   const note=screen.getByRole('note');expect(note.textContent).toBe('The minimum withdrawal is $10.00.');expect(note.getAttribute('data-tone')).toBe('muted');
   expect(screen.queryByRole('button',{name:'Settings'})).toBeNull();expect(screen.queryByRole('button',{name:'Reset'})).toBeNull();
   expect(document.querySelectorAll('.hig-swap-actions > *')).toHaveLength(1);expect(action().firstElementChild).toBe(screen.getByTestId('icon'));
@@ -276,14 +278,14 @@ describe('SwapBlock',()=>{
  it('lets the host control the view',async()=>{
   const viewed=vi.fn();const view=render(<Host view='to' onViewChange={viewed}/>);
   expect(screen.getByRole('group',{name:'To'})).toBeTruthy();
-  await userEvent.click(screen.getByRole('button',{name:'Back'}));expect(viewed).toHaveBeenCalledWith('main');expect(screen.getByRole('group',{name:'To'})).toBeTruthy();
+  await user.click(screen.getByRole('button',{name:'Back'}));expect(viewed).toHaveBeenCalledWith('main');expect(screen.getByRole('group',{name:'To'})).toBeTruthy();
   view.rerender(<Host view='main' onViewChange={viewed}/>);expect(screen.queryByRole('group',{name:'To'})).toBeNull();
  });
  it('ignores amount keys while a view is pushed',async()=>{
   render(<Host initialFrom={eth} initialTo={usdc} captureKeyboard/>);
   fireEvent.keyDown(window,{key:'7'});expect(reading(amount())).toBe('$7');
-  await userEvent.click(screen.getByRole('button',{name:'Settings'}));fireEvent.keyDown(window,{key:'9'});
-  await userEvent.click(screen.getByRole('button',{name:'Back'}));expect(reading(amount())).toBe('$7');
+  await user.click(screen.getByRole('button',{name:'Settings'}));fireEvent.keyDown(window,{key:'9'});
+  await user.click(screen.getByRole('button',{name:'Back'}));expect(reading(amount())).toBe('$7');
  });
 });
 describe('SwapBlock live numbers',()=>{
@@ -315,9 +317,9 @@ describe('SwapBlock live numbers',()=>{
  });
  it('uses the same readout for the settings rows and the fee breakdown',async()=>{
   render(panel({onSlippageChange:()=>{},fee:0.27,fees:[{label:'Network',usd:0.19},{label:'Relayer',usd:0.08}]}));
-  await userEvent.click(screen.getByRole('button',{name:'Settings'}));
+  await user.click(screen.getByRole('button',{name:'Settings'}));
   const settings=screen.getByRole('group',{name:'Settings'});expect(settings.querySelectorAll('.hig-swap-setting-value .hig-animated-number-visual')).toHaveLength(2);
-  await userEvent.click(within(settings).getByRole('button',{name:/^Fees/}));
+  await user.click(within(settings).getByRole('button',{name:/^Fees/}));
   expect([...document.querySelectorAll('.hig-swap-fees > div')].map(spoken)).toEqual(['Network$0.19','Relayer$0.08','Total$0.27']);expect(document.querySelectorAll('.hig-swap-fees .hig-animated-number-visual')).toHaveLength(3);
  });
  it('reduced motion updates the same numbers without rolling them',()=>{
@@ -330,13 +332,13 @@ describe('SwapSheet',()=>{
  function Sheet(props:Partial<SwapBlockProps>){const [open,setOpen]=useState(false);return <SwapSheet title='Swap' open={open} onOpenChange={setOpen} trigger={<button>Open swap</button>} tokens={tokens} onSubmit={()=>{}} keypad='never' {...props}/>;}
  it('presents the panel in a gesture sheet and pushes views inside that one sheet',async()=>{
   render(<Sheet/>);expect(screen.queryByRole('dialog')).toBeNull();
-  await userEvent.click(screen.getByRole('button',{name:'Open swap'}));
+  await user.click(screen.getByRole('button',{name:'Open swap'}));
   const sheet=screen.getByRole('dialog',{name:'Swap'});expect(sheet.className).toContain('hig-gesture-sheet');expect(sheet.className).toContain('hig-swap-sheet');
   fireEvent.click(within(sheet).getByRole('button',{name:'Select To token'}));
   expect(screen.getAllByRole('dialog')).toHaveLength(1);expect(within(sheet).getByRole('group',{name:'To'})).toBeTruthy();
   // Escape pops the pushed view first and only then closes the sheet.
-  await userEvent.keyboard('{Escape}');expect(screen.getByRole('dialog',{name:'Swap'})).toBeTruthy();expect(within(sheet).queryByRole('group',{name:'To'})).toBeNull();
-  await userEvent.keyboard('{Escape}');expect(screen.queryByRole('dialog')).toBeNull();
+  await user.keyboard('{Escape}');expect(screen.getByRole('dialog',{name:'Swap'})).toBeTruthy();expect(within(sheet).queryByRole('group',{name:'To'})).toBeNull();
+  await user.keyboard('{Escape}');expect(screen.queryByRole('dialog')).toBeNull();
  });
  it('reopens on the cards after closing from a pushed view',async()=>{
   const view=render(<SwapSheet title='Swap' open onOpenChange={()=>{}} tokens={tokens} onSubmit={()=>{}} keypad='never'/>);

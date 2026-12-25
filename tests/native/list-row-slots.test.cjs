@@ -17,7 +17,7 @@ const host=(tree,testID)=>tree.findAll(node=>node.props.testID===testID&&typeof 
 const pressable=(tree,testID)=>tree.findAll(node=>node.props.testID===testID&&typeof node.props.onPress==='function')[0];
 const text=node=>typeof node==='string'?node:node.children.map(text).join('');
 const texts=tree=>tree.findAll(node=>node.type==='Text').map(text);
-afterEach(()=>{if(root)act(()=>root.unmount());root=undefined;jest.restoreAllMocks();});
+afterEach(()=>{if(root)act(()=>root.unmount());root=undefined;jest.useRealTimers();jest.restoreAllMocks();});
 
 describe('ListRow',()=>{
  it('keeps stable rows and their labels idle during number-format changes',()=>{

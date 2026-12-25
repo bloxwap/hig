@@ -59,7 +59,10 @@ export function swapAction(from:SwapToken|null,to:SwapToken|null):SwapAction{
  return from.id===to.id?'send':'swap';
 }
 /** A clean numeric string: no trailing zeros, at most `digits` decimals. */
-export const trimNumber=(value:number,digits=8)=>String(Number((Number.isFinite(value)?value:0).toFixed(digits)));
+export const trimNumber=(value:number,digits=8)=>{
+ const safeDigits=Number.isFinite(digits)?Math.min(100,Math.max(0,Math.floor(digits))):8;
+ return String(Number((Number.isFinite(value)?value:0).toFixed(safeDigits)));
+};
 /** Keeps digits and one decimal point, and strips leading zeros; never returns an empty string. */
 export function sanitizeAmount(raw:string):string{
  let value=raw.replace(/[^0-9.]/g,'');const dot=value.indexOf('.');
@@ -69,8 +72,10 @@ export function sanitizeAmount(raw:string):string{
 }
 /** Token units shown in the active denomination. Dollars floor to the cent so Max never resolves to more than the balance. */
 export function unitsToEntry(units:number|string,mode:SwapDenomination,price:number):string{
- if(mode==='token')return decimal(units);
- return price>0?decimalMultiply(units,price,2):'0';
+ try{
+  if(mode==='token')return decimal(units);
+  return Number.isFinite(price)&&price>0?decimalMultiply(units,price,2):'0';
+ }catch{return '0';}
 }
 /** Applies one keypad or keyboard key (`0`–`9`, `.`, `back`) to an amount string. Dollars stop at two decimals, token units at `decimals` when given. */
 export function applyAmountKey(current:string,key:string,mode:SwapDenomination,decimals?:number):string{
@@ -99,16 +104,21 @@ export interface SwapFigure {value:number;options?:Intl.NumberFormatOptions;pref
 export const swapFigure=(text:string|SwapFigure)=>typeof text==='string'?text:<SwapNumber {...figureProps(text)}/>;
 /** `SwapNumber` props for a dollar amount and for a slippage fraction (0.005 reads `0.5%`). */
 export const usdNumber=(value:number|null|undefined)=>({value,options:{style:'currency',currency:'USD'}} as const);
-export const percentNumber=(fraction:number)=>({value:Number((fraction*100).toFixed(4)),suffix:'%',options:{maximumFractionDigits:4,useGrouping:false}} as const);
+export const percentNumber=(fraction:number)=>({value:Number.isFinite(fraction)?Number((fraction*100).toFixed(4)):0,suffix:'%',options:{maximumFractionDigits:4,useGrouping:false}} as const);
 /** A slippage fraction as a percent string: 0.005 is `0.5%`. */
-export const formatPercent=(fraction:number)=>`${Number((fraction*100).toFixed(4))}%`;
+export const formatPercent=(fraction:number)=>`${Number.isFinite(fraction)?Number((fraction*100).toFixed(4)):0}%`;
 /** A small trial amount: 1% of holdings, capped at about one dollar's worth. */
 export function testAmount(token:SwapToken):number{
  const balance=token.balance??0,price=token.price??0;
  if(!(balance>0)||!Number.isFinite(balance))return 0;
- const fraction=decimalDivide(balance,100,token.decimals??18);return Number(decimal(price>0?Math.min(Number(fraction),Number(decimalDivide(1,price,token.decimals??18))):fraction,token.decimals??18));
+ const places=typeof token.decimals==='number'&&Number.isInteger(token.decimals)&&token.decimals>=0&&token.decimals<=100?token.decimals:18;
+ const fraction=decimalDivide(balance,100,places);return Number(decimal(Number.isFinite(price)&&price>0?Math.min(Number(fraction),Number(decimalDivide(1,price,places))):fraction,places));
 }
-export const shortAddress=(address:string)=>address.length<=12?address:`${address.slice(0,6)}…${address.slice(-4)}`;
+export const shortAddress=(address:string)=>{
+ if(address.length<=12)return address;
+ const chars=Array.from(address);
+ return chars.length<=12?address:`${chars.slice(0,6).join('')}…${chars.slice(-4).join('')}`;
+};
 /** A stable two-stop gradient for a wallet address, so the same wallet always looks the same. */
 export function addressGradient(address:string):string{
  let hash=0;for(const character of address)hash=(hash*31+character.charCodeAt(0))>>>0;

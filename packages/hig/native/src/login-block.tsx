@@ -6,7 +6,7 @@ import {Switch} from './switch.js';
 import {Dialog} from './overlay.js';
 import {SeverityIcon} from './icons.js';
 import {ListRow} from './list-group.js';
-import {Badge} from './status.js';
+import {Badge} from './badge.js';
 import {Text} from './surface.js';
 import {Button, Link} from './button.js';
 import {useColors} from './provider.js';

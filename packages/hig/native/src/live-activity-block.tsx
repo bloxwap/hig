@@ -25,7 +25,7 @@ import {
  type LiveActivityTrend,
 } from '@bloxwap/hig/contracts/live-activity';
 import {formatLeverage, formatNumber} from '@bloxwap/hig/contracts/format';
-import {withAlpha} from '@bloxwap/hig/tokens';
+import {withAlpha} from '@bloxwap/hig/tokens/with-alpha';
 import {brandMark as mark} from '@bloxwap/hig/tokens/brand';
 import {useColors, useColorSpace, useMonoFontFamily, useNumberLocale} from './provider.js';
 import {Text} from './surface.js';

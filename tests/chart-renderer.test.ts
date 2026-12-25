@@ -1,5 +1,5 @@
 import {afterEach,expect,it,vi} from 'vitest';
-import {appendLiveTail,beginTrail,fillTrail,historyPath} from '../packages/hig/chart/src/chart-renderer';
+import {appendLiveTail,beginTrail,fillTrail,historyPath,trailFade} from '../packages/hig/chart/src/chart-renderer';
 
 class RecordingPath {
  constructor(readonly source?:RecordingPath){}
@@ -32,4 +32,15 @@ it('reuses historical stroke and area paths as the viewport scrolls and keeps th
  fillTrail(ctx,next,170,77,45-next.dy,40,90);
  expect(operations.fill.mock.calls[4][0]).not.toBe(area);
  expect(operations.fill.mock.calls[4][0].source).toBe(line);
+});
+
+it('sanitizes non-finite trailFade coordinates and scroll offsets before calling createLinearGradient',()=>{
+ const createLinearGradient=vi.fn((a:number,b:number,c:number,d:number)=>{
+  expect([a,b,c,d].every(Number.isFinite)).toBe(true);
+  return {addColorStop:vi.fn()};
+ });
+ const ctx={createLinearGradient} as unknown as CanvasRenderingContext2D;
+ trailFade(ctx,[],0,300,'#00ff3f',Number.NaN);
+ trailFade(ctx,[],Number.NaN,Number.POSITIVE_INFINITY,'#00ff3f',Number.NEGATIVE_INFINITY);
+ expect(createLinearGradient).toHaveBeenCalledTimes(2);
 });

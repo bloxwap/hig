@@ -73,8 +73,41 @@ function resolveAndroidNdkToolchain() {
   const cxx = path.join(binDir, 'aarch64-linux-android28-clang++');
   const ar = path.join(binDir, 'llvm-ar');
   const ranlib = path.join(binDir, 'llvm-ranlib');
+  const strip = path.join(binDir, 'llvm-strip');
+  const nm = path.join(binDir, 'llvm-nm');
   if (!existsSync(cc) || !existsSync(ar)) return null;
-  return { cc, cxx, ar, ranlib };
+  return { cc, cxx, ar, ranlib, strip, nm };
+}
+
+function countExportedHigSymbols(nmBin, archivePath, platform) {
+  const res = spawnSync(nmBin, ['-g', '--defined-only', archivePath], {
+    encoding: 'utf8',
+    maxBuffer: 64 * 1024 * 1024,
+  });
+  if (res.status !== 0) {
+    throw new Error(`${nmBin} failed for ${archivePath}: ${res.stderr || res.error?.message || res.status}`);
+  }
+  const pattern = platform === 'ios' ? /\s[Tt]\s+_hig_/ : /\s[Tt]\s+hig_/;
+  return (res.stdout ?? '').split(/\r?\n/).filter((line) => pattern.test(line)).length;
+}
+
+export function stripStaticlib(archivePath, platform, ndk = null) {
+  const stripBin = platform === 'ios' ? 'strip' : ndk?.strip;
+  const nmBin = platform === 'ios' ? 'nm' : ndk?.nm;
+  const stripArgs = platform === 'ios' ? ['-S', '-x', archivePath] : ['--strip-unneeded', archivePath];
+  if (!stripBin || !nmBin || (platform === 'android' && (!existsSync(stripBin) || !existsSync(nmBin)))) {
+    throw new Error(`Strip/nm toolchain not found for ${platform} staticlib: ${archivePath}`);
+  }
+  const before = countExportedHigSymbols(nmBin, archivePath, platform);
+  const res = spawnSync(stripBin, stripArgs, { encoding: 'utf8', stdio: 'inherit' });
+  if (res.status !== 0) {
+    throw new Error(`${stripBin} failed for ${archivePath} (exit ${res.status})`);
+  }
+  const after = countExportedHigSymbols(nmBin, archivePath, platform);
+  if (before === 0 || after !== before) {
+    throw new Error(`Exported hig_* symbol count mismatch after stripping ${archivePath}: before=${before}, after=${after}`);
+  }
+  return { before, after };
 }
 
 function buildWasm(targets) {
@@ -128,11 +161,12 @@ function buildMobile(targets, { requireAll = false, locked = false, targetFilter
       continue;
     }
     const env = { ...process.env };
+    let ndk = null;
     if (spec.platform === 'ios') {
       env.IPHONEOS_DEPLOYMENT_TARGET = env.IPHONEOS_DEPLOYMENT_TARGET ?? '17.0';
     }
     if (spec.platform === 'android') {
-      const ndk = resolveAndroidNdkToolchain();
+      ndk = resolveAndroidNdkToolchain();
       if (!ndk) {
         const msg = `Android NDK clang toolchain not found for ${spec.triple} (set ANDROID_NDK_HOME or ANDROID_HOME)`;
         if (requireAll) throw new Error(msg);
@@ -165,19 +199,23 @@ function buildMobile(targets, { requireAll = false, locked = false, targetFilter
     const src = path.join(TARGET_DIR, spec.triple, 'release', spec.artifact);
     const destDir = path.join(VIEWPORT_ROOT, spec.platform, 'prebuilt', spec.outSubdir);
     mkdirSync(destDir, { recursive: true });
-    copyFileSync(src, path.join(destDir, spec.artifact));
-    process.stdout.write(`Copied ${path.relative(REPO_ROOT, path.join(destDir, spec.artifact))}\n`);
+    const destPath = path.join(destDir, spec.artifact);
+    copyFileSync(src, destPath);
+    const { after: exportedCount } = stripStaticlib(destPath, spec.platform, ndk);
+    process.stdout.write(`Copied & stripped ${path.relative(REPO_ROOT, destPath)} (${exportedCount} hig_* symbols preserved)\n`);
   }
 }
 
-const argv = process.argv.slice(2);
-const flags = new Set(argv);
-const targetIdx = argv.indexOf('--target');
-const targetFilter = targetIdx !== -1 ? argv[targetIdx + 1] ?? null : null;
-const targets = installedTargets();
-const requireAll = flags.has('--require-all');
-const locked = flags.has('--locked');
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const argv = process.argv.slice(2);
+  const flags = new Set(argv);
+  const targetIdx = argv.indexOf('--target');
+  const targetFilter = targetIdx !== -1 ? argv[targetIdx + 1] ?? null : null;
+  const targets = installedTargets();
+  const requireAll = flags.has('--require-all');
+  const locked = flags.has('--locked');
 
-if (flags.size === 0 || flags.has('--wasm')) buildWasm(targets);
-if (flags.has('--native-host')) buildNativeHost();
-if (flags.has('--mobile')) buildMobile(targets, { requireAll, locked, targetFilter });
+  if (flags.size === 0 || flags.has('--wasm')) buildWasm(targets);
+  if (flags.has('--native-host')) buildNativeHost();
+  if (flags.has('--mobile')) buildMobile(targets, { requireAll, locked, targetFilter });
+}

@@ -25,6 +25,9 @@ const REEL_BLUR_SAMPLES: usize = 4;
 
 /// Interpolate progress along `NUMBER_FLOW_CURVE` at normalized `progress` in `[0, 1]`.
 pub fn sample_number_flow_curve(progress: f64) -> f64 {
+    if !progress.is_finite() {
+        return 0.0;
+    }
     let p = progress.clamp(0.0, 1.0);
     let steps = (NUMBER_FLOW_CURVE.len() - 1) as f64;
     let scaled = p * steps;
@@ -46,7 +49,7 @@ pub fn sample_number_flow_slope(progress: f64) -> f64 {
 
 /// Cubic bezier `ease-out` (`[0.0, 0.0, 0.58, 1.0]`) matching `numberFlowDefaults.opacity`.
 pub fn ease_out_opacity(x: f64) -> f64 {
-    if x <= 0.0 {
+    if !x.is_finite() || x <= 0.0 {
         return 0.0;
     }
     if x >= 1.0 {
@@ -75,22 +78,31 @@ pub fn ease_out_opacity(x: f64) -> f64 {
 
 /// Signed travel in glyphs matching `numberFlowDelta(previous, value, trend, length, loop)`.
 pub fn number_flow_delta(previous: i32, value: i32, trend: i32, length: i32, loop_same: bool) -> i32 {
-    let diff = value - previous;
-    if diff == 0 {
-        return if loop_same && trend != 0 {
-            length * trend.signum()
+    let prev = i64::from(previous);
+    let val = i64::from(value);
+    let len = i64::from(length);
+    let diff = val - prev;
+    let result = if diff == 0 {
+        if loop_same && trend != 0 {
+            len * i64::from(trend.signum())
         } else {
             0
+        }
+    } else {
+        let direction = if trend != 0 {
+            i64::from(trend)
+        } else {
+            diff.signum()
         };
-    }
-    let direction = if trend != 0 { trend } else { diff.signum() };
-    if direction < 0 && value > previous {
-        return value - length - previous;
-    }
-    if direction > 0 && value < previous {
-        return length - previous + value;
-    }
-    diff
+        if direction < 0 && val > prev {
+            val - len - prev
+        } else if direction > 0 && val < prev {
+            len - prev + val
+        } else {
+            diff
+        }
+    };
+    result.clamp(i64::from(i32::MIN), i64::from(i32::MAX)) as i32
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -141,7 +153,7 @@ struct ReelSlot {
 
 impl ReelSlot {
     fn current_x(&self, now_ms: f64) -> f32 {
-        if (self.x_to - self.x_from).abs() < 1e-4 {
+        if !now_ms.is_finite() || (self.x_to - self.x_from).abs() < 1e-4 {
             return self.x_to;
         }
         let progress = ((now_ms - self.x_start_ms) / TRANSFORM_DURATION_MS).clamp(0.0, 1.0);
@@ -150,7 +162,7 @@ impl ReelSlot {
     }
 
     fn current_opacity(&self, now_ms: f64) -> f32 {
-        if (self.opacity_to - self.opacity_from).abs() < 1e-4 {
+        if !now_ms.is_finite() || (self.opacity_to - self.opacity_from).abs() < 1e-4 {
             return self.opacity_to;
         }
         let progress = ((now_ms - self.opacity_start_ms) / OPACITY_DURATION_MS).clamp(0.0, 1.0);
@@ -160,7 +172,7 @@ impl ReelSlot {
 
     /// Evaluate unwrapped reel position and exact instantaneous speed (glyphs/ms), pruning done turns.
     fn eval_roll(&mut self, now_ms: f64) -> (f64, f64) {
-        if !self.is_digit || self.turns.is_empty() {
+        if !now_ms.is_finite() || !self.is_digit || self.turns.is_empty() {
             return (self.to_value, 0.0);
         }
         let mut remaining = 0.0_f64;
@@ -487,11 +499,6 @@ impl NumberReelState {
             .find(|s| s.key == key)
             .map(|s| s.eval_roll(now_ms).0)
     }
-
-    #[cfg(test)]
-    pub fn debug_slot_count(&self) -> usize {
-        self.slots.len()
-    }
 }
 
 /// Parse formatted ASCII price/PnL/percent strings into place-keyed tokens across all locales.
@@ -613,6 +620,14 @@ mod tests {
         assert_eq!(number_flow_delta(2, 8, -1, 10, false), -4);
         assert_eq!(number_flow_delta(5, 5, 1, 10, false), 0);
         assert_eq!(number_flow_delta(5, 5, 1, 10, true), 10);
+        // Extreme i32 inputs saturate cleanly without integer overflow panics.
+        assert_eq!(number_flow_delta(i32::MAX, i32::MIN, 1, 10, false), i32::MIN);
+        assert_eq!(number_flow_delta(i32::MIN, i32::MAX, -1, i32::MAX, false), i32::MAX);
+        assert_eq!(number_flow_delta(0, 0, i32::MIN, i32::MIN, true), i32::MAX);
+        // Non-finite curve/opacity inputs return finite fallback values.
+        assert_eq!(sample_number_flow_curve(f64::NAN), 0.0);
+        assert_eq!(sample_number_flow_curve(f64::INFINITY), 0.0);
+        assert_eq!(ease_out_opacity(f64::NAN), 0.0);
     }
 
     #[test]

@@ -4,7 +4,7 @@ import React from 'react';
 import {formatNumber,formatCountdown,watchCountdown} from '@bloxwap/hig/contracts/format';
 import {PressDecoration,usePresentNumber,useNumberLocale} from '../provider.js';
 import {figureProps,type Figure} from '../figure.js';
-import {SegmentedControl} from '../selection.js';
+import {SegmentedControl} from '../selection-controls.js';
 import {RowWindow} from '../row-window.js';
 import {Button} from '../button.js';
 import {NumberFlow} from '../animated-number.js';

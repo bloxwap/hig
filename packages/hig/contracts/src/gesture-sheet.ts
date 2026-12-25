@@ -31,6 +31,8 @@ export function rubberBand(overshoot:number,limit:number):number{
 /** Where a drag puts the sheet: 1:1 between the top detent and closed, resisting above the top detent, and resisting below the lowest detent when it cannot be dismissed. */
 export function dragPosition(raw:number,top:number,lowest:number,closed:number,dismissible:boolean):number{
  'worklet';
+ if(!Number.isFinite(top)||!Number.isFinite(lowest)||!Number.isFinite(closed))return 0;
+ if(Number.isNaN(raw))return top;
  if(raw<top)return top-rubberBand(top-raw,Math.max(top,64));
  const floor=dismissible?closed:lowest;
  if(raw>floor)return dismissible?closed:floor+rubberBand(raw-floor,Math.max(closed-floor,64));
@@ -81,13 +83,15 @@ export const SHEET_SCROLL_LOCK=100;
 export function releaseTarget(position:number,velocity:number,positions:readonly number[],closed:number,dismissible:boolean,start:number,scrolled=false,room=closed):number{
  'worklet';
  if(positions.length===0)return -1;
+ if(!Number.isFinite(position))return 0;
+ const safeVelocity=Number.isFinite(velocity)?velocity:0;
  const lowestIndex=positions.length-1,lowest=positions[lowestIndex];
  let nearest=0,nearestDist=Math.abs(positions[0]-position);
  for(let index=1;index<positions.length;index++){const dist=Math.abs(positions[index]-position);if(dist<nearestDist){nearest=index;nearestDist=dist;}}
- const moved=Math.abs(position-start),speed=Math.abs(velocity);
+ const moved=Number.isFinite(start)?Math.abs(position-start):0,speed=Math.abs(safeVelocity);
  if(!scrolled&&speed>=SHEET_FLICK&&moved>=SHEET_FLICK_TRAVEL){
-  if(velocity>0){
-   const closes=dismissible&&position+velocity*SHEET_PROJECTION>lowest+(closed-lowest)*SHEET_CLOSE;
+  if(safeVelocity>0){
+   const closes=dismissible&&position+safeVelocity*SHEET_PROJECTION>lowest+(closed-lowest)*SHEET_CLOSE;
    if(positions.length>1&&speed>=SHEET_THROW)return closes?-1:lowestIndex;
    if(moved<room*SHEET_FLICK_REACH){
     // The next detent below where the finger let go, or closed when the momentum reaches the closing line.
@@ -108,6 +112,7 @@ export function releaseTarget(position:number,velocity:number,positions:readonly
 /** Backdrop strength for a position: full at the lowest detent and above, fading to none at closed. */
 export function backdropProgress(position:number,lowest:number,closed:number):number{
  'worklet';
+ if(Number.isNaN(position)||!Number.isFinite(lowest)||!Number.isFinite(closed))return 0;
  if(closed<=lowest)return position>=closed?0:1;
  return Math.max(0,Math.min(1,(closed-position)/(closed-lowest)));
 }

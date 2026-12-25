@@ -4,7 +4,8 @@ export type {LiveStreamChatBlockProps,LiveStreamChatMessage,LiveStreamPlatform} 
 export {platformColors,platformIcons,platformMarks} from '@bloxwap/hig/contracts/live-stream';
 import {FlatList,View,type NativeScrollEvent,type NativeSyntheticEvent} from 'react-native';
 import {Text} from './surface.js';
-import {useColors,useMessages,useReducedMotion} from './provider.js';
+import {useColors,useMessageOverrides, resolveMessage,useReducedMotion} from './provider.js';
+import * as en from '@bloxwap/hig/contracts/messages';
 import {Button,IconButton} from './button.js';
 import {CloseIcon} from './icons.js';
 import {ChatAvatar,SourceBadge} from './live-stream-platform.js';
@@ -25,7 +26,7 @@ const renderLine=({item}:{item:LiveStreamChatMessage})=><ChatLine message={item}
 const lineKey=(message:LiveStreamChatMessage)=>message.id;
 const Gap=()=><View style={{height:12}}/>;
 export function LiveStreamChatBlock({title,messages,emptyLabel,onClose,headingId}:LiveStreamChatBlockProps){
- const colors=useColors(),t=useMessages(),reducedMotion=useReducedMotion();
+ const colors=useColors(),t=useMessageOverrides(),reducedMotion=useReducedMotion();
  const list=useRef<FlatList<LiveStreamChatMessage>>(null),following=useRef(true);
  // The list's real content and viewport heights and its offset, as last reported.
  const metrics=useRef({content:0,viewport:0,offset:0});
@@ -45,7 +46,7 @@ export function LiveStreamChatBlock({title,messages,emptyLabel,onClose,headingId
  // Back to the newest line with a glide (a jump under reduced motion), following again from there.
  const toBottom=()=>{following.current=true;show(false);scrollEnd(!reducedMotion);};
  return <View style={{padding:16,gap:16,flexShrink:1}}>
-  <ScreenHeader title={title} headingId={headingId} action={onClose&&<IconButton intent='ghost' label={t.close} onPress={onClose}><CloseIcon color={colors.text}/></IconButton>}/>
+  <ScreenHeader title={title} headingId={headingId} action={onClose&&<IconButton intent='ghost' label={resolveMessage(t.close, en.close)} onPress={onClose}><CloseIcon color={colors.text}/></IconButton>}/>
   <FlatList ref={list} data={messages} keyExtractor={lineKey} renderItem={renderLine} ItemSeparatorComponent={Gap}
    accessibilityLabel={title} accessibilityLiveRegion='polite' scrollEventThrottle={64}
    ListEmptyComponent={<Text style={{color:colors.muted}}>{emptyLabel}</Text>}
@@ -56,6 +57,6 @@ export function LiveStreamChatBlock({title,messages,emptyLabel,onClose,headingId
    onScrollBeginDrag={()=>{following.current=false;}} onScrollEndDrag={settle} onMomentumScrollEnd={settle}
    onContentSizeChange={(_,height)=>{metrics.current.content=height;land();}}
    onLayout={({nativeEvent:{layout}})=>{metrics.current.viewport=layout.height;land();}}/>
-  {away&&messages.length>0?<Button intent='secondary' fullWidth onPress={toBottom}>{t.scrollToBottom}</Button>:null}
+  {away&&messages.length>0?<Button intent='secondary' fullWidth onPress={toBottom}>{resolveMessage(t.scrollToBottom, en.scrollToBottom)}</Button>:null}
  </View>;
 }

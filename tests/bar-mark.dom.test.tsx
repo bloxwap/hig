@@ -5,7 +5,14 @@ import {cleanup,render,screen,within} from '@testing-library/react';
 import {readFileSync} from 'node:fs';
 import {HIGProvider} from '../packages/hig/react/src/provider';
 import {BarMark,barMarkShares,barMarkTones} from '../packages/hig/react/src/bar-mark';
-afterEach(cleanup);
+const restore:(()=>void)[]=[];
+function setProp(target:object,key:PropertyKey,value:unknown){
+ const had=Object.prototype.hasOwnProperty.call(target,key);
+ const desc=Object.getOwnPropertyDescriptor(target,key);
+ Object.defineProperty(target,key,{configurable:true,writable:true,value});
+ restore.push(()=>{if(had&&desc)Object.defineProperty(target,key,desc);else delete (target as Record<PropertyKey,unknown>)[key];});
+}
+afterEach(()=>{cleanup();for(const undo of restore.splice(0).reverse())undo();});
 const parts=[{label:'Bitcoin',value:6200,detail:'$6,200'},{label:'Ether',value:3400},{label:'USD Coin',value:400}];
 const segments=()=>[...document.querySelectorAll<HTMLElement>('.hig-bar-mark-segment')];
 describe('BarMark',()=>{
@@ -70,7 +77,7 @@ describe('BarMark',()=>{
   expect(card().querySelector('.hig-bar-mark-header')).toBeTruthy();expect(segments()).toHaveLength(3);expect(screen.getAllByRole('listitem')).toHaveLength(3);
  });
  it('takes a live figure as a detail, updated place by place, and reads it with the label',()=>{
-  Object.defineProperty(HTMLElement.prototype,'animate',{value:()=>({cancel(){}}),configurable:true});
+  setProp(HTMLElement.prototype,'animate',()=>({cancel(){}}));
   const live=(value:number)=>[{label:'Staked',value,detail:{value,options:{style:'currency',currency:'USD'} as const}},{label:'Core',value:239,detail:'$239'}];
   const view=render(<BarMark title='HYPE' elements={live(320)}/>);
   const details=()=>[...document.querySelectorAll('.hig-bar-mark-detail')];
@@ -78,7 +85,6 @@ describe('BarMark',()=>{
   view.rerender(<BarMark title='HYPE' elements={live(321.5)}/>);expect(details()[0].querySelectorAll('.hig-number-flow-strip').length).toBeGreaterThan(0);
   view.rerender(<HIGProvider locale='fr-FR' numberFormat={{currencyDisplay:'narrowSymbol'}}><BarMark title='HYPE' elements={[{label:'Staked',value:1,detail:{value:null}},{label:'Paper',value:1,detail:{value:12.5,options:{style:'currency',currency:'USD'},suffix:' net'}}]}/></HIGProvider>);
   expect(details().map(detail=>detail.querySelector('.hig-sr-only')!.textContent)).toEqual(['—','12,50 $ net']);
-  delete (HTMLElement.prototype as {animate?:unknown}).animate;
  });
  it('passes host attributes to the card and keeps its own classes',()=>{
   render(<BarMark title='Portfolio' elements={parts} className='wide' data-testid='mix'/>);

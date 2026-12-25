@@ -1,9 +1,10 @@
-import {primaryButtonInk} from '@bloxwap/hig/tokens';
+import {primaryButtonInk} from '@bloxwap/hig/tokens/theme';
 import {buttonTint} from './button-tint.js';
 import React,{useState} from 'react';
 import {Pressable,View,type ScrollViewProps} from 'react-native';
 import {formatNumber} from './number-format.js';
-import {useColors,useFills,useHIG,useMessages,useNumberLocale,usePresentNumber} from './provider.js';
+import {useColors,useFills,useHIG,useMessageOverrides, resolveMessage,useNumberLocale,usePresentNumber} from './provider.js';
+import * as en from '@bloxwap/hig/contracts/messages';
 import {StickyHeaderLayout} from './sticky-header.js';
 import {Surface,Text} from './surface.js';
 import {barFillOpacity} from './bar-mark.js';
@@ -133,7 +134,7 @@ export function targetLayout({entry,trigger}:{entry:number;trigger?:number|null}
 }
 /** A take profit or a stop loss on one position as a screen: the target as the headline figure, a price card whose bar shows how far the price is from the trigger, the unit, the host's quick choices, and the confirming action. The bar is decorative; each price reads its label and value. */
 export function TargetBlock({kind,labels,position,orderType,note,entry,trigger,unit,units=allUnits,onUnitChange,value,onValueChange,presets=[],onCustom,customValue,priceOptions=usd,surface=false,onSubmit,submitDisabled,busy,onCancel,onBack,headerAction,headerActionBesideInfo,headingId,stickyHeader,stickyHeaderBackground,scrollComponent,testID}:TargetBlockProps){const PriceCard=surface?Surface:View;
- const colors=useColors(),fills=useFills(),t=useMessages(),{direction}=useHIG(),locale=useNumberLocale(),present=usePresentNumber();const [open,setOpen]=useState(false);
+ const colors=useColors(),fills=useFills(),t=useMessageOverrides(),{direction}=useHIG(),locale=useNumberLocale(),present=usePresentNumber();const [open,setOpen]=useState(false);
  const info=note&&labels.info&&(!headerAction||headerActionBesideInfo)?labels.info:undefined;
  // With the info button beside a host control, both header sides widen together so the title stays centred.
  const pair=!!info&&headerAction!=null,side=pair?92:44;
@@ -147,7 +148,7 @@ export function TargetBlock({kind,labels,position,orderType,note,entry,trigger,u
  const part=(grow:number)=>({flexGrow:grow,flexShrink:1,flexBasis:0,backgroundColor:fills.raised});
  const sticky=!!stickyHeader;
  const header=<View testID='target-header' style={{flexDirection:'row',alignItems:'center',minHeight:44}}>
-   <View style={{minWidth:side,alignItems:'flex-start'}}>{onBack?<IconButton intent='ghost' label={t.back} suppressFeedback testID='target-back' onPress={onBack}><View style={{transform:[{rotate:direction==='rtl'?'-90deg':'90deg'}]}}><ChevronIcon color={colors.text}/></View></IconButton>:null}</View>
+   <View style={{minWidth:side,alignItems:'flex-start'}}>{onBack?<IconButton intent='ghost' label={resolveMessage(t.back, en.back)} suppressFeedback testID='target-back' onPress={onBack}><View style={{transform:[{rotate:direction==='rtl'?'-90deg':'90deg'}]}}><ChevronIcon color={colors.text}/></View></IconButton>:null}</View>
    <Text testID='target-title' nativeID={headingId} accessibilityRole='header' numberOfLines={1} style={{flex:1,textAlign:'center',fontSize:17,lineHeight:24,fontWeight:'600',color:colors.text}}>{labels.title}</Text>
    <View style={{minWidth:side,alignItems:'flex-end'}}>{info?(()=>{const button=<IconButton intent='ghost' label={info} suppressFeedback testID='target-info' accessibilityState={{expanded:open}} onPress={()=>setOpen(!open)}><SeverityIcon kind='info' color={colors.text}/></IconButton>;return pair?<View testID='target-header-actions' style={{direction,flexDirection:'row',alignItems:'center',gap:4}}>{button}{headerAction}</View>:button;})():headerAction}</View>
   </View>;
@@ -187,7 +188,7 @@ export function TargetBlock({kind,labels,position,orderType,note,entry,trigger,u
   {info&&open?<Pressable testID='target-popover-dismiss' {...hidden} onPress={()=>setOpen(false)} style={{position:'absolute',top:0,bottom:0,left:0,right:0,zIndex:1}}/>:null}
   {info&&open?<View testID='target-popover' accessibilityLiveRegion='polite' style={{position:'absolute',top:sticky?4:64,...(direction==='rtl'?{left:16}:{right:16}),maxWidth:280,zIndex:2,padding:12,borderRadius:14,backgroundColor:colors.nested}}><Text testID='target-note' style={{color:colors.text,fontSize:14,lineHeight:21}}>{note}</Text></View>:null}
   <View testID='target-actions' style={{direction,flexDirection:'row',gap:8,marginTop:16}}>
-   {onCancel?<Button testID='target-cancel' intent='secondary' onPress={onCancel} style={{flex:1,alignSelf:'auto'}}>{labels.cancel??t.cancel}</Button>:null}
+   {onCancel?<Button testID='target-cancel' intent='secondary' onPress={onCancel} style={{flex:1,alignSelf:'auto'}}>{labels.cancel??resolveMessage(t.cancel, en.cancel)}</Button>:null}
    <Button testID='target-submit' intent={intent} disabled={!!submitDisabled||!known(value)||(unit==='price'&&value<=0)} busy={busy} onPress={onSubmit} style={{flex:1,alignSelf:'auto'}}>{labels.submit}</Button>
   </View>
  </>;

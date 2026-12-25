@@ -3,7 +3,7 @@ import {feedEnterDuration,feedFadeDuration,feedFrame,type LiveStreamChatMessage,
 export type {LiveStreamFeedBlockProps,LiveStreamChatMessage,LiveStreamPlatform} from '@bloxwap/hig/contracts/live-stream';
 export {platformColors,platformIcons,platformMarks} from '@bloxwap/hig/contracts/live-stream';
 import {Animated,Easing,Platform,View} from 'react-native';
-import {withAlpha} from '@bloxwap/hig/tokens';
+import {withAlpha} from '@bloxwap/hig/tokens/with-alpha';
 import {Text} from './surface.js';
 import {useColors,useReducedMotion} from './provider.js';
 import {ChatAvatar,SourceBadge} from './live-stream-platform.js';
