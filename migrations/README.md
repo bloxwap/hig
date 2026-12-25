@@ -1,6 +1,6 @@
 # Migration kit
 
-User scope: produce guides, codemods and checklists **inside hig**. No owning repository is pushed, modified, migrated or certified by this repository alone. `@bloxwap/hig` is published on npm (current workspace version `0.17.1`), and the monorepo source audit is recorded in [source reconciliation](../docs/foundations/source-reconciliation.md). Review import maps against the actual consumer source before running a codemod.
+User scope: produce guides, codemods and checklists **inside hig**. No owning repository is pushed, modified, migrated or certified by this repository alone. `@bloxwap/hig` is published on npm (current workspace version `0.17.2`), and the monorepo source audit is recorded in [source reconciliation](../docs/foundations/source-reconciliation.md). Review import maps against the actual consumer source before running a codemod.
 
 Available codemods (preview by default; pass `--write` to apply after review):
 

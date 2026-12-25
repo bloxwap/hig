@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.17.2
+
+- Harden math, parser, model, and viewport boundaries discovered via fuzzing across `@bloxwap/hig` contracts, chart, React/React Native models, Rust `hig-scene`/`hig-gpu`, Tape CLI/Studio, build/docs scripts, and the docs search worker, with deterministic regression tests:
+  - Bound `motionBlurCopies` count (preventing OOM/RangeError on huge or non-finite inputs), validate `decimalDivide` precision, clamp `confetti` physics/random inputs, guard `NumberFlow`/`GestureSheet`/`LiveActivity`/`LiveStreamFeed` non-finite inputs, and bound `flatKey` traversal with cycle + step-budget checks.
+  - Guard non-finite/overflowing inputs in `AltimeterChart`, `OutcomeChart`, `BarMark`, `BarPnl`, `rowMeasurements`, `swap-shared`, native `AltimeterChart` `labelPlaces`, and Rust `hig-scene` (`PositionState::resolve_at`, `set_label_slots`, `emit_ladder`, `TargetLayout`, `capsule_centers`) plus `hig-gpu` `wasm.rs`.
+  - Harden prototype-chain lookups, JSON parsing, HTML entity decoding, and bounds across `scripts/tape/*`, `scripts/color-space.mjs`, `scripts/build-order.mjs`, `scripts/drift.mjs`, `scripts/check-docs-links.mjs`, `packages/hig/viewport/ensure-prebuilt.mjs`, and `apps/docs/components/search.worker.ts`.
+- Reduce bundle and package sizes:
+  - Strip non-annotation comments from emitted `packages/hig/*/dist/*.js` (preserving `'use client'`, `'worklet'`, and `/* @__PURE__ */`), split native `toast-notice` and web `badge` out of `status` (cutting `@bloxwap/hig/native/swap-block` shipped bytes by 19.6% and `@bloxwap/hig/native/toast` by 38.8%), deduplicate `OFL.txt` across font entries, strip debug symbols from prebuilt mobile staticlibs, and trim docs bundles/chunks.
+- Remove dead code and inline shipped experiments: remove retired playground components, dead docs/toast-alternative artifacts, obsolete scripts, unused Rust `hig-scene` helpers, and the retired `SettingHeader` alias.
+- Improve test determinism, CI speed, workflow security, and documentation accuracy across web/native/tape suites and `.github/workflows/*.yml`.
+- Upgrade `beasties` to `0.5.7` and pin `domutils` to `4.1.2` in `overrides`, clearing `GHSA-42h4-gpjh-8xhf` and `GHSA-67qx-9g9r-35qr` in `bun.lock`.
+
 ## 0.17.1
 
 - Security hardening across native viewport FFI, React/React Native UI components, and developer/CI tooling:
