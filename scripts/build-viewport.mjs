@@ -79,8 +79,17 @@ function resolveAndroidNdkToolchain() {
   return { cc, cxx, ar, ranlib, strip, nm };
 }
 
+export function nmArgsForPlatform(archivePath, platform) {
+  // Apple's llvm-nm reads embedded __LLVM,__bitcode sections in Rust's prebuilt compiler_builtins
+  // objects by default, failing when rustc's LLVM version is newer than the runner's Xcode LLVM.
+  // --no-llvm-bc reads the Mach-O symbol table directly.
+  return platform === 'ios'
+    ? ['--no-llvm-bc', '-g', '--defined-only', archivePath]
+    : ['-g', '--defined-only', archivePath];
+}
+
 function countExportedHigSymbols(nmBin, archivePath, platform) {
-  const res = spawnSync(nmBin, ['-g', '--defined-only', archivePath], {
+  const res = spawnSync(nmBin, nmArgsForPlatform(archivePath, platform), {
     encoding: 'utf8',
     maxBuffer: 64 * 1024 * 1024,
   });

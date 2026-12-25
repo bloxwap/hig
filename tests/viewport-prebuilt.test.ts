@@ -15,7 +15,10 @@ type EnsurePrebuiltFn = (opts?: {
 
 // @ts-expect-error -- plain Node ESM script without generated .d.mts
 import { ensurePrebuilt as rawEnsurePrebuilt } from '../packages/hig/viewport/ensure-prebuilt.mjs';
+// @ts-expect-error -- plain Node ESM script without generated .d.mts
+import { nmArgsForPlatform as rawNmArgsForPlatform } from '../scripts/build-viewport.mjs';
 const ensurePrebuilt = rawEnsurePrebuilt as EnsurePrebuiltFn;
+const nmArgsForPlatform = rawNmArgsForPlatform as (archivePath: string, platform: 'ios' | 'android') => string[];
 
 const tempDirs: string[] = [];
 
@@ -181,5 +184,15 @@ describe('viewport ensure-prebuilt', () => {
     await expect(
       ensurePrebuilt({ platform: 'toString' as never, viewportDir: makeTempDir('hig-prebuilt-proto-') }),
     ).rejects.toThrow(/Unsupported platform/);
+  });
+
+  it('passes --no-llvm-bc to Apple nm for iOS staticlibs so Xcode LLVM does not parse newer Rust bitcode', () => {
+    expect(nmArgsForPlatform('/tmp/libhig_gpu.a', 'ios')).toEqual([
+      '--no-llvm-bc',
+      '-g',
+      '--defined-only',
+      '/tmp/libhig_gpu.a',
+    ]);
+    expect(nmArgsForPlatform('/tmp/libhig_gpu.a', 'android')).toEqual(['-g', '--defined-only', '/tmp/libhig_gpu.a']);
   });
 });
