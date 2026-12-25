@@ -32,7 +32,7 @@ beforeEach(()=>{
  Object.defineProperty(HTMLElement.prototype,'animate',{configurable:true,value(this:HTMLElement,keyframes:Record<string,unknown[]>,options:KeyframeAnimationOptions){const animation:Recorded={target:this,keyframes,options,cancel:vi.fn(),onfinish:null};animations.push(animation);return animation as unknown as Animation;}});
  Object.defineProperty(HTMLElement.prototype,'getBoundingClientRect',{configurable:true,value(this:HTMLElement){return partRect(this);}});
 });
-afterEach(()=>{cleanup();if(originalAnimate)Object.defineProperty(HTMLElement.prototype,'animate',{value:originalAnimate,configurable:true});else delete (HTMLElement.prototype as {animate?:unknown}).animate;Object.defineProperty(HTMLElement.prototype,'getBoundingClientRect',{value:originalRect,configurable:true});vi.restoreAllMocks();});
+afterEach(()=>{cleanup();vi.unstubAllGlobals();if(originalAnimate)Object.defineProperty(HTMLElement.prototype,'animate',{value:originalAnimate,configurable:true});else delete (HTMLElement.prototype as {animate?:unknown}).animate;Object.defineProperty(HTMLElement.prototype,'getBoundingClientRect',{value:originalRect,configurable:true});vi.restoreAllMocks();});
 
 const finishAll=()=>act(()=>{for(const animation of animations.splice(0))animation.onfinish?.();});
 const of=(kind:'spin'|'slide'|'fade'|'clip')=>animations.filter(animation=>kind==='spin'?animation.target.classList.contains('hig-number-flow-strip'):kind==='slide'?typeof animation.keyframes.transform?.[0]==='string'&&(animation.keyframes.transform[0] as string).startsWith('translateX'):kind==='fade'?'opacity' in animation.keyframes:'clipPath' in animation.keyframes);
