@@ -394,4 +394,47 @@ fn fuzz_regressions_non_finite_dimensions_subnormals_overflow_and_oob_format_spe
     buf.clear();
     hig_scene::format_signed_percent(1e30, &mut buf);
     assert_eq!(buf.as_slice(), &[hig_scene::EM_DASH_BYTE]);
+
+    // PositionState::resolve_at handles multiplication overflow without returning Infinity.
+    let overflow_pos = PositionState {
+        active: true,
+        pnl_slope: 1e300,
+        pnl_offset: 0.0,
+        margin_per_price: 1e300,
+        ..PositionState::default()
+    };
+    let (net, ratio) = overflow_pos.resolve_at(1e100);
+    assert!(net.is_nan() && ratio.is_nan());
+
+    // Non-finite label slots and extreme target prices never leak NaN/Infinity into draw_list.
+    let mut slot_scene = AltimeterScene::new(390.0, 844.0, 2.0);
+    slot_scene.set_label_slots(&[hig_scene::LabelSlotRect {
+        uv: [f32::NAN, f32::INFINITY, -1.0, 2.0],
+        width_pt: f32::NAN,
+        height_pt: f32::INFINITY,
+    }]);
+    slot_scene.set_targets(&[TargetSpec {
+        target_id: 1,
+        price: 1e308,
+        color_rgba8: 0x00FF3FFF,
+        dash_style: DashStyle::Barrier,
+        has_label: true,
+        label_atlas_slot: 0,
+    }]);
+    slot_scene.push_price(100.0, 1000.0, true);
+    slot_scene.build_frame(1016.0, &lookup, &mut dl, &mut events);
+    assert!(dl.quads.iter().all(|q| q.rect.iter().all(|v| v.is_finite())));
+    assert!(dl.glyphs.iter().all(|g| g.rect.iter().all(|v| v.is_finite()) && g.uv_rect.iter().all(|v| v.is_finite())));
+
+    // NaN / Infinity inputs in capsule_centers stay finite within bounds.
+    let mut centers = Vec::new();
+    capsule_centers(
+        &[10.0, f64::NAN, 20.0, f64::INFINITY, f64::NEG_INFINITY],
+        18.0,
+        6.0,
+        false,
+        hig_scene::LabelBounds { top: 0.0, bottom: 200.0 },
+        &mut centers,
+    );
+    assert!(centers.iter().all(|v| v.is_finite()));
 }

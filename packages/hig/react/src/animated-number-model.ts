@@ -18,11 +18,13 @@ function digitsFor(formatter:Intl.NumberFormat){
  const digits=glyphs.every((glyph,index)=>glyph===asciiDigits[index])?asciiDigits:glyphs;
  keptSystemDigits.set(key,digits);return digits;
 }
-export function flatKey(v:unknown,seen?:WeakSet<object>):string{
+export function flatKey(v:unknown,seen?:WeakSet<object>,budget={left:256}):string{
  if(!v||typeof v!=='object')return v===undefined?'':(typeof v)[0]+String(v);
  if(seen?.has(v))return '[circular]';
+ if(budget.left<=0)return '[truncated]';
+ budget.left--;
  const next=seen??new WeakSet<object>();next.add(v);
- let s='{';for(const k in v as Record<string,unknown>){const x=(v as Record<string,unknown>)[k];if(x!==undefined)s+=`${k}\x01${flatKey(x,next)}\x02`;}
+ let s='{';for(const k in v as Record<string,unknown>){const x=(v as Record<string,unknown>)[k];if(x!==undefined)s+=`${k}\x01${flatKey(x,next,budget)}\x02`;}
  next.delete(v);
  return s;
 }
@@ -97,7 +99,8 @@ export function createAnimatedNumberModel(value:number|null|undefined,locale:str
  if(kept.decimalModels&&(canonical===undefined||(Object.is(kept.lastValue,value)&&kept.lastReading===canonical)||formatter.format(value)===canonical)){
   for(const previous of kept.decimalModels){const matched=matchDecimalModel(previous,reading);if(matched)return matched;}
  }
- const parts=formatter.formatToParts(value);
+ let parts:Intl.NumberFormatPart[];
+ try{parts=formatter.formatToParts(value);}catch{return staticModel(reading);}
  const glyphs=glyphsFor(kept);if(!glyphs)return staticModel(reading);
  const decoded=glyphs===asciiDigits?null:new Map<number,NonNullable<ReturnType<typeof decodeDigits>>>();
  let integerCount=0,exponentCount=0,offset=0;

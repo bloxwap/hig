@@ -107,7 +107,7 @@ export function liveActivitySlice<T>(positions: readonly T[], max = LIVE_ACTIVIT
 export function liveActivityMark(position: Pick<LiveActivityPosition, 'symbol' | 'mark'>): string {
  const custom = position.mark?.trim();
  if (custom) return custom;
- return position.symbol.trim().slice(0, 1);
+ return Array.from(position.symbol.trim())[0] ?? '';
 }
 
 /** Computes the SVG arc geometry for one position ring starting at 12 o'clock. */
@@ -118,32 +118,35 @@ export function liveActivityRingArc(
  cy = LIVE_ACTIVITY_RING_CENTER,
  r = LIVE_ACTIVITY_RING_RADIUS,
 ): LiveActivityRingArc {
+ const safeCx = Number.isFinite(cx) ? cx : LIVE_ACTIVITY_RING_CENTER;
+ const safeCy = Number.isFinite(cy) ? cy : LIVE_ACTIVITY_RING_CENTER;
+ const safeR = Number.isFinite(r) && r > 0 ? r : 0;
  const p = liveActivityProgress(progress);
- const [sx, sy] = polar(cx, cy, r, -90);
- if (p <= 0) return {full: false, path: '', tipPath: '', endX: sx, endY: sy};
+ const [sx, sy] = polar(safeCx, safeCy, safeR, -90);
+ if (p <= 0 || safeR <= 0) return {full: false, path: '', tipPath: '', endX: sx, endY: sy};
  const dir = trend === 'up' ? 1 : -1;
  const sweepFlag = trend === 'up' ? 1 : 0;
  if (p >= 0.999) {
   const extra = Math.min(180, (p - 1) * 360);
   const tipEnd = -90 + dir * Math.max(12, extra);
   const tipStart = tipEnd - dir * 32;
-  const [tx0, ty0] = polar(cx, cy, r, tipStart);
-  const [tx1, ty1] = polar(cx, cy, r, tipEnd);
+  const [tx0, ty0] = polar(safeCx, safeCy, safeR, tipStart);
+  const [tx1, ty1] = polar(safeCx, safeCy, safeR, tipEnd);
   return {
    full: true,
    path: '',
-   tipPath: `M ${tx0} ${ty0} A ${r} ${r} 0 0 ${sweepFlag} ${tx1} ${ty1}`,
+   tipPath: `M ${tx0} ${ty0} A ${safeR} ${safeR} 0 0 ${sweepFlag} ${tx1} ${ty1}`,
    endX: tx1,
    endY: ty1,
   };
  }
  const sweep = Math.max(8, p * 360);
  const endDeg = -90 + dir * sweep;
- const [ex, ey] = polar(cx, cy, r, endDeg);
+ const [ex, ey] = polar(safeCx, safeCy, safeR, endDeg);
  const largeArc = sweep > 180 ? 1 : 0;
  return {
   full: false,
-  path: `M ${sx} ${sy} A ${r} ${r} 0 ${largeArc} ${sweepFlag} ${ex} ${ey}`,
+  path: `M ${sx} ${sy} A ${safeR} ${safeR} 0 ${largeArc} ${sweepFlag} ${ex} ${ey}`,
   tipPath: '',
   endX: ex,
   endY: ey,
@@ -158,7 +161,7 @@ export function liveActivityMinimalArcs(
  r = LIVE_ACTIVITY_MINIMAL_RADIUS,
 ): readonly string[] {
  const n = Number.isFinite(count) ? Math.min(LIVE_ACTIVITY_MAX_POSITIONS, Math.max(0, Math.floor(count))) : 0;
- if (n === 0) return [];
+ if (n === 0 || !Number.isFinite(cx) || !Number.isFinite(cy) || !Number.isFinite(r) || r <= 0) return [];
  if (n === 1) {
   const [x0, y0] = polar(cx, cy, r, -90);
   const [x1, y1] = polar(cx, cy, r, 269.5);

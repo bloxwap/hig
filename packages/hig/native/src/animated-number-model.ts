@@ -289,12 +289,16 @@ export function numberReelPlaces(model:NumberReelModel):NumberFlowPlace[]{
  */
 export function numberFlowReelOffset(position:number,length:number,height:number):number{
  'worklet';
+ if(!Number.isFinite(position)||!Number.isFinite(length)||!(length>0)||!Number.isFinite(height))return 0;
  return -(((position%length)+length)%length)*height;
 }
 /** Progress along a sampled curve (first sample 0, last 1) at time `progress`. The UI-thread twin of `sampleNumberFlowEasing`. */
 export function sampleReelEasing(samples:readonly number[],progress:number):number{
  'worklet';
- const scaled=Math.max(0,Math.min(1,progress))*(samples.length-1),index=Math.floor(scaled),start=samples[index],end=index+1<samples.length?samples[index+1]:start;
+ if(!samples.length)return 0;
+ if(Number.isNaN(progress)||progress<=0)return samples[0];
+ if(progress>=1)return samples[samples.length-1];
+ const scaled=progress*(samples.length-1),index=Math.floor(scaled),start=samples[index],end=index+1<samples.length?samples[index+1]:start;
  return start+(end-start)*(scaled-index);
 }
 export type NumberFlowTurn={delta:number;start:number;duration:number;samples:readonly number[]};
@@ -305,7 +309,7 @@ export type NumberFlowRoll={type:'hig-number-flow';current:number;toValue:number
 /** How fast a sampled curve advances at time `progress` (0 to 1), in progress per unit of time: the slope between its neighbouring samples. */
 export function sampleReelEasingSlope(samples:readonly number[],progress:number):number{
  'worklet';
- const steps=samples.length-1;if(steps<1||progress<0||progress>=1)return 0;
+ const steps=samples.length-1;if(steps<1||!Number.isFinite(progress)||progress<0||progress>=1)return 0;
  const index=Math.min(steps-1,Math.floor(progress*steps));
  return (samples[index+1]-samples[index])*steps;
 }

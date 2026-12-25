@@ -22,7 +22,7 @@ function format(n:bigint,scale:number,places:number){
  return whole+(fraction?'.'+fraction:'');
 }
 export function decimalMultiply(a:string|number,b:string|number,places=100){checkPlaces(places);const x=parts(a),y=parts(b);return format(x.n*y.n,x.scale+y.scale,places);}
-export function decimalDivide(a:string|number,b:string|number,places=18){const x=parts(a),y=parts(b);if(!y.n)return '0';checkPlaces(places);return format(x.n*10n**BigInt(y.scale+places)/(y.n*10n**BigInt(x.scale)),places,places);}
+export function decimalDivide(a:string|number,b:string|number,places=18){checkPlaces(places);const x=parts(a),y=parts(b);if(!y.n)return '0';return format(x.n*10n**BigInt(y.scale+places)/(y.n*10n**BigInt(x.scale)),places,places);}
 export function decimalCompare(a:string|number,b:string|number){const x=parts(a),y=parts(b),left=x.n*10n**BigInt(y.scale),right=y.n*10n**BigInt(x.scale);return left<right?-1:left>right?1:0;}
 interface DecimalGlyphs {separator:string;digits:readonly string[]}
 const localeGlyphs=new Map<string,DecimalGlyphs|null>();

@@ -55,4 +55,16 @@ it('runs only the newest waiting query and settles every request during a cold i
   id:8,
   results:[{type:'page',id:'/docs/catalog',url:'/docs/catalog',content:'Component catalog'}],
  }));
+
+ // Malformed index payload reports an error rather than throwing unhandled, and malformed entries are skipped.
+ fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({not:'an-array'}),{status:200}));
+ worker.onmessage({data:{id:9,query:'account',from:'/bad.json'}});
+ await vi.waitFor(()=>expect(postMessage).toHaveBeenCalledWith({id:9,error:'Invalid search index format'}));
+
+ fetchMock.mockResolvedValueOnce(new Response(JSON.stringify([null,{title:42,url:'/x'},sampleIndex[0]]),{status:200}));
+ worker.onmessage({data:{id:10,query:'financial',from:'/mixed.json'}});
+ await vi.waitFor(()=>expect(postMessage).toHaveBeenCalledWith({
+  id:10,
+  results:[{type:'page',id:'/docs/guides/components/financial-data',url:'/docs/guides/components/financial-data',content:'Financial data'}],
+ }));
 });

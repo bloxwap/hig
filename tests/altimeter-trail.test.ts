@@ -285,4 +285,12 @@ it('survives huge clock jumps and rejects non-positive or non-finite tile, pixel
  nonFinite.seed(1000,100,500);
  expect(nonFinite.view(Number.NaN,{span:300,height:300,display:100})).toEqual({tiles:[],live:null,area:null});
  expect(nonFinite.view(1200,{span:Number.POSITIVE_INFINITY,height:300,display:100})).toEqual({tiles:[],live:null,area:null});
+ expect(nonFinite.view(1200,{span:300,height:Number.NaN,display:100})).toEqual({tiles:[],live:null,area:null});
+ const infLookahead=trailTiles({tile:100,pixel:2,lookahead:Number.POSITIVE_INFINITY,reserve:Number.NaN});
+ infLookahead.start({t0:1000,p0:100,spacing:1});
+ infLookahead.seed(1000,100,500);
+ const v=infLookahead.view(1000,{span:300,height:300,display:100});
+ expect(v.live).not.toBeNull();
+ expect(v.live!.d).not.toContain('NaN');
+ expect(v.live!.d).not.toContain('Infinity');
 });

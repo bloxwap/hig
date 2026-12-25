@@ -176,4 +176,10 @@ describe('viewport ensure-prebuilt', () => {
     const result = await ensurePrebuilt({ platform: 'all', viewportDir: work, cacheRoot: path.join(work, 'cache') });
     expect(result).toEqual({ status: 'skipped', copied: 0 });
   });
+
+  it('rejects prototype keys as platform names', async () => {
+    await expect(
+      ensurePrebuilt({ platform: 'toString' as never, viewportDir: makeTempDir('hig-prebuilt-proto-') }),
+    ).rejects.toThrow(/Unsupported platform/);
+  });
 });

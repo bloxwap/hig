@@ -12,9 +12,11 @@ const {
   createNumberReelModel,
   formatNumberReadout,
   formatOptionsKey,
+  numberFlowReelOffset,
   numberReelPlace,
   numberReelPlaces,
   numberTrendDirection,
+  sampleReelEasing,
   sampleReelEasingSlope,
 } = require('../../packages/hig/native/src/animated-number-model');
 const {
@@ -406,6 +408,10 @@ describe('animated-number-model coverage', () => {
     expect(sampleReelEasingSlope([], 0.5)).toBe(0);
     expect(sampleReelEasingSlope([0, 1], -0.1)).toBe(0);
     expect(sampleReelEasingSlope([0, 1], 1)).toBe(0);
+    expect(sampleReelEasingSlope([0, 1], Number.NaN)).toBe(0);
+    expect(sampleReelEasing([], 0.5)).toBe(0);
+    expect(sampleReelEasing([0, 1], Number.NaN)).toBe(0);
+    expect(numberFlowReelOffset(5, 0, 20)).toBe(0);
     expect(sampleReelEasingSlope([0, 0.25, 1], 0.25)).toBeCloseTo(0.5, 6);
     expect(sampleReelEasingSlope([0, 0.25, 1], 0.75)).toBeCloseTo(1.5, 6);
 

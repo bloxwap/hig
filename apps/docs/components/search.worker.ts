@@ -20,6 +20,7 @@ interface IndexedEntry {
 const TOKEN_SPLIT = /[^\p{L}\p{N}]+/u;
 const tokenize = (text: string): string[] => text.toLowerCase().split(TOKEN_SPLIT).filter(Boolean);
 const cache = new Map<string, Promise<IndexedEntry[]>>();
+const MAX_INDEX_CACHE = 16;
 
 function loadIndex(from: string): Promise<IndexedEntry[]> {
   let pending = cache.get(from);
@@ -27,24 +28,37 @@ function loadIndex(from: string): Promise<IndexedEntry[]> {
     pending = fetch(from)
       .then(async response => {
         if (!response.ok) throw new Error(`Failed to load search index (${response.status})`);
-        const entries = (await response.json()) as SearchEntry[];
-        return entries.map((entry): IndexedEntry => ({
-          result: {
-            type: 'page',
-            id: entry.url,
-            url: entry.url,
-            content: entry.title,
-            ...(entry.breadcrumbs ? {breadcrumbs: entry.breadcrumbs} : {}),
-          },
-          titleLower: entry.title.toLowerCase(),
-          titleTokens: tokenize(entry.title),
-          keywordTokens: entry.keywords ? tokenize(entry.keywords) : [],
-        }));
+        const raw: unknown = await response.json();
+        if (!Array.isArray(raw)) throw new Error('Invalid search index format');
+        const indexed: IndexedEntry[] = [];
+        for (const item of raw) {
+          if (!item || typeof item !== 'object') continue;
+          const entry = item as Partial<SearchEntry>;
+          if (typeof entry.title !== 'string' || typeof entry.url !== 'string') continue;
+          const breadcrumbs = Array.isArray(entry.breadcrumbs)
+            ? entry.breadcrumbs.filter((b): b is string => typeof b === 'string')
+            : undefined;
+          const keywords = typeof entry.keywords === 'string' ? entry.keywords : '';
+          indexed.push({
+            result: {
+              type: 'page',
+              id: entry.url,
+              url: entry.url,
+              content: entry.title,
+              ...(breadcrumbs ? {breadcrumbs} : {}),
+            },
+            titleLower: entry.title.toLowerCase(),
+            titleTokens: tokenize(entry.title),
+            keywordTokens: keywords ? tokenize(keywords) : [],
+          });
+        }
+        return indexed;
       })
       .catch(error => {
         cache.delete(from);
         throw error;
       });
+    if (cache.size >= MAX_INDEX_CACHE) cache.delete(cache.keys().next().value!);
     cache.set(from, pending);
   }
   return pending;
@@ -91,8 +105,12 @@ async function searchDocs(from: string, query: string): Promise<SortedResult[]> 
 async function answer({id,query,from}:SearchRequest){
   let reply:SearchReply;
   try {
-    const results = await searchDocs(from, query);
-    reply={id,results:waiting?[]:results};
+    if (typeof query !== 'string' || typeof from !== 'string' || !from) {
+      reply={id,results:[]};
+    } else {
+      const results = await searchDocs(from, query);
+      reply={id,results:waiting?[]:results};
+    }
   } catch(error) {
     reply={id,error:error instanceof Error?error.message:String(error)};
   }
@@ -103,6 +121,7 @@ let running=false;
 let waiting:SearchRequest|undefined;
 
 self.onmessage=async({data}:{data:SearchRequest})=>{
+  if(!data||typeof data!=='object'||typeof data.id!=='number')return;
   if(running){
     // The dialog already discarded the previous query. Settle its promise without searching.
     if(waiting)self.postMessage({id:waiting.id,results:[]} satisfies SearchReply);

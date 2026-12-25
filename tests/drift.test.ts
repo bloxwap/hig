@@ -28,6 +28,8 @@ it('flags copied HIG folders and retired forks, with repository-specific obsolet
   const local="import {Toaster} from '@/components/ui/toast';";
   expect(driftViolations(local,'a.tsx',[],{now})).toHaveLength(0);
   expect(rulesOf(driftViolations(local,'a.tsx',[],{now,obsoleteImports:['@/components/ui/']}))).toEqual(['obsolete-import']);
+  expect(driftViolations(local,'a.tsx',[],{now,obsoleteImports:['[unclosed']})).toHaveLength(0);
+  expect(rulesOf(driftViolations("const c='#00ff3f'",'a.tsx',[{path:123 as never,rule:'copied-palette',owner:'x',reason:'y',expires:'2026-12-01'}],{now}))).toEqual(['copied-palette']);
 });
 
 it('canonical HIG paths are exempt from copy rules but not from obsolete imports',()=>{

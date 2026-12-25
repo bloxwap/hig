@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// npm run tape:studio — a local page for writing tape scripts and recording them.
+// bun run tape:studio — a local page for writing tape scripts and recording them.
 // The page edits a script, previews the compiled price path, and asks this server to record it with
-// the same recorder `npm run tape` uses. It listens on 127.0.0.1 only and refuses requests from any
+// the same recorder `bun run tape` uses. It listens on 127.0.0.1 only and refuses requests from any
 // other origin, because a request here launches a browser and writes files.
 
 import { createReadStream } from 'node:fs';
@@ -35,7 +35,7 @@ export function recordOptions(raw) {
   const url = new URL(typeof o.url === 'string' && o.url ? o.url : DEFAULT_APP_URL);
   if (url.protocol !== 'https:' && url.protocol !== 'http:') throw new Error('app URL must be http or https');
   const device = typeof o.device === 'string' ? o.device : 'iphone-17-pro';
-  if (!(device in DEVICES)) throw new Error(`device must be one of ${Object.keys(DEVICES).join(', ')}`);
+  if (!Object.hasOwn(DEVICES, device)) throw new Error(`device must be one of ${Object.keys(DEVICES).join(', ')}`);
   const number = (key, fallback, min, max) => {
     const n = o[key] === undefined ? fallback : Number(o[key]);
     if (!Number.isFinite(n) || n < min || n > max) throw new Error(`${key} must be between ${min} and ${max}`);
@@ -65,14 +65,20 @@ function preview(bids) {
 export function compileForStudio(input) {
   const script = parseTapeScript(input);
   const tape = compileTape(script);
+  let low = tape.bids[0];
+  let high = tape.bids[0];
+  for (let i = 1; i < tape.bids.length; i += 1) {
+    if (tape.bids[i] < low) low = tape.bids[i];
+    if (tape.bids[i] > high) high = tape.bids[i];
+  }
   return {
     script,
     stepMs: tape.stepMs,
     tick: tape.tick,
     first: tape.bids[0],
     last: tape.bids.at(-1),
-    low: Math.min(...tape.bids),
-    high: Math.max(...tape.bids),
+    low,
+    high,
     points: preview(tape.bids),
   };
 }
@@ -155,7 +161,7 @@ export function createStudioServer(config) {
       const url = new URL(req.url ?? '/', `http://${req.headers.host}`);
       if (req.method === 'POST' && !origins.has(String(req.headers.origin))) return fail(res, 403, 'cross-origin request refused');
 
-      if (req.method === 'GET' && STATIC[url.pathname]) {
+      if (req.method === 'GET' && Object.hasOwn(STATIC, url.pathname)) {
         const [file, type] = STATIC[url.pathname];
         return send(res, 200, await readFile(join(HERE, file), 'utf8'), type);
       }
@@ -166,6 +172,7 @@ export function createStudioServer(config) {
       }
       if (req.method === 'POST' && url.pathname === '/api/compile') {
         const body = await readJson(req);
+        if (!body || typeof body !== 'object' || Array.isArray(body)) return fail(res, 400, 'request body must be a JSON object');
         try {
           return send(res, 200, { ok: true, ...compileForStudio(body.script) });
         } catch (error) {
@@ -174,6 +181,7 @@ export function createStudioServer(config) {
       }
       if (req.method === 'POST' && url.pathname === '/api/record') {
         const body = await readJson(req);
+        if (!body || typeof body !== 'object' || Array.isArray(body)) return fail(res, 400, 'request body must be a JSON object');
         if (running) return fail(res, 409, 'a recording is already running');
         let script;
         let options;

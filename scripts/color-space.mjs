@@ -44,20 +44,27 @@ function gammaToLinear(c) {
   return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
 }
 function linearToGamma(c) {
+  if (!Number.isFinite(c)) return c > 0 ? 1 : 0;
   const v = c <= 31308e-7 ? 12.92 * c : 1.055 * Math.pow(c, 1 / 2.4) - 0.055;
-  return Math.min(1, Math.max(0, v));
+  return Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : (c > 0 ? 1 : 0);
+}
+function clampChannel(c) {
+  if (!Number.isFinite(c)) return c > 0 ? 1 : 0;
+  return Math.min(1, Math.max(0, c));
 }
 function channelToHex(c) {
-  return Math.round(c * 255).toString(16).padStart(2, "0");
+  return Math.round(clampChannel(c) * 255).toString(16).padStart(2, "0");
 }
 function formatColor({ r, g, b }, alpha) {
-  if (alpha >= 1) {
-    return `#${channelToHex(r)}${channelToHex(g)}${channelToHex(b)}`;
+  const cr = clampChannel(r), cg = clampChannel(g), cb = clampChannel(b);
+  const ca = clampChannel(alpha);
+  if (ca >= 1) {
+    return `#${channelToHex(cr)}${channelToHex(cg)}${channelToHex(cb)}`;
   }
-  const r255 = Math.round(r * 255);
-  const g255 = Math.round(g * 255);
-  const b255 = Math.round(b * 255);
-  return `rgba(${r255}, ${g255}, ${b255}, ${Number(alpha.toFixed(3))})`;
+  const r255 = Math.round(cr * 255);
+  const g255 = Math.round(cg * 255);
+  const b255 = Math.round(cb * 255);
+  return `rgba(${r255}, ${g255}, ${b255}, ${Number(ca.toFixed(3))})`;
 }
 function encode(lin) {
   return { r: linearToGamma(lin.r), g: linearToGamma(lin.g), b: linearToGamma(lin.b) };

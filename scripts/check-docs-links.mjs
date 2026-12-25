@@ -4,7 +4,8 @@ import {pathToFileURL} from 'node:url';
 import {basePath as siteBase,origin as siteOrigin} from '../apps/docs/site-config.mjs';
 
 const entities={amp:'&',lt:'<',gt:'>',quot:'"',apos:"'",'#39':"'"};
-const decodeHtml=value=>value.includes('&')?value.replace(/&(?:#x([0-9a-f]+)|#(\d+)|([a-z0-9#]+));/gi,(match,hex,dec,named)=>hex?String.fromCodePoint(parseInt(hex,16)):dec?String.fromCodePoint(Number(dec)):entities[named.toLowerCase()]??match):value;
+const safeCodePoint=(value,fallback)=>Number.isInteger(value)&&value>=0&&value<=0x10ffff?String.fromCodePoint(value):fallback;
+const decodeHtml=value=>value.includes('&')?value.replace(/&(?:#x([0-9a-f]+)|#(\d+)|([a-z0-9#]+));/gi,(match,hex,dec,named)=>hex?safeCodePoint(parseInt(hex,16),match):dec?safeCodePoint(Number(dec),match):(Object.hasOwn(entities,named.toLowerCase())?entities[named.toLowerCase()]:match)):value;
 const ignoreBlocks=/<(?:script|style)\b[^>]*>[\s\S]*?<\/(?:script|style)>|<!--[\s\S]*?-->/gi;
 const openTag=/<([a-z][a-z0-9:-]*)\b((?:[^>"']|"[^"]*"|'[^']*')*)>/gi;
 const attrPattern=/\b(id|href)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))/gi;
@@ -40,11 +41,17 @@ export function checkDocsLinks({dist='apps/docs/dist',base=siteBase,origin=siteO
    const prefix=`${base}/`;
    if(!url.pathname.startsWith(prefix)){errors.push(`${pageUrl.pathname}: ${href} escapes site base ${base}`);continue;}
    if(url.pathname.endsWith('.md'))errors.push(`${pageUrl.pathname}: raw Markdown href ${href}`);
-   let target=resolve(root,decodeURIComponent(url.pathname.slice(prefix.length)));
+   let decodedPath;
+   try{decodedPath=decodeURIComponent(url.pathname.slice(prefix.length));}catch{errors.push(`${pageUrl.pathname}: malformed percent-encoding in ${href}`);continue;}
+   let target=resolve(root,decodedPath);
    if(!target.startsWith(`${root}/`)&&target!==root){errors.push(`${href}: outside export`);continue;}
    if(existsSync(target)&&statSync(target).isDirectory())target=resolve(target,'index.html');
    if(!existsSync(target)){errors.push(`${pageUrl.pathname}: missing target ${href}`);continue;}
-   if(url.hash&&target.endsWith('.html')&&!read(target).ids.has(decodeURIComponent(url.hash.slice(1))))errors.push(`${pageUrl.pathname}: missing anchor ${href}`);
+   if(url.hash&&target.endsWith('.html')){
+    let decodedHash;
+    try{decodedHash=decodeURIComponent(url.hash.slice(1));}catch{errors.push(`${pageUrl.pathname}: malformed anchor encoding ${href}`);continue;}
+    if(!read(target).ids.has(decodedHash))errors.push(`${pageUrl.pathname}: missing anchor ${href}`);
+   }
   }
  }
  for(const page of pages){

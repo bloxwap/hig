@@ -52,12 +52,17 @@ describe('live-activity contract', () => {
   expect(liveActivityMark({symbol: 'BTC', mark: '₿'})).toBe('₿');
   expect(liveActivityMark({symbol: 'HYPE'})).toBe('H');
   expect(liveActivityMark({symbol: ' SOL ', mark: '  '})).toBe('S');
+  expect(liveActivityMark({symbol: '🚀BTC'})).toBe('🚀');
  });
 
  it('sweeps up arcs clockwise (flag 1), down arcs counter-clockwise (flag 0), and marks full rings', () => {
   const empty = liveActivityRingArc(0, 'up');
   expect(empty.full).toBe(false);
   expect(empty.path).toBe('');
+  const invalidGeom = liveActivityRingArc(0.5, 'up', Number.NaN, Number.POSITIVE_INFINITY, -10);
+  expect(invalidGeom.path).toBe('');
+  expect(Number.isFinite(invalidGeom.endX) && Number.isFinite(invalidGeom.endY)).toBe(true);
+  expect(liveActivityMinimalArcs(3, Number.NaN, 19, -5)).toEqual([]);
 
   const up = liveActivityRingArc(0.64, 'up');
   expect(up.full).toBe(false);

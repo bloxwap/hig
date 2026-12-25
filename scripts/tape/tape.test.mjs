@@ -186,6 +186,38 @@ describe('compile', () => {
   test('a script tick overrides the inferred one', () => {
     assert.equal(compileTape(parseTapeScript({ ...base(), tick: 0.5 })).tick, 0.5);
   });
+
+  test('handles adjacent same-step keyframes, extreme prices and non-finite inputs without NaN or RangeError', () => {
+    assert.equal(easeAt('linear', Number.NaN), 0);
+    assert.equal(easeAt('ease', Number.NaN), 0);
+    assert.equal(easeAt('spring', Number.NaN), 0);
+    assert.equal(tickDecimals(0), 0);
+    assert.equal(tickDecimals(1e-200), 100);
+    assert.equal(snap(100, 1e-105, 105), 100);
+    assert.throws(() => hlTick(Number.POSITIVE_INFINITY), /positive/);
+    assert.throws(() => parseTapeScript({ ...base(), tick: 1e-200 }), /tick/);
+    const sameStep = compileTape(
+      parseTapeScript({
+        ...base(),
+        durationMs: 1_000,
+        stepMs: 50,
+        path: [{ t: 0, p: 100 }, { t: 1, p: 200 }, { t: 1_000, p: 300 }],
+        events: [],
+      }),
+    );
+    assert.ok(sameStep.bids.every(Number.isFinite));
+    const huge = compileTape(
+      parseTapeScript({
+        ...base(),
+        durationMs: 1_000,
+        stepMs: 50,
+        noise: { bps: 50, seed: 1 },
+        path: [{ t: 0, p: 1e308 }, { t: 1_000, p: 1e308 }],
+        events: [],
+      }),
+    );
+    assert.ok(huge.bids.every(Number.isFinite));
+  });
 });
 
 describe('installTape', () => {

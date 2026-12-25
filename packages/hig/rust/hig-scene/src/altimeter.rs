@@ -97,9 +97,17 @@ impl PositionState {
             && mark > 0.0
         {
             let raw_net = mark * self.pnl_slope + self.pnl_offset;
+            if !raw_net.is_finite() {
+                return (f64::NAN, f64::NAN);
+            }
             let net = if raw_net == 0.0 { 0.0 } else { raw_net };
             let margin = mark * self.margin_per_price;
-            let ratio = if margin > 0.0 { net / margin } else { f64::NAN };
+            let ratio = if margin.is_finite() && margin > 0.0 {
+                let r = net / margin;
+                if r.is_finite() { r } else { f64::NAN }
+            } else {
+                f64::NAN
+            };
             (net, ratio)
         } else {
             (self.pnl_usd, self.return_ratio)
@@ -244,9 +252,6 @@ impl NumberFormatSpec {
         }
     }
 }
-
-/// Canonical 32-slot layout (`8x4` cells) for the embedded numeric SDF atlas.
-pub const NUMERIC_ATLAS_CHARS: &[u8] = b"0123456789.,$%+- :/US\x97\x00";
 
 pub fn numeric_atlas_slot(byte: u8) -> Option<usize> {
     match byte {
@@ -419,7 +424,24 @@ impl AltimeterScene {
 
     pub fn set_label_slots(&mut self, slots: &[LabelSlotRect]) {
         self.label_slots.clear();
-        self.label_slots.extend_from_slice(slots);
+        self.label_slots.extend(slots.iter().map(|slot| LabelSlotRect {
+            uv: [
+                if slot.uv[0].is_finite() { slot.uv[0].clamp(0.0, 1.0) } else { 0.0 },
+                if slot.uv[1].is_finite() { slot.uv[1].clamp(0.0, 1.0) } else { 0.0 },
+                if slot.uv[2].is_finite() { slot.uv[2].clamp(0.0, 1.0) } else { 0.0 },
+                if slot.uv[3].is_finite() { slot.uv[3].clamp(0.0, 1.0) } else { 0.0 },
+            ],
+            width_pt: if slot.width_pt.is_finite() && slot.width_pt >= 0.0 {
+                slot.width_pt.min(MAX_VIEWPORT_PT as f32)
+            } else {
+                0.0
+            },
+            height_pt: if slot.height_pt.is_finite() && slot.height_pt >= 0.0 {
+                slot.height_pt.min(MAX_VIEWPORT_PT as f32)
+            } else {
+                0.0
+            },
+        }));
     }
 
     pub fn reset_coin(&mut self, initial_price: Option<f64>, now_ms: f64) {
@@ -979,11 +1001,11 @@ impl AltimeterScene {
 
         for tick in center_tick.saturating_sub(half_rows)..=center_tick.saturating_add(half_rows) {
             let price = self.anchor + (tick as f64) * self.spacing;
-            if price <= 0.0 {
+            if !price.is_finite() || price <= 0.0 {
                 continue;
             }
             let y = (center_y - ((price - display) / self.spacing) * ALTIMETER_TICK_PX) as f32;
-            if y < -32.0 || y > self.height_pt as f32 + 32.0 {
+            if !y.is_finite() || y < -32.0 || y > self.height_pt as f32 + 32.0 {
                 continue;
             }
 

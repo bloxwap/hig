@@ -67,7 +67,10 @@ export function numberFlowEasingSamples(easing:NumberFlowEasing):readonly number
 }
 /** Progress along a sampled curve at time `progress` (0 to 1), interpolated between the two nearest samples. */
 export function sampleNumberFlowEasing(samples:readonly number[],progress:number):number{
- const scaled=Math.max(0,Math.min(1,progress))*(samples.length-1),index=Math.floor(scaled),start=samples[index],end=samples[index+1]??start;
+ if(!samples.length)return 0;
+ if(Number.isNaN(progress)||progress<=0)return samples[0];
+ if(progress>=1)return samples[samples.length-1];
+ const scaled=progress*(samples.length-1),index=Math.floor(scaled),start=samples[index],end=samples[index+1]??start;
  return start+(end-start)*(scaled-index);
 }
 const clamped=(value:number)=>Math.max(0,Math.min(numberFlowMaxDuration,value));
@@ -167,7 +170,7 @@ export function numberFlowDeltas(previous:readonly NumberFlowPlace[],next:readon
  return deltas;
 }
 /** The glyph index a reel shows at a position that has turned any number of times either way. */
-export function numberFlowGlyph(position:number,length=10):number{return ((Math.round(position)%length)+length)%length;}
+export function numberFlowGlyph(position:number,length=10):number{if(!Number.isFinite(position)||!Number.isFinite(length)||!(length>0))return 0;return ((Math.round(position)%length)+length)%length;}
 // Arabic-script decimal digits and separators remain eligible for a left-to-right reel.
 const reorderedNumberText=/[\u0590-\u065f\u066d-\u06ef\u06fa-\u08ff\u200e\u200f\u202a-\u202e\u2066-\u2069\ufb1d-\ufdff\ufe70-\ufefc\u{10800}-\u{10fff}\u{1e800}-\u{1eeff}]/u;
 /** Whether text can be drawn place by place from left to right without reordering it: no bidi controls and no right-to-left letters (Arabic-script digits are fine). */

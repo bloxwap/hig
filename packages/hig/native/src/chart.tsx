@@ -111,7 +111,7 @@ const idleControl:Control={tween:ALTIMETER_TWEEN_IDLE,spaces:[idleSpace,idleSpac
 function labelPlaces(stage:LabelStage,y:number,now:number,pixel:number,prior:LabelPlaces):LabelPlaces{
  'worklet';
  const {labels,keys,height,origin}=stage;
- if(!labels.length||!(origin.spacing>0))return noPlaces;
+ if(!labels.length||!(origin.spacing>0)||!Number.isFinite(height)||!(height>0))return noPlaces;
  const held=Object.keys(prior).length;
  // A line is drawn at its row in the ladder's space, rounded to a device pixel; the ladder's own place is rounded too.
  const lines=labels.map(label=>height/2+Math.round(trailY(origin,label.price)*pixel)/pixel+y);

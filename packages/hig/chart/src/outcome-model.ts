@@ -57,8 +57,15 @@ export function outcomeTicks(scale:OutcomeScale=fullScale):number[]{
 }
 /** Vertical position of a chance: the top of the scale sits `inset` below the top and its bottom `inset` above the bottom. Chances outside the scale stay on its edge. */
 export function outcomeY(chance:number,height:number,inset:number,scale:OutcomeScale=fullScale):number{
- const share=Math.min(1,Math.max(0,(scale.high-chance)/(scale.high-scale.low)));
- return inset+share*(height-2*inset);
+ if(!Number.isFinite(height)||!Number.isFinite(inset))return 0;
+ const span=scale.high-scale.low;
+ if(!Number.isFinite(chance)||!Number.isFinite(span)||!(span>0)){
+  const mid=inset+(height-2*inset)/2;
+  return Number.isFinite(mid)?mid:0;
+ }
+ const share=Math.min(1,Math.max(0,(scale.high-chance)/span));
+ const y=inset+share*(height-2*inset);
+ return Number.isFinite(y)?y:0;
 }
 /** Clearance between the plot edges and the outer edges of target labels, in layout units. */
 export interface TargetLabelInsets {top?:number;bottom?:number}
@@ -80,17 +87,19 @@ export function labelBounds(height:number,size:number,insets?:TargetLabelInsets,
 export function capsuleCenters(wanted:readonly number[],height:number,size=36,gap=6,preserveOrder=false,bounds={top:0,bottom:height}):number[]{
  'worklet';
  const count=wanted.length;
- const order=preserveOrder?undefined:wanted.map((_,index)=>index).sort((a,b)=>wanted[a]-wanted[b]);
+ const safeTop=Number.isFinite(bounds.top)?bounds.top:0,safeBottom=Number.isFinite(bounds.bottom)?bounds.bottom:(Number.isFinite(height)?height:size);
+ const safeWanted=wanted.map(value=>Number.isNaN(value)?safeTop+size/2:value===Infinity?safeBottom-size/2:value===-Infinity?safeTop+size/2:value);
+ const order=preserveOrder?undefined:safeWanted.map((_,index)=>index).sort((a,b)=>safeWanted[a]-safeWanted[b]);
  const centers=new Array<number>(count);
  // A crowded chart gives up the gap before any capsule leaves it.
- const step=count>1?Math.min(size+gap,(bounds.bottom-bounds.top-size)/(count-1)):size+gap;
- let lower=bounds.top+size/2;
+ const step=count>1?Math.min(size+gap,(safeBottom-safeTop-size)/(count-1)):size+gap;
+ let lower=safeTop+size/2;
  for(let rank=0;rank<count;rank++){
   const index=order?.[rank]??rank;
-  centers[index]=Math.max(wanted[index],lower);
+  centers[index]=Math.max(safeWanted[index],lower);
   lower=centers[index]+step;
  }
- let upper=bounds.bottom-size/2;
+ let upper=safeBottom-size/2;
  for(let rank=count-1;rank>=0;rank--){
   const index=order?.[rank]??rank;
   centers[index]=Math.min(centers[index],upper);

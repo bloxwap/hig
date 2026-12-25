@@ -24,7 +24,7 @@ export function buildCliCommand(scriptName, opts) {
   if (opts.live) flags.push('--live');
   flags.push(`--tail ${shellQuote(Number(opts.tailMs))}`);
   if (!opts.audio) flags.push('--no-audio');
-  return `npm run tape -- ${flags.join(' ')}`;
+  return `bun run tape -- ${flags.join(' ')}`;
 }
 
 function isUsableStoredScript(candidate) {

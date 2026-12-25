@@ -24,14 +24,15 @@
  * @param {number} price
  */
 export function hlTick(price) {
-  if (!(price > 0)) throw new Error('hlTick: price must be positive');
+  if (!Number.isFinite(price) || !(price > 0)) throw new Error('hlTick: price must be positive');
   const tick = 10 ** (Math.floor(Math.log10(price)) - 4);
   return Math.min(1, Math.max(1e-6, tick));
 }
 
 /** @param {number} tick */
 export function tickDecimals(tick) {
-  return Math.max(0, Math.ceil(-Math.log10(tick) - 1e-9));
+  if (!Number.isFinite(tick) || !(tick > 0)) return 0;
+  return Math.min(100, Math.max(0, Math.ceil(-Math.log10(tick) - 1e-9)));
 }
 
 /**
@@ -41,7 +42,11 @@ export function tickDecimals(tick) {
  * @param {number} decimals
  */
 export function snap(price, tick, decimals) {
-  return Number((Math.round(price / tick) * tick).toFixed(decimals));
+  if (!Number.isFinite(price) || !Number.isFinite(tick) || !(tick > 0)) return 0;
+  const safeDecimals = Number.isFinite(decimals) ? Math.min(100, Math.max(0, Math.floor(decimals))) : 0;
+  const snapped = Math.round(price / tick) * tick;
+  const value = Number.isFinite(snapped) ? snapped : price;
+  return Number(value.toFixed(safeDecimals));
 }
 
 /** mulberry32: small, fast and good enough for visual noise. */
@@ -68,7 +73,7 @@ function gaussian(next) {
  * @param {number} x
  */
 export function easeAt(ease, x) {
-  if (x <= 0) return 0;
+  if (Number.isNaN(x) || x <= 0) return 0;
   if (x >= 1) return 1;
   switch (ease ?? 'ease') {
     case 'linear':
@@ -91,11 +96,12 @@ export function easeAt(ease, x) {
  * @param {() => number} next
  */
 function bridge(n, next) {
+  if (!(n > 0)) return [0];
   const walk = [0];
   for (let i = 1; i <= n; i += 1) walk.push(walk[i - 1] + gaussian(next));
   const end = walk[n];
   // A unit-step walk's bridge has variance i(n − i)/n, largest (n/4) at the midpoint.
-  const scale = n > 0 ? 1 / Math.sqrt(n / 4) : 0;
+  const scale = 1 / Math.sqrt(n / 4);
   return walk.map((w, i) => (w - (i / n) * end) * scale);
 }
 
@@ -120,10 +126,12 @@ export function rawPath(script) {
     const n = i1 - i0;
     const wiggle = bridge(n, next);
     // Noise amplitude follows the segment's average price, in basis points.
-    const amp = ((a.p + b.p) / 2) * (noise.bps / 10_000);
+    const amp = (a.p / 2 + b.p / 2) * (noise.bps / 10_000);
     for (let j = 0; j <= n; j += 1) {
       const x = n === 0 ? 1 : j / n;
-      out[i0 + j] = a.p + (b.p - a.p) * easeAt(b.ease, x) + wiggle[j] * amp;
+      const base = a.p + (b.p - a.p) * easeAt(b.ease, x);
+      const offset = wiggle[j] === 0 || amp === 0 ? 0 : wiggle[j] * amp;
+      out[i0 + j] = Number.isFinite(base + offset) ? base + offset : base;
     }
   }
   if (keyframes.length === 1) out.fill(path[0].p);

@@ -1,6 +1,6 @@
 import {expect,it} from 'vitest';
 // @ts-expect-error Build-time JS conversion has no public runtime declaration.
-import {oklchToSrgb,oklchToDisplayP3,srgbHexToDisplayP3} from '../scripts/color-space.mjs';
+import {oklchToSrgb,oklchToDisplayP3,p3ChannelsToHex,srgbHexToDisplayP3} from '../scripts/color-space.mjs';
 import {sourceColors,nativeColors,tokens} from '../packages/hig/tokens/src';
 it('preserves authored semantic values, native alpha and explicit color spaces',()=>{
  expect(sourceColors.web.background).toBe('oklch(0.145 0 0)');
@@ -14,4 +14,7 @@ it('preserves authored semantic values, native alpha and explicit color spaces',
  expect(()=>oklchToSrgb('oklch(0.5 0.2 180 / bad)')).toThrow(/alpha/);
  expect(()=>oklchToSrgb('oklch(0.5 0.2 180 / 2)')).toThrow(/alpha/);
  expect(()=>oklchToSrgb('oklch(Infinity 0.2 180)')).toThrow(/coordinates/);
+ expect(oklchToSrgb('oklch(1e150 1e150 0)')).toMatch(/^#[0-9a-f]{6}$/);
+ expect(oklchToDisplayP3('oklch(1e150 1e150 0)')).toMatch(/^#[0-9a-f]{6}$/);
+ expect(p3ChannelsToHex([Number.NaN,Number.POSITIVE_INFINITY,Number.NEGATIVE_INFINITY])).toBe('#00ff00');
 });

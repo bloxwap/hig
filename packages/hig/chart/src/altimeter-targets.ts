@@ -26,7 +26,7 @@ const LABEL_HEIGHT=18,LABEL_GAP=6,EDGE_INSET=8,SIDE_MS=tokens.motion.base;
 const sideOffset=(price:number,display:number)=>price>display?LABEL_GAP+2:-LABEL_HEIGHT-LABEL_GAP+2;
 /** A labelled target and the tween its label's offset from its line is on: at `to` one base motion after `start`. */
 export interface AltimeterTargetLabel {id:string;price:number;from:number;to:number;start:number}
-const sideAt=(side:{from:number;to:number;start:number},now:number)=>{'worklet';return side.from===side.to?side.to:side.from+(side.to-side.from)*easeInOut((now-side.start)/SIDE_MS);};
+const sideAt=(side:{from:number;to:number;start:number},now:number)=>{'worklet';return side.from===side.to||!Number.isFinite(now)||!Number.isFinite(side.start)?side.to:side.from+(side.to-side.from)*easeInOut((now-side.start)/SIDE_MS);};
 export interface AltimeterTargetPosition {
  /** Actual line position, which may be outside the chart. */
  y:number;
@@ -51,7 +51,8 @@ function placeOrderedTargets(targets:readonly AltimeterTarget[],display:number,s
  const positions=new Map<string,AltimeterTargetPosition>();
  if(!Number.isFinite(display)||display<=0||!Number.isFinite(spacing)||spacing<=0||!Number.isFinite(height)||height<=0)return positions;
  for(const target of targets){
-  const y=height/2-((target.price-display)/spacing)*ALTIMETER_TICK_PX;
+  const rawY=height/2-((target.price-display)/spacing)*ALTIMETER_TICK_PX;
+  const y=Number.isFinite(rawY)?rawY:(target.price>=display?-Infinity:Infinity);
   positions.set(target.id,{y,anchor:Math.max(0,Math.min(height,y)),pinned:y<0?'top':y>height?'bottom':null});
  }
  const labelled=ordered??labelledByPrice(targets);

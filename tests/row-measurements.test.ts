@@ -49,4 +49,8 @@ it('guards negative, fractional, non-finite, and out-of-range indices without ha
  expect(metrics.offset(Number.POSITIVE_INFINITY)).toBe(metrics.offset(10));
  expect(rowMeasurements(Number.NaN,40).offset(5)).toBe(0);
  expect(rowMeasurements(Number.POSITIVE_INFINITY,40).offset(5)).toBe(0);
+ expect(rowMeasurements(10,0).rowAt(5)).toBe(0);
+ expect(rowMeasurements(10,Number.NaN).rowAt(5)).toBe(0);
+ expect(rowMeasurements(10,40).rowAt(Number.NaN)).toBe(0);
+ expect(rowMeasurements(10,40).rowAt(Number.POSITIVE_INFINITY)).toBe(9);
 });

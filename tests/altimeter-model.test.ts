@@ -120,6 +120,8 @@ it('guards subnormal prices, huge timestamps, non-finite ladder bounds, and extr
  expect(Number.isFinite(gridPhase(Number.MAX_VALUE))).toBe(true);
  expect(gridPhase(Number.NaN)).toBe(0);
  expect(gridPhase(Number.POSITIVE_INFINITY)).toBe(0);
+ expect(easeInOut(Number.NaN)).toBe(0);
+ expect(easeInOut(Number.POSITIVE_INFINITY)).toBe(1);
 
  expect(ladderPrices(100,Number.POSITIVE_INFINITY,90,110)).toEqual([]);
  expect(ladderPrices(100,1,Number.NEGATIVE_INFINITY,110)).toEqual([]);

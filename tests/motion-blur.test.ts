@@ -60,3 +60,11 @@ it('keyframes a NumberFlow roll as trailing text shadows, and leaves a slow roll
  expect(numberFlowBlurFrames(1,2,timing)).toBeNull();
  expect(numberFlowBlurFrames(3,26,{...timing,samples:undefined})).toBeNull();
 });
+
+it('bounds copy count and guards extreme durations and displacements against OOM or non-finite outputs',()=>{
+ expect(motionBlurCopies(10,Number.POSITIVE_INFINITY)).toEqual([]);
+ expect(motionBlurCopies(10,1e9)).toHaveLength(64);
+ expect(motionBlurCopy(10,1,Number.POSITIVE_INFINITY)).toEqual({offset:0,opacity:0});
+ expect(motionBlurTravel(-1e308,1)).toBe(0);
+ expect(motionBlurTravels([0,1],100,1e-320)).toEqual([0,0]);
+});

@@ -43,6 +43,8 @@ it('moving react after chart, or dropping an entry, is rejected',()=>{
 it('import cycles, including self-imports, fail the derivation',()=>{
   expect(()=>buildOrder({contracts:['feedback'],feedback:['contracts']})).toThrow('HIG entry import cycle: contracts -> feedback -> contracts');
   expect(()=>buildOrder({react:['react']})).toThrow('HIG entry import cycle: react -> react');
+  expect(()=>buildOrder({react:['toString']})).toThrow('react imports unknown HIG entry toString');
+  expect(orderViolations(['react','toString'],{react:[]})).toContain('toString is not a HIG entry');
 });
 it('a new entry is picked up and ordered from its imports; comments are not imports',()=>{
   const root=scratch();

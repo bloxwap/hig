@@ -114,10 +114,11 @@ export function createConfettiBurst(options:ConfettiOptions|undefined,fallbackCo
  const particles=new Array<ConfettiParticle>(colors.length?count:0);
  if(colors.length){
   const pLen=pool.length,pMax=pLen-1,cLen=colors.length,halfV=velocity*0.5,halfS=0.5*spread;
+  const unit=()=>{const value=random();return Number.isFinite(value)?Math.min(1-1e-12,Math.max(0,value)):0;};
   for(let i=0,index=count-1;index>=0;i++,index--){
-   const shape=pool[Math.min(pMax,Math.floor(random()*pLen))]!;
-   const wobble=random()*10,wobbleSpeed=Math.min(0.11,random()*0.1+0.05),speed=halfV+random()*velocity;
-   const direction=-angle+(halfS-random()*spread),tilt=(random()*0.5+0.25)*Math.PI,seed=random()*1000;
+   const shape=pool[Math.min(pMax,Math.max(0,Math.floor(unit()*pLen)))]!;
+   const wobble=unit()*10,wobbleSpeed=Math.min(0.11,unit()*0.1+0.05),speed=halfV+unit()*velocity;
+   const direction=-angle+(halfS-unit()*spread),tilt=(unit()*0.5+0.25)*Math.PI,seed=unit()*1000;
    particles[i]={dx:Math.cos(direction)*speed,dy:Math.sin(direction)*speed,wobble,wobbleSpeed,tilt,seed,color:index%cLen,shape};
   }
  }
@@ -136,7 +137,7 @@ export function confettiBursts(options:ConfettiOptions|readonly ConfettiOptions[
 /** How long a burst is drawn for, in milliseconds: from `CONFETTI_FIRST_TICK` to its last tick. */
 export function confettiDuration(physics:ConfettiPhysics):number{'worklet';return Math.max(0,physics.ticks-CONFETTI_FIRST_TICK)*1000/CONFETTI_TICKS_PER_SECOND;}
 /** How visible a burst is at tick `t`: every piece fades in a straight line over the burst, from 1 on its first tick, as in canvas-confetti, towards 0 one tick after its last. */
-export function confettiOpacity(physics:ConfettiPhysics,t:number):number{'worklet';return Math.max(0,Math.min(1,1-(t-CONFETTI_FIRST_TICK)/physics.ticks));}
+export function confettiOpacity(physics:ConfettiPhysics,t:number):number{'worklet';if(!Number.isFinite(t)||!Number.isFinite(physics.ticks)||!(physics.ticks>0))return 0;return Math.max(0,Math.min(1,1-(t-CONFETTI_FIRST_TICK)/physics.ticks));}
 /**
  * How far its launch speed has carried a piece by tick `t`, in ticks' worth of that speed: the sum of `decay` to the power
  * of each tick so far. Every piece of a burst shares it, so a renderer may compute it once a frame. With a `decay` above 1
@@ -144,8 +145,11 @@ export function confettiOpacity(physics:ConfettiPhysics,t:number):number{'workle
  */
 export function confettiTravel(physics:ConfettiPhysics,t:number):number{
  'worklet';
+ if(!Number.isFinite(t)||t<=0)return 0;
  const decay=physics.decay;
- return Math.min(TRAVEL,decay===1?t:(1-Math.pow(decay,t))/(1-decay));
+ if(!Number.isFinite(decay)||decay<0)return 0;
+ const value=decay===1?t:(1-Math.pow(decay,t))/(1-decay);
+ return Number.isFinite(value)?Math.max(0,Math.min(TRAVEL,value)):TRAVEL;
 }
 /**
  * Where a piece is at tick `t` and the parallelogram it is drawn as, written into `out`. `travel` is `confettiTravel` for the
@@ -154,11 +158,14 @@ export function confettiTravel(physics:ConfettiPhysics,t:number):number{
  */
 export function confettiFlight(particle:ConfettiParticle,physics:ConfettiPhysics,t:number,travel:number,out:ConfettiFlight):ConfettiFlight{
  'worklet';
- const size=physics.size;
- out.x=particle.dx*travel+physics.drift*t;out.y=particle.dy*travel+physics.gravity*t;
+ const time=Number.isFinite(t)?Math.max(-REACH,Math.min(REACH,t)):0;
+ const dist=Number.isFinite(travel)?Math.max(-TRAVEL,Math.min(TRAVEL,travel)):0;
+ const size=Number.isFinite(physics.size)&&physics.size>0?physics.size:0;
+ out.x=particle.dx*dist+physics.drift*time;out.y=particle.dy*dist+physics.gravity*time;
+ if(!Number.isFinite(out.x))out.x=0;if(!Number.isFinite(out.y))out.y=0;
  if(physics.flat){out.ux=size;out.uy=0;out.vx=0;out.vy=size;out.wobble=0;return out;}
- const wobble=particle.wobble+particle.wobbleSpeed*t,tilt=particle.tilt+0.1*t;
- const noise=Math.sin((particle.seed+Math.floor(t))*12.9898)*43758.5453,flutter=2+noise-Math.floor(noise);
+ const wobble=particle.wobble+particle.wobbleSpeed*time,tilt=particle.tilt+0.1*time;
+ const noise=Math.sin((particle.seed+Math.floor(time))*12.9898)*43758.5453,flutter=2+noise-Math.floor(noise);
  out.ux=size*Math.cos(wobble);out.uy=flutter*Math.sin(tilt);out.vx=flutter*Math.cos(tilt);out.vy=size*Math.sin(wobble);out.wobble=wobble;
  return out;
 }
@@ -172,13 +179,17 @@ export function confettiBox(shape:ConfettiShape,physics:ConfettiPhysics):number{
  */
 export function confettiPose(particle:ConfettiParticle,physics:ConfettiPhysics,t:number,travel=confettiTravel(physics,t)):ConfettiPose{
  'worklet';
- const size=physics.size,x=particle.dx*travel+physics.drift*t,y=particle.dy*travel+physics.gravity*t;
+ const time=Number.isFinite(t)?Math.max(-REACH,Math.min(REACH,t)):0;
+ const dist=Number.isFinite(travel)?Math.max(-TRAVEL,Math.min(TRAVEL,travel)):0;
+ const size=Number.isFinite(physics.size)&&physics.size>0?physics.size:0;
+ const rawX=particle.dx*dist+physics.drift*time,rawY=particle.dy*dist+physics.gravity*time;
+ const x=Number.isFinite(rawX)?rawX:0,y=Number.isFinite(rawY)?rawY:0;
  if(size<=0)return {x,y,rotate:0,scaleX:0,scaleY:0};
  if(particle.shape==='star')return {x,y,rotate:0,scaleX:1,scaleY:1};
  if(physics.flat)return particle.shape==='circle'?{x,y,rotate:0,scaleX:1,scaleY:1}:{x:x+size*0.5,y:y+size*0.5,rotate:0,scaleX:1,scaleY:1};
- const wobble=particle.wobble+particle.wobbleSpeed*t,ux=size*Math.cos(wobble),vy=size*Math.sin(wobble);
+ const wobble=particle.wobble+particle.wobbleSpeed*time,ux=size*Math.cos(wobble),vy=size*Math.sin(wobble);
  if(particle.shape==='circle')return {x,y,rotate:Math.PI/10*wobble,scaleX:Math.abs(ux)/size,scaleY:Math.abs(vy)/size};
- const tilt=particle.tilt+0.1*t,noise=Math.sin((particle.seed+Math.floor(t))*12.9898)*43758.5453,flutter=2+noise-Math.floor(noise),uy=flutter*Math.sin(tilt),vx=flutter*Math.cos(tilt);
+ const tilt=particle.tilt+0.1*time,noise=Math.sin((particle.seed+Math.floor(time))*12.9898)*43758.5453,flutter=2+noise-Math.floor(noise),uy=flutter*Math.sin(tilt),vx=flutter*Math.cos(tilt);
  const e=(ux+vy)*0.5,f=(ux-vy)*0.5,g=(uy+vx)*0.5,h=(uy-vx)*0.5,q=Math.sqrt(e*e+h*h),r=Math.sqrt(f*f+g*g);
  return {x:x+(ux+vx)*0.5,y:y+(uy+vy)*0.5,rotate:(Math.atan2(h,e)+Math.atan2(g,f))*0.5,scaleX:Math.min(REACH,(q+r)/size),scaleY:Math.min(REACH,Math.abs(q-r)/size)};
 }

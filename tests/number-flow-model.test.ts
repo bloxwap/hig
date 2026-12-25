@@ -194,4 +194,7 @@ it('reuses the digit table across formats while keeping different numbering syst
  const arabic=createAnimatedNumberModel(12,'en-US',{numberingSystem:'arab'});
  expect(arabic.digits?.[1]).toBe('١');
  expect(arabic.digits).not.toBe(decimal.digits);
+ expect(sampleNumberFlowEasing([],0.5)).toBe(0);
+ expect(sampleNumberFlowEasing([0,1],Number.NaN)).toBe(0);
+ expect(numberFlowGlyph(Number.NaN,0)).toBe(0);
 });

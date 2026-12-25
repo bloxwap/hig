@@ -120,6 +120,8 @@ const flat=(s:TrailSegment)=>s[1]===s[3]&&s[1]===s[5]&&s[1]===s[7];
  * pieces to the other of the two spaces and leaves the tiles already drawn where they are.
  */
 export function trailTiles({tile,pixel,lookahead=2000,reserve=500}:TrailOptions){
+ const safeLookahead=Number.isFinite(lookahead)?lookahead:2000;
+ const safeReserve=Number.isFinite(reserve)&&reserve>=0?reserve:500;
  const validOptions=Number.isFinite(tile)&&tile>0&&Number.isFinite(pixel)&&pixel>0;
  const tileMs=tile*1000/ALTIMETER_FLOW_PX,overlapMs=OVERLAP*1000/ALTIMETER_FLOW_PX;
  const floor=(value:number)=>Math.floor(value*pixel+1e-6)/pixel,ceil=(value:number)=>Math.ceil(value*pixel-1e-6)/pixel;
@@ -166,7 +168,7 @@ export function trailTiles({tile,pixel,lookahead=2000,reserve=500}:TrailOptions)
 
  function build(now:number,viewport:TrailViewport):TrailView{
   const frame=spaces[current];
-  if(!validOptions||!frame||!log.length||!Number.isFinite(now)||!Number.isFinite(frame.spacing)||!(frame.spacing>0)||!Number.isFinite(viewport.span))return {tiles,live:null,area:null};
+  if(!validOptions||!frame||!log.length||!Number.isFinite(now)||!Number.isFinite(frame.t0)||!Number.isFinite(frame.p0)||!Number.isFinite(frame.spacing)||!(frame.spacing>0)||!Number.isFinite(viewport.span)||!(viewport.span>=0)||!Number.isFinite(viewport.height)||!(viewport.height>0))return {tiles,live:null,area:null};
   // Everything up to now has happened: it joins the history, and the states that only shaped it are forgotten.
   if(now>settledUntil){
    for(const segment of liveSegments(log,settledUntil,now)){
@@ -218,7 +220,7 @@ export function trailTiles({tile,pixel,lookahead=2000,reserve=500}:TrailOptions)
   if(stale)settled=settled.slice(stale);
 
   // The patch beside the pill: what has not reached a tile edge yet, the tween in flight and the level it ends on.
-  const ahead=now+lookahead,index=Math.floor(trailX(frame,edge)/tile+1e-6),begin=frame.t0+index*tileMs;
+  const ahead=now+safeLookahead,index=Math.floor(trailX(frame,edge)/tile+1e-6),begin=frame.t0+index*tileMs;
   const coming=liveSegments(log,now,ahead);
   const right=ceil(trailX(frame,ahead));
   const live=patch(current,frame,[...within(settled,begin-overlapMs,Infinity),...coming],floor(index*tile),right);
@@ -265,13 +267,14 @@ export function trailTiles({tile,pixel,lookahead=2000,reserve=500}:TrailOptions)
   },
   /** A level trail `keep` ms long ending at `now`, as the chart shows before it has any history. */
   seed(now:number,price:number,keep:number){
+   if(!Number.isFinite(now)||!Number.isFinite(price)||!Number.isFinite(keep)||keep<0)return;
    log=[{at:now,state:{from:price,to:price,start:now,tangent:0}}];
    settled=[level(now-keep,now,price)];settledUntil=now;tiles=[];edge=NaN;drawnUntil=-Infinity;dirty=true;
   },
   /** The tween changed course at `at`: the line ahead of the pill is drawn again. */
   retarget(state:AltimeterTweenState,at:number){log.push({at,state});dirty=true;},
   view(now:number,viewport:TrailViewport):TrailView{
-   if(shown&&!dirty&&now+reserve<=drawnUntil&&port&&port.span===viewport.span&&port.height===viewport.height&&port.basis===viewport.basis)return shown;
+   if(shown&&!dirty&&now+safeReserve<=drawnUntil&&port&&port.span===viewport.span&&port.height===viewport.height&&port.basis===viewport.basis)return shown;
    dirty=false;port={...viewport};
    return shown=build(now,viewport);
   },

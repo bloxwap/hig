@@ -64,4 +64,8 @@ it('handles invalid outcomeTicks bounds/step and large outcomeScale arrays witho
  expect(outcomeScale(new Array(200_000).fill(0.5))).toEqual({low:0.48,high:0.52,step:0.01});
  expect(outcomeScale([Number.NaN,Number.POSITIVE_INFINITY,0.5])).toEqual({low:0.48,high:0.52,step:0.01});
  expect(outcomeScale([Number.NaN,Number.NEGATIVE_INFINITY])).toEqual(fullScale);
+ expect(outcomeY(0.5,200,10,{low:0.5,high:0.5,step:0.1})).toBe(100);
+ expect(outcomeY(Number.NaN,200,10)).toBe(100);
+ expect(outcomeY(1,0,-1e308)).toBe(0);
+ expect(capsuleCenters([10,Number.NaN,20,Number.POSITIVE_INFINITY,Number.NEGATIVE_INFINITY],200).every(Number.isFinite)).toBe(true);
 });
