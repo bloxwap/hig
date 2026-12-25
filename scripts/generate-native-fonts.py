@@ -122,11 +122,17 @@ def main():
         # then assemble manifest entries in canonical task order.
         schedule = sorted(range(len(tasks)), key=lambda i: tasks[i][0].stat().st_size, reverse=True)
         try:
-            with ProcessPoolExecutor(max_workers=workers) as executor:
-                futures = {i: executor.submit(build_face, tasks[i]) for i in schedule}
-                results = [futures[i].result() for i in range(len(tasks))]
-        except (OSError, PermissionError):
+            executor = ProcessPoolExecutor(max_workers=workers)
+        except OSError:
             results = [build_face(task) for task in tasks]
+        else:
+            with executor:
+                try:
+                    futures = {i: executor.submit(build_face, tasks[i]) for i in schedule}
+                except OSError:
+                    results = [build_face(task) for task in tasks]
+                else:
+                    results = [futures[i].result() for i in range(len(tasks))]
     else:
         results = [build_face(task) for task in tasks]
     for filename, digest, face in results:

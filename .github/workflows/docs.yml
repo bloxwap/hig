@@ -17,11 +17,15 @@ on:
       - 'fixtures/**'
       - 'scripts/**'
       - 'types/**'
-      # Both manifests feed generated examples and API documentation.
+      # Planning manifests feed generated examples, anchors and API documentation.
       - 'planning/anchors.json'
       - 'planning/renamed-anchors.json'
       - 'planning/examples.json'
       - 'planning/example-symbols.json'
+      - 'tests/docs.test.ts'
+      - 'tests/docs-site-config.test.ts'
+      - 'tests/built-in-strings.test.ts'
+      - 'tests/glossary.test.ts'
   pull_request:
   workflow_dispatch:
 
@@ -80,11 +84,15 @@ jobs:
               - 'fixtures/**'
               - 'scripts/**'
               - 'types/**'
-              # Both manifests feed generated examples and API documentation.
+              # Planning manifests feed generated examples, anchors and API documentation.
               - 'planning/anchors.json'
               - 'planning/renamed-anchors.json'
               - 'planning/examples.json'
               - 'planning/example-symbols.json'
+              - 'tests/docs.test.ts'
+              - 'tests/docs-site-config.test.ts'
+              - 'tests/built-in-strings.test.ts'
+              - 'tests/glossary.test.ts'
 
       - name: Skip docs build on unrelated pull request
         if: github.event_name == 'pull_request' && steps.filter.outputs.docs != 'true'
@@ -107,6 +115,10 @@ jobs:
 
       - if: github.event_name != 'pull_request' || steps.filter.outputs.docs == 'true'
         run: bun install --frozen-lockfile
+
+      - name: Check committed docs drift and guide invariants before build
+        if: github.event_name == 'pull_request' && steps.filter.outputs.docs == 'true'
+        run: node scripts/check-drift.mjs && ./node_modules/.bin/vitest run tests/docs.test.ts tests/built-in-strings.test.ts tests/glossary.test.ts
 
       - name: Exercise a custom deployment on pull requests
         if: github.event_name == 'pull_request' && steps.filter.outputs.docs == 'true'

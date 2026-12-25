@@ -63,7 +63,7 @@ prune_fonts() {
 cache_ready=false
 if [ "${HIG_FONT_CACHE_DISABLE:-0}" != '1' ] &&
   key=$({
-    sha256 scripts/generate-native-fonts.py scripts/requirements-fonts.txt packages/hig/native-fonts/fonts/manifest.json packages/hig/og-fonts/fonts/manifest.json
+    sha256 scripts/generate-native-fonts.py scripts/ci-generate-fonts.sh scripts/requirements-fonts.txt packages/hig/native-fonts/fonts/manifest.json packages/hig/native-fonts/fonts/OFL.txt packages/hig/og-fonts/fonts/manifest.json
     grep -F '"@bloxwap/font@' bun.lock || true
   } | sha256 | awk '{print $1}') &&
   mkdir -p "$cache_root"; then

@@ -145,9 +145,8 @@ jobs:
             echo "rust=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          if files=$(gh api "repos/$GH_REPO/compare/$BEFORE...$GITHUB_SHA" --jq '.files[].filename' 2>/dev/null); then
-            count=$(printf '%s\n' "$files" | grep -c . || true)
-            if [ "$count" -ge 300 ] || printf '%s\n' "$files" | grep -Eq '^(packages/hig/(rust|viewport)/|scripts/(build-viewport|pack-viewport-native)\.mjs$|\.github/workflows/quality\.yml$)'; then
+          if files=$(gh api "repos/$GH_REPO/compare/$BEFORE...$GITHUB_SHA" --jq 'if (.files | length) >= 300 then "__TRUNCATED__" else (.files[] | .filename, (.previous_filename // empty)) end' 2>/dev/null); then
+            if printf '%s\n' "$files" | grep -Eq '^(__TRUNCATED__|packages/hig/(rust|viewport)/|scripts/(build-viewport|pack-viewport-native)\.mjs$|\.github/workflows/quality\.yml$)'; then
               echo "rust=true" >> "$GITHUB_OUTPUT"
             else
               echo "rust=false" >> "$GITHUB_OUTPUT"
