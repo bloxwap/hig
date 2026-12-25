@@ -7,7 +7,7 @@ export interface Entry {name:string;route:string;family:string;nativeSupport:str
 const GalleryExample=lazy(()=>import('./examples').then(m=>({default:m.Example})));
 const ButtonExample=lazy(()=>import('./example-groups/button').then(m=>({default:m.Example})));
 export const Example=memo(function Example(props:ComponentProps<typeof GalleryExample>){
- // The playground starts with Button. Its preview can load without the full gallery registry.
+ // Button, IconButton and Link previews load without pulling in the full gallery registry.
  return (props.name==='Button'||props.name==='IconButton'||props.name==='Link')?<ButtonExample {...props}/>:<GalleryExample {...props}/>;
 });
 

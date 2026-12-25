@@ -11,13 +11,6 @@ pub fn unpack_rgba8(rgba: u32) -> [f32; 4] {
     ]
 }
 
-/// Pack `[r, g, b, a]` in `[0.0, 1.0]` into `0xRRGGBBAA`.
-#[inline]
-pub fn pack_rgba8(c: [f32; 4]) -> u32 {
-    let ch = |v: f32| -> u32 { (v.clamp(0.0, 1.0) * 255.0).round() as u32 };
-    (ch(c[0]) << 24) | (ch(c[1]) << 16) | (ch(c[2]) << 8) | ch(c[3])
-}
-
 /// Apply the sRGB / Display P3 electro-optical transfer function (gamma -> linear)
 /// to a single normalized channel. Both sRGB and Display P3 share the IEC 61966-2-1 transfer curve.
 #[inline]

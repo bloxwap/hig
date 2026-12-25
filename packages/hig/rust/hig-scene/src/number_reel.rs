@@ -499,11 +499,6 @@ impl NumberReelState {
             .find(|s| s.key == key)
             .map(|s| s.eval_roll(now_ms).0)
     }
-
-    #[cfg(test)]
-    pub fn debug_slot_count(&self) -> usize {
-        self.slots.len()
-    }
 }
 
 /// Parse formatted ASCII price/PnL/percent strings into place-keyed tokens across all locales.
