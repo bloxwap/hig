@@ -814,7 +814,7 @@ dependencies = [
 
 [[package]]
 name = "hig-feed"
-version = "0.17.1"
+version = "0.17.2"
 dependencies = [
  "bloxwap-hyperliquid",
  "parking_lot",
@@ -824,7 +824,7 @@ dependencies = [
 
 [[package]]
 name = "hig-gpu"
-version = "0.17.1"
+version = "0.17.2"
 dependencies = [
  "bytemuck",
  "hig-feed",
@@ -841,7 +841,7 @@ dependencies = [
 
 [[package]]
 name = "hig-scene"
-version = "0.17.1"
+version = "0.17.2"
 dependencies = [
  "bytemuck",
 ]
