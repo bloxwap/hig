@@ -11,7 +11,7 @@ The active-repository matrix is `planning/adoption.json`, refreshed on 2026-10-2
 - remaining work
 - dated exceptions, each with scope, reason, owner, an expiry no more than 180 days ahead, and a tracking issue
 
-`tests/docs.test.ts` fails when a visible repository has no row or when a row is missing these fields. Product surfaces (bloxwap.app, bloxwap.pro, bloxwap.com, the React Native app) and the five SDK docs sites have their own rows under `surfaces`.
+Keep every visible repository in `planning/adoption.json` with all fields above filled in when reviewing organization adoption. Product surfaces (bloxwap.app, bloxwap.pro, bloxwap.com, the React Native app) and the five SDK docs sites have their own rows under `surfaces`.
 
 ## Status · 2026-10-27
 

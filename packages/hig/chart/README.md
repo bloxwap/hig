@@ -13,7 +13,7 @@ it defaults to off and respects reduced motion. `OutcomeChart` shows a question 
 outcomes live, as one flowing trail each on a 0 to 100% ladder, ending in a stroked capsule with the label and chance; with no `outcomes` or `feed` it shows the
 UEFA Champions League winner market through `championsLeagueWinner`. The entry is also the HIG adapter for [`@bloxwap/chart`](https://github.com/bloxwap/chart): `PriceChart` (a
 `<figure>` with a required text `summary`, lazy-loading `@bloxwap/chart/react` inside `Suspense`) and
-`chartTheme` (HIG token colors in sRGB for the canvas). React Native exposes the SVG altimeter at `@bloxwap/hig/native/chart`. Outcome and candle charts use labeled readouts and lists from `@bloxwap/hig/native/data` on native.
+`chartTheme` (HIG token colors in sRGB for the canvas). React Native exposes the SVG altimeter at `@bloxwap/hig/native/chart` and the 120 Hz Rust + `wgpu` Metal/Vulkan viewport and native `HigFeed` engine at `@bloxwap/hig/native/viewport`. Outcome and candle charts use labeled readouts and lists from `@bloxwap/hig/native/data` on native.
 
 ```sh
 npm install @bloxwap/hig @bloxwap/chart@^0.5.0

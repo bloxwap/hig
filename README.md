@@ -97,7 +97,7 @@ node scripts/tsc.mjs --tsc --noEmit
 
 Token aliases come from `packages/hig/tokens/source.json`; authored palette provenance is pinned in `packages/hig/tokens/upstream-palette.json`. Never edit generated outputs directly: run `bun run generate` and keep source and generated changes together.
 
-Publishing a GitHub release tagged `v*` triggers the maintainer-approved npm workflow. Local `release:dry-run` only builds and verifies artifacts; it never publishes. See the [release guide](docs/governance/release.md) for the full validation and release process.
+Publishing a GitHub release tagged `v*` triggers the npm release workflow. Local `release:dry-run` only builds and verifies artifacts; it never publishes. See the [release guide](docs/governance/release.md) for the full validation and release process.
 
 ## License
 

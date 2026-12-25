@@ -1150,17 +1150,17 @@
         "entry": "status",
         "signature": "export interface ToastNoticeProps {\n    message: React.ReactNode;\n    /** A second line under the message, smaller and muted. With one the capsule keeps a fixed corner radius, not a full pill. */\n    description?: React.ReactNode;\n    severity?: Notice['severity'];\n    /** The primary action, usually a `ToastAction`: inline before the close control, or in the action row of a stacked notice. */\n    action?: React.ReactNode;\n    /** A second, quieter action beside the primary one; the notice is then stacked. */\n    secondaryAction?: React.ReactNode;\n    /** Replaces the severity symbol in the tile (a spinner, a clock, a coin logo); `null` draws no tile. */\n    icon?: React.ReactNode;\n    /** Takes the market direction's colour (`up`, `down`) for the border, glow and tile instead of the severity's. */\n    accent?: ToastNoticeAccent;\n    /** `stacked` moves the actions to a full-width row under the message. Default `inline`. */\n    layout?: 'inline' | 'stacked';\n    /** Makes the tile and message one button. */\n    onPress?: () => void;\n    /** Accessible name of the `onPress` button. */\n    pressName?: string;\n    /** Accessible name of the close button. */\n    dismissName?: string;\n    /** Omit for a notice the host closes itself; the close button is then not drawn. */\n    onDismiss?: () => void;\n}"
       },
-      "BadgeTone": {
+      "Badge": {
         "entry": "status",
-        "signature": "export type BadgeTone = 'neutral' | 'positive' | 'negative' | 'warning' | 'info';"
+        "signature": "export declare const Badge: React.ForwardRefExoticComponent<BadgeProps & React.RefAttributes<HTMLSpanElement>>;"
       },
       "BadgeProps": {
         "entry": "status",
         "signature": "export interface BadgeProps extends React.HTMLAttributes<HTMLSpanElement> {\n    tone?: BadgeTone; /** A 6px status dot in the label colour on the leading edge, hidden from assistive technology. */\n    dot?: boolean;\n}"
       },
-      "Badge": {
+      "BadgeTone": {
         "entry": "status",
-        "signature": "export declare const Badge: React.ForwardRefExoticComponent<BadgeProps & React.RefAttributes<HTMLSpanElement>>;"
+        "signature": "export type BadgeTone = 'neutral' | 'positive' | 'negative' | 'warning' | 'info';"
       },
       "AlertSeverity": {
         "entry": "status",
@@ -1408,7 +1408,7 @@
       },
       "flatKey": {
         "entry": "animated-number-model",
-        "signature": "export declare function flatKey(v: unknown, seen?: WeakSet<object>): string;"
+        "signature": "export declare function flatKey(v: unknown, seen?: WeakSet<object>, budget?: {\n    left: number;\n}): string;"
       },
       "animatedNumberReading": {
         "entry": "animated-number-model",
@@ -2804,6 +2804,50 @@
         "entry": "status",
         "signature": "export type AccentRole = typeof accentRoles[number];"
       },
+      "Toast": {
+        "entry": "status",
+        "signature": "export declare function Toast({ notices, onDismiss, dismissLabel, maxHeight, testID }: ToastProps): React.JSX.Element;"
+      },
+      "ToastAction": {
+        "entry": "status",
+        "signature": "export declare function ToastAction({ children, icon, onPress, accessibilityLabel, testID }: ToastActionProps): React.JSX.Element;"
+      },
+      "ToastNotice": {
+        "entry": "status",
+        "signature": "export declare function ToastNotice({ variant, message, description, severity, action, secondaryAction, icon, accent, layout, onPress, pressName, dismissName, onDismiss, hug, style }: ToastNoticeProps): React.JSX.Element;"
+      },
+      "toastFrame": {
+        "entry": "status",
+        "signature": "export declare function toastFrame(colors: Readonly<Record<string, string>>, { severity, accent, described, stacked }: ToastFrameOptions): {\n    accent: string;\n    style: ViewStyle;\n};"
+      },
+      "useTransientNotice": {
+        "entry": "status",
+        "signature": "export declare function useTransientNotice(duration?: number): {\n    notice: Notice | null;\n    show: (message: string, severity?: Notice['severity']) => void;\n    dismiss: () => void;\n};"
+      },
+      "Notice": {
+        "entry": "status",
+        "signature": "export interface Notice {\n    id: string;\n    message: string;\n    description?: string;\n    severity: 'info' | 'success' | 'warning' | 'error';\n    action?: React.ReactNode;\n    /** Defaults to true when Toast has an onDismiss handler. */\n    closable?: boolean;\n}"
+      },
+      "NotificationVariant": {
+        "entry": "status",
+        "signature": "export type NotificationVariant = 'notification-pill' | 'inline-action' | 'dual-action' | 'dismissible-panel';"
+      },
+      "ToastActionProps": {
+        "entry": "status",
+        "signature": "export interface ToastActionProps {\n    children?: React.ReactNode; /** Drawn before the label. */\n    icon?: React.ReactNode;\n    onPress: () => void;\n    accessibilityLabel?: string;\n    testID?: string;\n}"
+      },
+      "ToastFrameOptions": {
+        "entry": "status",
+        "signature": "export interface ToastFrameOptions {\n    severity?: Notice['severity'];\n    accent?: 'up' | 'down';\n    described?: boolean;\n    stacked?: boolean;\n}"
+      },
+      "ToastNoticeProps": {
+        "entry": "status",
+        "signature": "export interface ToastNoticeProps {\n    /** Uses the matching HIG notification gallery presentation. */\n    variant?: NotificationVariant;\n    message: string;\n    /** A second line under the message, smaller and muted. */\n    description?: string;\n    severity?: Notice['severity'];\n    /** The primary action, usually a `ToastAction`: inline before the close control, or in the action row of a stacked notice. */\n    action?: React.ReactNode;\n    /** A second, quieter action beside the primary one; the notice is then stacked. */\n    secondaryAction?: React.ReactNode;\n    /** Replaces the severity symbol in the tile (a spinner, a clock, a coin logo); `null` draws no tile. */\n    icon?: React.ReactNode;\n    /** Takes the market direction's colour (`up`, `down`) for the border, glow and tile instead of the severity's. */\n    accent?: 'up' | 'down';\n    /** `stacked` moves the actions to a full-width row under the message. Default `inline`. */\n    layout?: 'inline' | 'stacked';\n    /** Makes the tile and message one button. */\n    onPress?: () => void;\n    /** Accessible name of the `onPress` button; defaults to the message. */\n    pressName?: string;\n    /** Accessible name of the close control; defaults to HIGProvider `messages.dismissNotice` around the message. */\n    dismissName?: string;\n    /** Draws the close control and takes its press. Omitted, the notice has none. */\n    onDismiss?: () => void;\n    /** Sizes the capsule to its content, up to the room it has, instead of filling its parent. `Toaster` draws it this way. Default `false`. */\n    hug?: boolean;\n    /** Merged over the capsule's frame (border, glow, fill, radius). */\n    style?: StyleProp<ViewStyle>;\n}"
+      },
+      "ToastProps": {
+        "entry": "status",
+        "signature": "export interface ToastProps {\n    notices: readonly Notice[];\n    onDismiss?: (id: string) => void;\n    /** Dismiss wording inside the close control's accessible name; defaults to HIGProvider messages.dismiss. The control shows an x, not text. */\n    dismissLabel?: string;\n    /** Scroll viewport limit, in dp or a percentage of the parent. Defaults to 60% of the window height. */\n    maxHeight?: DimensionValue;\n    testID?: string;\n}"
+      },
       "AlertSeverity": {
         "entry": "status",
         "signature": "export type AlertSeverity = keyof typeof severityRole | 'default';"
@@ -2835,50 +2879,6 @@
       "InlineNotice": {
         "entry": "status",
         "signature": "export declare function InlineNotice({ severity, icon, title, description, testID, accessible }: InlineNoticeProps): React.JSX.Element;"
-      },
-      "Notice": {
-        "entry": "status",
-        "signature": "export interface Notice {\n    id: string;\n    message: string;\n    description?: string;\n    severity: 'info' | 'success' | 'warning' | 'error';\n    action?: React.ReactNode;\n    /** Defaults to true when Toast has an onDismiss handler. */\n    closable?: boolean;\n}"
-      },
-      "ToastProps": {
-        "entry": "status",
-        "signature": "export interface ToastProps {\n    notices: readonly Notice[];\n    onDismiss?: (id: string) => void;\n    /** Dismiss wording inside the close control's accessible name; defaults to HIGProvider messages.dismiss. The control shows an x, not text. */\n    dismissLabel?: string;\n    /** Scroll viewport limit, in dp or a percentage of the parent. Defaults to 60% of the window height. */\n    maxHeight?: DimensionValue;\n    testID?: string;\n}"
-      },
-      "ToastFrameOptions": {
-        "entry": "status",
-        "signature": "export interface ToastFrameOptions {\n    severity?: Notice['severity'];\n    accent?: 'up' | 'down';\n    described?: boolean;\n    stacked?: boolean;\n}"
-      },
-      "toastFrame": {
-        "entry": "status",
-        "signature": "export declare function toastFrame(colors: Readonly<Record<string, string>>, { severity, accent, described, stacked }: ToastFrameOptions): {\n    accent: string;\n    style: ViewStyle;\n};"
-      },
-      "NotificationVariant": {
-        "entry": "status",
-        "signature": "export type NotificationVariant = 'notification-pill' | 'inline-action' | 'dual-action' | 'dismissible-panel';"
-      },
-      "ToastNoticeProps": {
-        "entry": "status",
-        "signature": "export interface ToastNoticeProps {\n    /** Uses the matching HIG notification gallery presentation. */\n    variant?: NotificationVariant;\n    message: string;\n    /** A second line under the message, smaller and muted. */\n    description?: string;\n    severity?: Notice['severity'];\n    /** The primary action, usually a `ToastAction`: inline before the close control, or in the action row of a stacked notice. */\n    action?: React.ReactNode;\n    /** A second, quieter action beside the primary one; the notice is then stacked. */\n    secondaryAction?: React.ReactNode;\n    /** Replaces the severity symbol in the tile (a spinner, a clock, a coin logo); `null` draws no tile. */\n    icon?: React.ReactNode;\n    /** Takes the market direction's colour (`up`, `down`) for the border, glow and tile instead of the severity's. */\n    accent?: 'up' | 'down';\n    /** `stacked` moves the actions to a full-width row under the message. Default `inline`. */\n    layout?: 'inline' | 'stacked';\n    /** Makes the tile and message one button. */\n    onPress?: () => void;\n    /** Accessible name of the `onPress` button; defaults to the message. */\n    pressName?: string;\n    /** Accessible name of the close control; defaults to HIGProvider `messages.dismissNotice` around the message. */\n    dismissName?: string;\n    /** Draws the close control and takes its press. Omitted, the notice has none. */\n    onDismiss?: () => void;\n    /** Sizes the capsule to its content, up to the room it has, instead of filling its parent. `Toaster` draws it this way. Default `false`. */\n    hug?: boolean;\n    /** Merged over the capsule's frame (border, glow, fill, radius). */\n    style?: StyleProp<ViewStyle>;\n}"
-      },
-      "ToastNotice": {
-        "entry": "status",
-        "signature": "export declare function ToastNotice({ variant, message, description, severity, action, secondaryAction, icon, accent, layout, onPress, pressName, dismissName, onDismiss, hug, style }: ToastNoticeProps): React.JSX.Element;"
-      },
-      "ToastActionProps": {
-        "entry": "status",
-        "signature": "export interface ToastActionProps {\n    children?: React.ReactNode; /** Drawn before the label. */\n    icon?: React.ReactNode;\n    onPress: () => void;\n    accessibilityLabel?: string;\n    testID?: string;\n}"
-      },
-      "ToastAction": {
-        "entry": "status",
-        "signature": "export declare function ToastAction({ children, icon, onPress, accessibilityLabel, testID }: ToastActionProps): React.JSX.Element;"
-      },
-      "Toast": {
-        "entry": "status",
-        "signature": "export declare function Toast({ notices, onDismiss, dismissLabel, maxHeight, testID }: ToastProps): React.JSX.Element;"
-      },
-      "useTransientNotice": {
-        "entry": "status",
-        "signature": "export declare function useTransientNotice(duration?: number): {\n    notice: Notice | null;\n    show: (message: string, severity?: Notice['severity']) => void;\n    dismiss: () => void;\n};"
       },
       "SpinnerProps": {
         "entry": "status",

@@ -19,7 +19,7 @@ Install `@bloxwap/hig` (as a build-time dev dependency if only used for OG card 
 import {ImageResponse} from 'next/og';
 import {loadOgFonts} from '@bloxwap/hig/og-fonts/node';
 
-const fonts = await loadOgFonts(); // reads fonts/*.ttf and throws on any SHA-256 mismatch
+const fonts = await loadOgFonts(); // reads shared native-fonts/fonts/*.ttf and throws on any SHA-256 mismatch
 export function GET() {
   return new ImageResponse(<div style={{fontFamily: 'Bloxwap Sans', fontWeight: 700}}>Bloxwap</div>, {width: 1200, height: 630, fonts});
 }
