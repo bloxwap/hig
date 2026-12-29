@@ -30,6 +30,11 @@ it('decodes positional digits through the resolved numbering system and keys the
 });
 it('keeps final tokens canonical when places enter and leave',()=>{
  const previous=createAnimatedNumberModel(100,'en-US'),next=createAnimatedNumberModel(9,'en-US'),tokens=createAnimatedNumberTransitions(previous,next);expect(tokens.map(token=>token.text).join('')).toBe('9');expect(tokens.filter(token=>token.changed&&token.text==='').map(token=>token.oldText)).toEqual(['1','0']);expect(tokens.find(token=>token.text==='9')?.oldText).toBe('0');
+ // Removing trailing fractional digits anchors after the remaining digits in order.
+ const fracPrev=createAnimatedNumberModel(12.345,'en-US',{maximumFractionDigits:3}),fracNext=createAnimatedNumberModel(12,'en-US',{maximumFractionDigits:0});
+ const fracTokens=createAnimatedNumberTransitions(fracPrev,fracNext);
+ expect(fracTokens.map(token=>token.text).join('')).toBe('12');
+ expect(fracTokens.filter(token=>token.changed&&token.text==='').map(token=>token.oldText)).toEqual(['3','4','5']);
 });
 it('falls back statically for unknown, unsafe and unmappable readings',()=>{
  for(const value of [null,undefined,NaN,Infinity,-Infinity])expect(createAnimatedNumberModel(value,'en-US')).toMatchObject({reading:'—',animatable:false});

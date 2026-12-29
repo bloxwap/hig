@@ -58,6 +58,13 @@ const transparent=(color:string)=>/^#[0-9a-f]{6}$/i.test(color)?`${color}00`:'tr
 const RETURN_RATIO_OPTIONS:Intl.NumberFormatOptions=/* @__PURE__ */ Object.freeze({style:'percent',minimumFractionDigits:2,maximumFractionDigits:2,signDisplay:'exceptZero'});
 type BreakEvenShade={tip:number;bottom:number;color:string;gradient:CanvasGradient};
 const breakEvenShades=/* @__PURE__ */ new WeakMap<CanvasRenderingContext2D,BreakEvenShade>();
+const canvasFonts=/* @__PURE__ */ new WeakMap<CanvasRenderingContext2D,{requested:string;resolved:string}>();
+const setCanvasFont=(ctx:CanvasRenderingContext2D,font:string)=>{
+ const cached=canvasFonts.get(ctx);
+ if(cached&&cached.requested===font&&cached.resolved===ctx.font)return;
+ ctx.font=font;
+ canvasFonts.set(ctx,{requested:font,resolved:ctx.font});
+};
 const breakEvenGradient=(ctx:CanvasRenderingContext2D,tip:number,bottom:number,color:string)=>{
  const y0=Math.round(tip),y1=Math.round(bottom);
  const cached=breakEvenShades.get(ctx);
@@ -71,6 +78,12 @@ const usable=(price:number|null|undefined):price is number=>price!=null&&Number.
 const positionColor=(value:number,colors:ReturnType<typeof useColors>)=>
  !Number.isFinite(value)||value===0?colors.muted:value>0?colors.positive:colors.negative;
 const formatter=(locale:string,options:Intl.NumberFormatOptions|undefined,decimals:number)=>new Intl.NumberFormat(locale,{style:'currency',currency:'USD',minimumFractionDigits:decimals,maximumFractionDigits:decimals,...options});
+const optionsKeyOf=(options:Intl.NumberFormatOptions|undefined)=>{
+ if(!options)return '';
+ let out='';
+ for(const key in options){const value=(options as Record<string,unknown>)[key];if(value!==undefined)out+=`${key}=${String(value)};`;}
+ return out;
+};
 
 export interface AltimeterFrame {
  width:number;height:number;now:number;
@@ -95,6 +108,8 @@ export interface AltimeterFrame {
  ladderContext?:CanvasRenderingContext2D;
  /** Skip redrawing the separate GPU ladder canvas when its inputs have not changed since the last frame; supply the previous trailEnd. */
  skipLadder?:boolean;
+ /** Draw only the 8px edge tick marks (and their blur copies) when `skipLadder` is true and a GPU strip draws the ladder labels. */
+ ticksOnly?:boolean;
  /** Cached trailEnd returned when `skipLadder` is true. */
  cachedTrailEnd?:number;
 }
@@ -108,16 +123,37 @@ export function drawAltimeter(ctx:CanvasRenderingContext2D,frame:AltimeterFrame)
  if(!(display>0)||!(spacing>0))return right-100;
  const center=height/2,yFor=(price:number)=>center-((price-display)/spacing)*ALTIMETER_TICK_PX;
  let trailEnd:number;
- if(frame.skipLadder&&frame.ladderContext&&frame.cachedTrailEnd!==undefined){
+ if(frame.skipLadder&&frame.cachedTrailEnd!==undefined){
   trailEnd=frame.cachedTrailEnd;
+  if(frame.ticksOnly){
+   const reach=(center/ALTIMETER_TICK_PX+1)*spacing;
+   const first=Math.ceil((display-reach-frame.anchor)/spacing),last=Math.floor((display+reach-frame.anchor)/spacing);
+   if(last>=first){
+    const count=Math.min(200,last-first+1),startY=yFor(frame.anchor+first*spacing);
+    ctx.strokeStyle=frame.colors.ladder;ctx.lineWidth=1;ctx.globalAlpha=.75;
+    ctx.beginPath();
+    for(let i=0;i<count;i++){const y=startY-i*ALTIMETER_TICK_PX;ctx.moveTo(PAD-EDGE,y);ctx.lineTo(PAD,y);ctx.moveTo(right,y);ctx.lineTo(right+EDGE,y);}
+    ctx.stroke();
+    const travel=frame.ladderTravel??0;
+    if(motionBlurWeight(travel)>0){
+     for(let index=1;index<=LADDER_BLUR_COPIES;index++){
+      const copy=motionBlurCopy(travel,index,LADDER_BLUR_COPIES);
+      ctx.globalAlpha=.75*copy.opacity;ctx.beginPath();
+      for(let i=0;i<count;i++){const y=startY-i*ALTIMETER_TICK_PX+copy.offset;ctx.moveTo(PAD-EDGE,y);ctx.lineTo(PAD,y);ctx.moveTo(right,y);ctx.lineTo(right+EDGE,y);}
+      ctx.stroke();
+     }
+    }
+    ctx.globalAlpha=1;
+   }
+  }
  }else{
   const reach=(center/ALTIMETER_TICK_PX+1)*spacing,prices=ladderPrices(frame.anchor,spacing,display-reach,display+reach);
   const font=`13px ${frame.font??monoFallback}`;
   // Reassigning the canvas font can synchronously resolve document styles, even if the font is unchanged.
-  if(ctx.font!==font)ctx.font=font;
+  setCanvasFont(ctx,font);
   // The ladder goes to its own layer when a GPU pass blurs it; otherwise it is drawn here, under the trail.
   const ink=frame.ladderContext??ctx;
-  if(ink!==ctx){ink.clearRect(0,0,width,height);if(ink.font!==font)ink.font=font;}
+  if(ink!==ctx){ink.clearRect(0,0,width,height);setCanvasFont(ink,font);}
   ink.textAlign='right';ink.textBaseline='middle';
   ink.globalAlpha=.75;ink.strokeStyle=frame.colors.ladder;ink.fillStyle=frame.colors.ladder;
   const travel=ink===ctx?frame.ladderTravel??0:0,blurring=motionBlurWeight(travel)>0;
@@ -182,6 +218,9 @@ export function AltimeterChart({summary,paused=false,price,feed=bitcoinPrice,hei
  useEffect(()=>{initiallyPaused.current=paused;pauseFrames.current?.(paused);},[paused]);
  const box=useRef<HTMLDivElement>(null),canvas=useRef<HTMLCanvasElement>(null),gpuCanvas=useRef<HTMLCanvasElement>(null),pill=useRef<HTMLSpanElement>(null);
  const targetRows=useRef(new Map<string,HTMLDivElement>()),targetLabels=useRef(new Map<string,HTMLSpanElement>()),effects=useRef<HTMLDivElement>(null);
+ const rowRefs=useRef(new Map<string,(node:HTMLDivElement|null)=>void>()),labelRefs=useRef(new Map<string,(node:HTMLSpanElement|null)=>void>());
+ const rowRefFor=(id:string)=>{let cb=rowRefs.current.get(id);if(!cb){cb=node=>{if(node)targetRows.current.set(id,node);else{targetRows.current.delete(id);rowRefs.current.delete(id);}};rowRefs.current.set(id,cb);}return cb;};
+ const labelRefFor=(id:string)=>{let cb=labelRefs.current.get(id);if(!cb){cb=node=>{if(node)targetLabels.current.set(id,node);else{targetLabels.current.delete(id);labelRefs.current.delete(id);}};labelRefs.current.set(id,cb);}return cb;};
  const levels=useMemo(()=>validTargets(targets),[targets]);
  const crossings=useMemo(()=>targetCrossings({immutableTargets:true}),[]),cancelBurst=useRef<(()=>void)|undefined>(undefined);
  const onCross=useRef(onTargetCross);onCross.current=onTargetCross;
@@ -190,7 +229,7 @@ export function AltimeterChart({summary,paused=false,price,feed=bitcoinPrice,hei
  const latest=useRef<number|null>(usable(price)?price:null);
  const [reading,setReading]=useState<number|null>(()=>usable(price)?price:null);
  const digits=reading==null?2:labelDecimalsFor(tickSpacingFor(reading),reading);
- const priceOptionsKey=priceOptions?JSON.stringify(priceOptions):'{}';
+ const priceOptionsKey=useMemo(()=>optionsKeyOf(priceOptions),[priceOptions]);
  const readingOptions=useMemo(():Intl.NumberFormatOptions=>({style:'currency',currency:'USD',minimumFractionDigits:digits,maximumFractionDigits:digits,...priceOptions}),[digits,priceOptionsKey]);
  const capsuleColor=position?positionColor(position.pnl,colors):colors.action;
  const capsule=position?.capsule;
@@ -199,9 +238,10 @@ export function AltimeterChart({summary,paused=false,price,feed=bitcoinPrice,hei
  const pnlOptions=useMemo(():Intl.NumberFormatOptions=>({style:'currency',currency:pnlCurrency,signDisplay:'exceptZero'}),[pnlCurrency]);
  const pillOptions:Intl.NumberFormatOptions=typeof capsule==='object'?RETURN_RATIO_OPTIONS:capsule==='pnl'?pnlOptions:readingOptions;
  const targetFormat=useMemo(()=>new Intl.NumberFormat(locale,readingOptions),[locale,readingOptions]);
+ const formattedLevels=useMemo(()=>levels.map(level=>({level,formatted:targetFormat.format(level.price)})),[levels,targetFormat]);
  // The frame loop reads the newest props without restarting, so a re-render never clears the trail.
  const settings=useRef({colors,locale,priceOptions,optionsKey:priceOptionsKey,reducedMotion,levels,degen,position,targetLabelInsets,motionBlur});
- useEffect(()=>{settings.current={colors,locale,priceOptions,optionsKey:priceOptionsKey,reducedMotion,levels,degen,position,targetLabelInsets,motionBlur};if(controlled)latest.current=usable(price)?price:null;});
+ useEffect(()=>{settings.current={colors,locale,priceOptions,optionsKey:priceOptionsKey,reducedMotion,levels,degen,position,targetLabelInsets,motionBlur};if(controlled)latest.current=usable(price)?price:null;},[colors,locale,priceOptions,priceOptionsKey,reducedMotion,levels,degen,position,targetLabelInsets,motionBlur,controlled,price]);
  useEffect(()=>{if(!degen||reducedMotion){cancelBurst.current?.();cancelBurst.current=undefined;}},[degen,reducedMotion]);
  useEffect(()=>{
   if(controlled){setStale(false);return;}let alive=true;let deadline:ReturnType<typeof setTimeout>|undefined;
@@ -216,15 +256,29 @@ export function AltimeterChart({summary,paused=false,price,feed=bitcoinPrice,hei
   let context:CanvasRenderingContext2D|null=null;
   try{context=surface.getContext('2d',{colorSpace:'display-p3'});}catch{/* Older engines may reject the colour space. */}
   if(!context){try{context=surface.getContext('2d');}catch{/* The caption and price reading remain available. */}}
-  // The ladder's motion blur on the GPU: the ladder is drawn into its own canvas and a WebGL2 pass draws it, smeared, into
-  // the canvas under the chart's. Without WebGL2 the ladder stays on the chart's canvas with its drawn copies.
-  let gpu:LadderBlurGL|null=null,ladderSurface:HTMLCanvasElement|null=null,ladderContext:CanvasRenderingContext2D|null=null;
+  // The ladder's motion blur on the GPU: lazily initialized on the first fast frame that actually blurs, rendering ONLY the
+  // narrow right ladder strip into a vertically padded texture translated via shader uniforms so steady-state ticks need zero
+  // per-frame fillText and zero texSubImage2D uploads. Without WebGL2 the chart keeps its 2D canvas blur copies.
+  let gpu:LadderBlurGL|null=null,gpuAttempted=false,ladderSurface:HTMLCanvasElement|null=null,ladderContext:CanvasRenderingContext2D|null=null;
   const gpuSurface=gpuCanvas.current;
-  if(gpuSurface&&context&&typeof document!=='undefined'){
-   gpu=createLadderBlurGL(gpuSurface);
-   if(gpu){ladderSurface=document.createElement('canvas');try{ladderContext=ladderSurface.getContext('2d',{colorSpace:'display-p3'});}catch{ladderContext=null;}ladderContext??=ladderSurface.getContext('2d');if(!ladderContext){gpu.dispose();gpu=null;}}
-  }
-  let layeredLast=false,lastGpuLadderKey='',lastGpuWeight=0,lastTrailEnd:number|undefined;
+  const ensureGpu=()=>{
+   if(gpuAttempted)return gpu;
+   gpuAttempted=true;
+   if(gpuSurface&&typeof document!=='undefined'){
+    const created=createLadderBlurGL(gpuSurface);
+    if(created){
+     ladderSurface=document.createElement('canvas');
+     try{ladderContext=ladderSurface.getContext('2d',{colorSpace:'display-p3'});}catch{ladderContext=null;}
+     ladderContext??=ladderSurface.getContext('2d');
+     if(!ladderContext){created.dispose();ladderSurface=null;return null;}
+     gpu=created;
+    }
+   }
+   return gpu;
+  };
+  let layeredLast=false,hasBaked=false,bakedDisplay=0,bakedMarginDev=0,bakedStripLeft=0,bakedStripCssW=0,bakedTrailEnd=0,bakedStaticKey='';
+  let lastGpuDeltaY=NaN,lastGpuWeight=0,lastGpuTravel=0,lastGpuBoundsVersion=-1;
+  let lastGpuLeftCss='',lastGpuWidthCss='',lastGpuHeightCss='',lastPillLeft='';
   let width=container.clientWidth,sampled=-Infinity,shown:number|null|undefined;
   let lastFrame=-Infinity,lastBurst=-Infinity;
   crossings.reset();
@@ -233,12 +287,13 @@ export function AltimeterChart({summary,paused=false,price,feed=bitcoinPrice,hei
   // The canvas cannot read CSS variables, so it takes the font stack the box resolved, again once fonts load.
   let font=monoFallback;
   const widths=new Map<string,number>();
-  const readFont=()=>{const resolved=typeof getComputedStyle==='function'?getComputedStyle(container).fontFamily:'';if(resolved)font=resolved;widths.clear();lastGpuLadderKey='';};
+  const readFont=()=>{const resolved=typeof getComputedStyle==='function'?getComputedStyle(container).fontFamily:'';if(resolved)font=resolved;widths.clear();hasBaked=false;};
   readFont();document.fonts?.ready.then(readFont).catch(()=>{});
   const motion=priceTween();let display=NaN;
   const layout=targetLayout({reuseSettled:true});
   let appliedPositions:ReturnType<typeof layout.update>|undefined;
   let targetLabelBounds:(readonly [number,number])[]=[],targetBoundsVersion=0;
+  let gpuHideBands:(readonly [number,number])[]|undefined,gpuHideBandsVersion=-1,gpuHideBandsRatio=0;
   let ticks:AltimeterTick[]=[],anchor=NaN,spacing=0,format:Intl.NumberFormat|undefined,formatKey='';
   const labels=new Map<number,string>();
   const labelFor=(value:number)=>{let text=labels.get(value);if(text===undefined){text=format!.format(value);labels.set(value,text);}return text;};
@@ -301,38 +356,96 @@ export function AltimeterChart({summary,paused=false,price,feed=bitcoinPrice,hei
     if(surface.width!==w)surface.width=w;
     if(surface.height!==h)surface.height=h;
     context.setTransform(ratio,0,0,ratio,0,0);
-    const layered=gpu&&ladderSurface&&ladderContext&&blur&&!reducedMotion?ladderContext:undefined;
-    let ladderResized=false;
-    if(layered&&ladderSurface){
-     if(ladderSurface.width!==w){ladderSurface.width=w;ladderResized=true;}
-     if(ladderSurface.height!==h){ladderSurface.height=h;ladderResized=true;}
-     layered.setTransform(ratio,0,0,ratio,0,0);
-    }
     const spread=position&&usable(position.breakEvenPrice)&&target!=null?(target-position.breakEvenPrice)*(position.side==='short'?-1:1):0;
     // A frame that re-scaled the ladder or resumed from a pause jumped rather than moved: it is drawn sharp.
     const ladderTravel=blur&&!reducedMotion&&!resumed&&spacing===previousSpacing&&spacing>0?motionBlurTravel((display-previousDisplay)/spacing*ALTIMETER_TICK_PX,elapsed):0;
-    const gpuWeight=layered?motionBlurWeight(ladderTravel):0;
-    const gpuLadderKey=layered?`${display}|${anchor}|${spacing}|${w}|${h}|${font}|${colors.muted}|${formatKey}|${targetBoundsVersion}`:'';
-    const skipLadder=!!(layered&&!ladderResized&&layeredLast&&gpuLadderKey===lastGpuLadderKey&&gpuWeight===0&&lastGpuWeight===0&&lastTrailEnd!==undefined);
+    const travelWeight=blur&&!reducedMotion?motionBlurWeight(ladderTravel):0;
+    const activeGpu=travelWeight>0?ensureGpu():gpu;
+    const useGpu=travelWeight>0&&!!activeGpu&&!!ladderSurface&&!!ladderContext&&display>0&&spacing>0;
     frameColors.grid=colors.nested;frameColors.ladder=colors.muted;frameColors.line=position?positionColor(spread,colors):colors.action;
-    trailEnd=drawAltimeter(context,{width,height,now,phase:reducedMotion?0:gridPhase(now),ticks,display,anchor,spacing,font,targetLabelBounds,ladderTravel,ladderContext:layered,skipLadder,cachedTrailEnd:lastTrailEnd,breakEvenPrice:position?.breakEvenPrice,colors:frameColors,label:labelFor,labelWidth:labelWidthFor});
-    lastTrailEnd=trailEnd;
-    if(gpu&&ladderSurface&&ladderContext){
-     // The shader averages positions along the travel: device pixels, capped as every renderer caps the smear.
-     if(layered){
-      if(!skipLadder){
-       const capped=Math.max(-motionBlurMaxLength,Math.min(motionBlurMaxLength,ladderTravel));
-       gpu.draw(ladderSurface,capped*ratio,gpuWeight);
-       lastGpuLadderKey=gpuLadderKey;lastGpuWeight=gpuWeight;
+    if(useGpu&&activeGpu&&ladderSurface&&ladderContext){
+     const right=width-PAD,fontStr=`13px ${font}`;
+     const useShaderHide=targetLabelBounds.length<=8;
+     const staticKey=useShaderHide
+      ?`${anchor}|${spacing}|${w}|${h}|${ratio}|${font}|${colors.muted}|${formatKey}`
+      :`${anchor}|${spacing}|${w}|${h}|${ratio}|${font}|${colors.muted}|${formatKey}|${targetBoundsVersion}|${Math.round(((display-anchor)/spacing)*ALTIMETER_TICK_PX*ratio*4)}`;
+     const deltaYDev=hasBaked?((display-bakedDisplay)/spacing)*ALTIMETER_TICK_PX*ratio:Infinity;
+     const maxDriftDev=hasBaked?Math.max(0,bakedMarginDev-Math.ceil(motionBlurMaxLength*ratio)):-1;
+     const reuse=hasBaked&&staticKey===bakedStaticKey&&useShaderHide&&Math.abs(deltaYDev)<=maxDriftDev;
+     if(!reuse){
+      const maxTexH=Math.min(activeGpu.maxTextureSize,4096);
+      const maxMarginDev=Math.max(0,Math.floor((maxTexH-h)/2));
+      const wantedMarginDev=useShaderHide?Math.ceil((Math.min(height,1024)+motionBlurMaxLength)*ratio):0;
+      const marginDev=Math.min(wantedMarginDev,maxMarginDev);
+      const marginCss=marginDev/ratio,texH=h+2*marginDev,center=height/2;
+      const bakeReach=((center+marginCss)/ALTIMETER_TICK_PX+1)*spacing;
+      const prices=ladderPrices(anchor,spacing,display-bakeReach,display+bakeReach);
+      setCanvasFont(context,fontStr);
+      let widest=0;
+      const texts=new Array<string>(prices.length);
+      for(let i=0;i<prices.length;i++){const text=labelFor(prices[i]!);texts[i]=text;widest=Math.max(widest,labelWidthFor(text));}
+      // Size the GPU strip tightly around ONLY the ladder labels; both left & right 8px ticks draw cheaply on the 2D canvas.
+      const stripRight=Math.min(width,Math.ceil(right-14+2));
+      const stripLeft=Math.max(0,Math.floor(right-14-Math.ceil(widest)-2));
+      const stripCssW=Math.max(1,stripRight-stripLeft),stripW=Math.max(1,Math.round(stripCssW*ratio));
+      const trailEndForBake=Math.max(PAD+40,right-Math.max(100,Math.ceil(widest)+22));
+      if(ladderSurface.width!==stripW)ladderSurface.width=stripW;
+      if(ladderSurface.height!==texH)ladderSurface.height=texH;
+      ladderContext.setTransform(1,0,0,1,0,0);
+      ladderContext.clearRect(0,0,stripW,texH);
+      ladderContext.setTransform(ratio,0,0,ratio,-stripLeft*ratio,marginDev);
+      setCanvasFont(ladderContext,fontStr);
+      ladderContext.textAlign='right';ladderContext.textBaseline='middle';
+      ladderContext.globalAlpha=.75;ladderContext.fillStyle=colors.muted;
+      const bakeHide=useShaderHide?undefined:targetLabelBounds;
+      for(let i=0;i<prices.length;i++){
+       const y=center-((prices[i]!-display)/spacing)*ALTIMETER_TICK_PX;
+       if(!bakeHide?.some(([top,bottom])=>y+7>top-2&&y-7<bottom+2))ladderContext.fillText(texts[i]!,right-14,y);
       }
-     }else if(layeredLast){
-      ladderContext.clearRect(0,0,width,height);gpu.draw(ladderSurface,0,0);lastGpuLadderKey='';lastGpuWeight=0;
+      ladderContext.globalAlpha=1;
+      hasBaked=true;bakedDisplay=display;bakedMarginDev=marginDev;
+      bakedStripLeft=stripLeft;bakedStripCssW=stripCssW;bakedTrailEnd=trailEndForBake;bakedStaticKey=staticKey;
      }
-     layeredLast=!!layered;
+     const leftCss=`${bakedStripLeft}px`,widthCss=`${bakedStripCssW}px`,heightCss=`${height}px`;
+     if(lastGpuLeftCss!==leftCss){gpuSurface!.style.left=leftCss;lastGpuLeftCss=leftCss;}
+     if(lastGpuWidthCss!==widthCss){gpuSurface!.style.width=widthCss;lastGpuWidthCss=widthCss;}
+     if(lastGpuHeightCss!==heightCss){gpuSurface!.style.height=heightCss;lastGpuHeightCss=heightCss;}
+     trailEnd=drawAltimeter(context,{width,height,now,phase:reducedMotion?0:gridPhase(now),ticks,display,anchor,spacing,font,targetLabelBounds,ladderTravel,skipLadder:true,ticksOnly:true,cachedTrailEnd:bakedTrailEnd,breakEvenPrice:position?.breakEvenPrice,colors:frameColors,label:labelFor,labelWidth:labelWidthFor});
+     const capped=Math.max(-motionBlurMaxLength,Math.min(motionBlurMaxLength,ladderTravel));
+     const currentDeltaYDev=reuse?deltaYDev:0;
+     if(!reuse||!layeredLast||currentDeltaYDev!==lastGpuDeltaY||capped!==lastGpuTravel||travelWeight!==lastGpuWeight||targetBoundsVersion!==lastGpuBoundsVersion){
+      const tickPitch=ALTIMETER_TICK_PX*ratio;
+      const rawOrigin=(height/2-((anchor-display)/spacing)*ALTIMETER_TICK_PX)*ratio;
+      const tickOriginY=((rawOrigin%tickPitch)+tickPitch)%tickPitch;
+      if(useShaderHide&&targetLabelBounds.length>0){
+       if(gpuHideBandsVersion!==targetBoundsVersion||gpuHideBandsRatio!==ratio){
+        gpuHideBands=targetLabelBounds.map(([top,bottom])=>[(top-9)*ratio,(bottom+9)*ratio] as const);
+        gpuHideBandsVersion=targetBoundsVersion;gpuHideBandsRatio=ratio;
+       }
+      }else{
+       gpuHideBands=undefined;
+      }
+      activeGpu.draw(ladderSurface,capped*ratio,travelWeight,!reuse,{
+       viewHeight:h,
+       offsetY:bakedMarginDev-currentDeltaYDev,
+       tickPitch,
+       tickOriginY,
+       halfGlyph:11*ratio,
+       labelMaxU:1.1,
+       hideBands:gpuHideBands,
+      });
+      lastGpuDeltaY=currentDeltaYDev;lastGpuTravel=capped;lastGpuWeight=travelWeight;lastGpuBoundsVersion=targetBoundsVersion;
+     }
+     layeredLast=true;
+    }else{
+     trailEnd=drawAltimeter(context,{width,height,now,phase:reducedMotion?0:gridPhase(now),ticks,display,anchor,spacing,font,targetLabelBounds,ladderTravel:activeGpu?0:ladderTravel,breakEvenPrice:position?.breakEvenPrice,colors:frameColors,label:labelFor,labelWidth:labelWidthFor});
+     if(layeredLast&&gpu){
+      gpu.clear();layeredLast=false;lastGpuDeltaY=NaN;lastGpuWeight=0;lastGpuTravel=0;
+     }
     }
    }
    if(pill.current&&trailEnd!==undefined){
-    const left=`${trailEnd}px`;if(pill.current.style.left!==left)pill.current.style.left=left;
+    const left=`${trailEnd}px`;if(lastPillLeft!==left){pill.current.style.left=left;lastPillLeft=left;}
     if(shouldBurst&&hit&&effects.current){
      lastBurst=now;cancelBurst.current?.();
      const origin=pillMeasure&&pillMeasure.width>0&&pillMeasure.height>0?{width:pillMeasure.width,height:pillMeasure.height,x:trailEnd+pillMeasure.width/2,y:pillMeasure.top+pillMeasure.height/2}:undefined;
@@ -347,21 +460,21 @@ export function AltimeterChart({summary,paused=false,price,feed=bitcoinPrice,hei
  },[height,controlled,controlled?undefined:feed]);
  return <figure {...props} style={{margin:0,inlineSize:'100%',minInlineSize:0,...style}}>
   <figcaption style={{marginBlockEnd:tokens.space.sm}}>{summary}</figcaption>
-  <div ref={box} style={{position:'relative',height,overflow:'hidden',borderRadius:tokens.radius.xl,background:colors.background,fontFamily:monoFont}}>
+  <div ref={box} style={{position:'relative',height,overflow:'hidden',borderRadius:tokens.radius.xl,background:colors.background,fontFamily:monoFont,contain:'layout style paint'}}>
    {/* The ladder, smeared on the GPU while it moves; the chart's own canvas (grid and trail) draws over it. */}
-   <canvas ref={gpuCanvas} aria-hidden data-hig-altimeter-ladder-gpu style={{position:'absolute',inset:0,width:'100%',height:'100%'}}/>
+   <canvas ref={gpuCanvas} aria-hidden data-hig-altimeter-ladder-gpu style={{position:'absolute',top:0,left:0,width:0,height:0,pointerEvents:'none'}}/>
    <canvas ref={canvas} aria-hidden style={{position:'absolute',inset:0,width:'100%',height:'100%'}}/>
    <div aria-hidden style={{position:'absolute',inset:0,pointerEvents:'none'}}>
-    {levels.map(level=><React.Fragment key={level.id}>
-     <div ref={node=>{if(node)targetRows.current.set(level.id,node);else targetRows.current.delete(level.id);}} data-hig-altimeter-target={level.id} style={{position:'absolute',top:0,left:0,right:0,visibility:'hidden',borderTop:'2px dotted currentColor',color:level.color??colors.action}}/>
-     {level.label&&<span ref={node=>{if(node)targetLabels.current.set(level.id,node);else targetLabels.current.delete(level.id);}} data-hig-altimeter-target-label={level.id} dir='ltr' title={`${level.label} ${targetFormat.format(level.price)}`} style={{position:'absolute',right:EDGE,top:0,visibility:'hidden',transform:'translateY(0px)',maxWidth:`calc(100% - ${EDGE*2}px)`,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap',textAlign:'right',color:level.color??colors.action,fontSize:13,fontWeight:600,lineHeight:'18px',fontVariantNumeric:'tabular-nums',WebkitTextStroke:`2px ${colors.background}`,paintOrder:'stroke fill'}}><bdi style={{textTransform:'capitalize'}}>{level.label}</bdi>{' '}<bdi>{targetFormat.format(level.price)}</bdi></span>}
+    {formattedLevels.map(({level,formatted})=><React.Fragment key={level.id}>
+     <div ref={rowRefFor(level.id)} data-hig-altimeter-target={level.id} style={{position:'absolute',top:0,left:0,right:0,visibility:'hidden',borderTop:'2px dotted currentColor',color:level.color??colors.action}}/>
+     {level.label&&<span ref={labelRefFor(level.id)} data-hig-altimeter-target-label={level.id} dir='ltr' title={`${level.label} ${formatted}`} style={{position:'absolute',right:EDGE,top:0,visibility:'hidden',transform:'translateY(0px)',maxWidth:`calc(100% - ${EDGE*2}px)`,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap',textAlign:'right',color:level.color??colors.action,fontSize:13,fontWeight:600,lineHeight:'18px',fontVariantNumeric:'tabular-nums',WebkitTextStroke:`2px ${colors.background}`,paintOrder:'stroke fill'}}><bdi style={{textTransform:'capitalize'}}>{level.label}</bdi>{' '}<bdi>{formatted}</bdi></span>}
     </React.Fragment>)}
    </div>
    {reading==null
     ?<p role='status' style={{position:'absolute',inset:0,margin:0,display:'grid',placeItems:'center',color:colors.muted,fontFamily:'var(--hig-font-sans, inherit)'}}>{stale?(messages.stale??en.stale):(messages.loadingChart??en.loadingChart)}</p>
-    :<span ref={pill} data-hig-altimeter-price style={{position:'absolute',right:EDGE,top:height/2-18,height:36,minWidth:110,boxSizing:'border-box',display:'flex',alignItems:'center',justifyContent:'center',paddingInline:10,border:`1px solid ${capsuleColor}`,borderRadius:tokens.radius.pill,background:colors.background,color:capsuleColor,fontSize:16,fontWeight:600,lineHeight:1,fontVariantNumeric:'tabular-nums',whiteSpace:'nowrap'}}>{pillValue!=null&&Number.isFinite(pillValue)?<NumberFlow value={pillValue} options={pillOptions} motionBlur={motionBlur}/>:'—'}</span>}
+    :<span ref={pill} data-hig-altimeter-price style={{position:'absolute',right:EDGE,top:height/2-18,height:36,minWidth:110,boxSizing:'border-box',display:'flex',alignItems:'center',justifyContent:'center',paddingInline:10,border:`1px solid ${capsuleColor}`,borderRadius:tokens.radius.pill,background:colors.background,color:capsuleColor,fontSize:16,fontWeight:600,lineHeight:1,fontVariantNumeric:'tabular-nums',whiteSpace:'nowrap',contain:'layout style'}}>{pillValue!=null&&Number.isFinite(pillValue)?<NumberFlow value={pillValue} options={pillOptions} motionBlur={motionBlur}/>:'—'}</span>}
    <div ref={effects} aria-hidden style={{position:'absolute',inset:0,pointerEvents:'none'}}/>
   </div>
-  {levels.length>0&&<ul className='hig-sr-only'>{levels.map(level=><li key={level.id}>{level.label?`${level.label}: `:''}{targetFormat.format(level.price)}</li>)}</ul>}
+  {formattedLevels.length>0&&<ul className='hig-sr-only'>{formattedLevels.map(({level,formatted})=><li key={level.id}>{level.label?`${level.label}: `:''}{formatted}</li>)}</ul>}
  </figure>;
 }

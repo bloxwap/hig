@@ -771,7 +771,8 @@ impl HigFeedEngine {
     pub fn shutdown(&self) {
         let _ = self.cmd_tx.send(FeedCommand::Shutdown);
         if let Some(rt) = self.runtime.lock().take() {
-            rt.shutdown_timeout(std::time::Duration::from_millis(500));
+            // Avoid blocking the caller thread (e.g. UI/JS thread) for 500ms waiting on WS teardown.
+            rt.shutdown_background();
         }
     }
 }
@@ -784,7 +785,7 @@ impl Drop for HigFeedEngine {
 
 struct FeedConnection {
     ws: Arc<WebSocketTransport>,
-    subs: SubscriptionClient,
+    subs: Arc<SubscriptionClient>,
     mids_subs: HashMap<String, Arc<Subscription>>,
     bbo_subs: HashMap<String, Arc<Subscription>>,
     l2_subs: HashMap<String, Arc<Subscription>>,
@@ -807,12 +808,19 @@ impl FeedConnection {
             .filter(|k| !desired.contains(*k))
             .cloned()
             .collect();
-        for key in to_remove {
-            if let Some(sub) = self.mids_subs.remove(&key) {
-                let _ = sub.unsubscribe().await;
+        if !to_remove.is_empty() {
+            let mut unsubs = tokio::task::JoinSet::new();
+            for key in to_remove {
+                if let Some(sub) = self.mids_subs.remove(&key) {
+                    unsubs.spawn(async move {
+                        let _ = sub.unsubscribe().await;
+                    });
+                }
             }
+            while unsubs.join_next().await.is_some() {}
         }
 
+        let mut pending = tokio::task::JoinSet::new();
         for key in desired {
             if self.mids_subs.contains_key(&key) {
                 continue;
@@ -823,17 +831,22 @@ impl FeedConnection {
                 AllMidsParams::with_dex(key.clone())
             };
             let mids_shared = Arc::clone(shared);
-            if let Ok(sub) = self
-                .subs
-                .all_mids(
-                    params,
-                    move |ev| {
-                        mids_shared.ingest_all_mids(&ev, now_epoch_ms());
-                    },
-                    SubscribeOptions::default(),
-                )
-                .await
-            {
+            let subs = Arc::clone(&self.subs);
+            pending.spawn(async move {
+                let res = subs
+                    .all_mids(
+                        params,
+                        move |ev| {
+                            mids_shared.ingest_all_mids(&ev, now_epoch_ms());
+                        },
+                        SubscribeOptions::default(),
+                    )
+                    .await;
+                (key, res)
+            });
+        }
+        while let Some(joined) = pending.join_next().await {
+            if let Ok((key, Ok(sub))) = joined {
                 self.mids_subs.insert(key, sub);
             }
         }
@@ -881,81 +894,109 @@ impl FeedConnection {
             .filter(|k| !desired_bbo.contains(*k))
             .cloned()
             .collect();
-        for coin in bbo_remove {
-            if let Some(sub) = self.bbo_subs.remove(&coin) {
-                let _ = sub.unsubscribe().await;
-            }
-        }
-
-        for coin in desired_bbo {
-            if self.bbo_subs.contains_key(&coin) {
-                continue;
-            }
-            let bbo_shared = Arc::clone(shared);
-            if let Ok(sub) = self
-                .subs
-                .bbo(
-                    BboParams::new(coin.clone()),
-                    move |ev| {
-                        bbo_shared.ingest_bbo(&ev, now_epoch_ms());
-                    },
-                    SubscribeOptions::default(),
-                )
-                .await
-            {
-                self.bbo_subs.insert(coin, sub);
-            }
-        }
-
-        let to_remove: Vec<String> = self
+        let l2_remove: Vec<String> = self
             .l2_subs
             .keys()
             .filter(|k| !desired_l2.contains(*k))
             .cloned()
             .collect();
-        for coin in to_remove {
-            if let Some(sub) = self.l2_subs.remove(&coin) {
-                let _ = sub.unsubscribe().await;
+        if !bbo_remove.is_empty() || !l2_remove.is_empty() {
+            let mut unsubs = tokio::task::JoinSet::new();
+            for coin in bbo_remove {
+                if let Some(sub) = self.bbo_subs.remove(&coin) {
+                    unsubs.spawn(async move {
+                        let _ = sub.unsubscribe().await;
+                    });
+                }
             }
+            for coin in l2_remove {
+                if let Some(sub) = self.l2_subs.remove(&coin) {
+                    unsubs.spawn(async move {
+                        let _ = sub.unsubscribe().await;
+                    });
+                }
+            }
+            while unsubs.join_next().await.is_some() {}
         }
 
+        let mut pending_bbo = tokio::task::JoinSet::new();
+        for coin in desired_bbo {
+            if self.bbo_subs.contains_key(&coin) {
+                continue;
+            }
+            let bbo_shared = Arc::clone(shared);
+            let subs = Arc::clone(&self.subs);
+            pending_bbo.spawn(async move {
+                let res = subs
+                    .bbo(
+                        BboParams::new(coin.clone()),
+                        move |ev| {
+                            bbo_shared.ingest_bbo(&ev, now_epoch_ms());
+                        },
+                        SubscribeOptions::default(),
+                    )
+                    .await;
+                (coin, res)
+            });
+        }
+
+        let mut pending_l2 = tokio::task::JoinSet::new();
         for coin in desired_l2 {
             if self.l2_subs.contains_key(&coin) {
                 continue;
             }
             let l2_shared = Arc::clone(shared);
-            let params = L2BookParams {
-                coin: coin.clone(),
-                n_sig_figs: None,
-                mantissa: None,
-                fast: Some(true),
-            };
-            if let Ok(sub) = self
-                .subs
-                .l2_book(
-                    params,
-                    move |ev| {
-                        l2_shared.ingest_l2_book(&ev, now_epoch_ms());
-                    },
-                    SubscribeOptions::default(),
-                )
-                .await
-            {
+            let subs = Arc::clone(&self.subs);
+            pending_l2.spawn(async move {
+                let params = L2BookParams {
+                    coin: coin.clone(),
+                    n_sig_figs: None,
+                    mantissa: None,
+                    fast: Some(true),
+                };
+                let res = subs
+                    .l2_book(
+                        params,
+                        move |ev| {
+                            l2_shared.ingest_l2_book(&ev, now_epoch_ms());
+                        },
+                        SubscribeOptions::default(),
+                    )
+                    .await;
+                (coin, res)
+            });
+        }
+
+        while let Some(joined) = pending_bbo.join_next().await {
+            if let Ok((coin, Ok(sub))) = joined {
+                self.bbo_subs.insert(coin, sub);
+            }
+        }
+        while let Some(joined) = pending_l2.join_next().await {
+            if let Ok((coin, Ok(sub))) = joined {
                 self.l2_subs.insert(coin, sub);
             }
         }
     }
 
     async fn close(self, shared: &Arc<HigFeedShared>) {
+        let mut unsubs = tokio::task::JoinSet::new();
         for (_, sub) in self.bbo_subs {
-            let _ = sub.unsubscribe().await;
+            unsubs.spawn(async move {
+                let _ = sub.unsubscribe().await;
+            });
         }
         for (_, sub) in self.l2_subs {
-            let _ = sub.unsubscribe().await;
+            unsubs.spawn(async move {
+                let _ = sub.unsubscribe().await;
+            });
         }
         for (_, sub) in self.mids_subs {
-            let _ = sub.unsubscribe().await;
+            unsubs.spawn(async move {
+                let _ = sub.unsubscribe().await;
+            });
         }
+        while unsubs.join_next().await.is_some() {}
         self.ws.close().await;
         self.state_task.abort();
         shared
@@ -1003,7 +1044,9 @@ async fn connect_and_subscribe(
         return None;
     }
 
-    let subs = SubscriptionClient::new(Arc::clone(&ws) as Arc<dyn SubscriptionTransport>);
+    let subs = Arc::new(SubscriptionClient::new(
+        Arc::clone(&ws) as Arc<dyn SubscriptionTransport>
+    ));
     let mut conn = FeedConnection {
         ws,
         subs,

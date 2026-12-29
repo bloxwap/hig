@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.17.3
+
+- Improve web `AltimeterChart` rendering performance:
+  - Replace full-canvas WebGL2 ladder blur uploads with a narrow translating WebGL2 strip and lazy WebGL2 context initialization, drawing only edge tick marks on the main 2D canvas when the GPU strip renders the ladder labels.
+  - Cache resolved canvas `font` assignments per context and avoid per-frame allocations in `Intl.NumberFormat` option keys and `chart-renderer` trail drawing.
+- Improve web `NumberFlow` update performance:
+  - Add a tabular-numeral fast path with cached glyph metrics (invalidated on `className` changes), compositor-driven digit spins, `KeyframeEffect` template reuse (`setKeyframes`), and in-place DOM node reuse.
+  - Replace quadratic token-diff lookups in `createAnimatedNumberTransitions` with linear-time anchor indexing.
+- Window native `LiveStreamChatBlock` `FlatList` rendering (`initialNumToRender={16}`, `windowSize={7}`, `maxToRenderPerBatch={10}`) so opening a full chat history does not synchronously mount all rows.
+- Speed up Rust `hig-feed` lifecycle and subscription syncing by running `allMids`, `bbo`, and `l2Book` subscribes/unsubscribes concurrently via `tokio::task::JoinSet` and making `HigFeedEngine::shutdown` non-blocking (`shutdown_background`).
+- Widen `@bloxwap/sfx` (`^0.7.0 || ^0.8.0`) and `@bloxwap/haptic` (`^0.5.0 || ^0.6.0`) peer ranges and mark `@bloxwap/chart` as an optional peer in `peerDependenciesMeta`.
+
 ## 0.17.2
 
 - Harden math, parser, model, and viewport boundaries discovered via fuzzing across `@bloxwap/hig` contracts, chart, React/React Native models, Rust `hig-scene`/`hig-gpu`, Tape CLI/Studio, build/docs scripts, and the docs search worker, with deterministic regression tests:

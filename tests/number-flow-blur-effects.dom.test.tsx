@@ -99,3 +99,48 @@ it('keeps the frames of the last 128 turns of a curve, and works out an older on
  expect(again).not.toBe(first);
  expect(again).toEqual(first);
 });
+
+it('reuses running spin and blur animations in place on rapid interrupts when KeyframeEffect.setKeyframes is available',()=>{
+ const setKeyframes=vi.fn();
+ class LiveEffect extends FakeEffect {
+  setKeyframes(kf:PropertyIndexedKeyframes){this.keyframes=kf;setKeyframes(kf);}
+ }
+ class LiveAnimation {
+  private _start:number|null=null;
+  currentTime:number|null=null;onfinish:(()=>void)|null=null;playState='running';
+  play=vi.fn();cancel=vi.fn();
+  constructor(public effect:FakeEffect,public timeline:unknown){played.push(this as unknown as FakeAnimation);}
+  get startTime(){return this._start;}
+  set startTime(v:number|null){this._start=v;}
+ }
+ vi.stubGlobal('KeyframeEffect',LiveEffect);
+ vi.stubGlobal('Animation',LiveAnimation);
+ const view=render(<NumberFlow value={1}/>);
+ // First turn: 1 -> 5 (delta +4) creates 1 spin Animation + 1 blur Animation.
+ view.rerender(<NumberFlow value={5}/>);
+ const liveSpins=()=>played.filter(a=>!('textShadow' in a.effect.keyframes));
+ const liveBlurs=()=>played.filter(a=>'textShadow' in a.effect.keyframes);
+ expect(liveSpins()).toHaveLength(1);
+ expect(liveBlurs()).toHaveLength(1);
+ const spinAnim=liveSpins()[0]!,blurAnim=liveBlurs()[0]!;
+ spinAnim.currentTime=150;blurAnim.currentTime=100;
+ // Interrupt with the SAME delta (+4: 5 -> 9): reuses spin via setKeyframes and restarts blur via currentTime=0 with zero new Animations!
+ view.rerender(<NumberFlow value={9}/>);
+ expect(liveSpins()).toHaveLength(1);
+ expect(liveBlurs()).toHaveLength(1);
+ expect(setKeyframes).toHaveBeenCalledTimes(1);
+ expect(spinAnim.currentTime).toBe(0);
+ expect(blurAnim.currentTime).toBe(0);
+ // Interrupt with a DIFFERENT delta (-6: 9 -> 3): reuses spin via setKeyframes and swaps blur.effect in place!
+ spinAnim.currentTime=120;blurAnim.currentTime=80;
+ const prevBlurEffect=blurAnim.effect;
+ view.rerender(<NumberFlow value={3}/>);
+ expect(liveSpins()).toHaveLength(1);
+ expect(liveBlurs()).toHaveLength(1);
+ expect(blurAnim.effect).not.toBe(prevBlurEffect);
+ expect(blurAnim.currentTime).toBe(0);
+ // Interrupt with a slow linear turn (travel < threshold -> blurF=null, new timing -> template KeyframeEffect): cancels active blur cleanly.
+ spinAnim.currentTime=50;
+ view.rerender(<NumberFlow value={4} spinTiming={{duration:500,easing:'linear'}}/>);
+ expect(blurAnim.cancel).toHaveBeenCalled();
+});

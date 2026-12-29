@@ -1,6 +1,6 @@
 {
   "name": "@bloxwap/hig",
-  "version": "0.17.2",
+  "version": "0.17.3",
   "description": "Bloxwap Human Interface Guidelines: tokens, contracts, React and React Native components, chart adapter, feedback and fonts in one package.",
   "type": "module",
   "license": "MIT",
@@ -938,8 +938,8 @@
   ],
   "peerDependencies": {
     "react": "^19.1.0",
-    "@bloxwap/sfx": "^0.2.0 || ^0.3.0",
-    "@bloxwap/haptic": "^0.2.0 || ^0.3.0 || ^0.4.0",
+    "@bloxwap/sfx": "^0.2.0 || ^0.3.0 || ^0.7.0 || ^0.8.0",
+    "@bloxwap/haptic": "^0.2.0 || ^0.3.0 || ^0.4.0 || ^0.5.0 || ^0.6.0",
     "expo-audio": "~1.1.1 || ~55.0.18 || ~58.0.10",
     "expo-haptics": "~15.0.7 || ~55.0.18 || ~58.0.7",
     "react-dom": "^19.1.0",
@@ -991,6 +991,9 @@
       "optional": true
     },
     "sonner": {
+      "optional": true
+    },
+    "@bloxwap/chart": {
       "optional": true
     },
     "react-native": {

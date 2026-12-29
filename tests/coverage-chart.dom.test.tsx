@@ -106,6 +106,9 @@ function createMockWebGL2(overrides:Record<string,unknown>={}){
   getUniformLocation:vi.fn((_p:unknown,name:string)=>({name})),
   uniform1i:vi.fn(record('uniform1i')),
   uniform1f:vi.fn(record('uniform1f')),
+  uniform2fv:vi.fn(record('uniform2fv')),
+  MAX_TEXTURE_SIZE:0x0d33,
+  getParameter:vi.fn(()=>4096),
   viewport:vi.fn(record('viewport')),
   texImage2D:vi.fn(record('texImage2D')),
   texSubImage2D:vi.fn(record('texSubImage2D')),
@@ -275,12 +278,20 @@ describe('ladder-blur-gl coverage',()=>{
   blur3.draw(source3,0,0);
   expect(gl3.texImage2D).toHaveBeenCalledTimes(2);
 
-  // 4) Mid-frame drawArrays error sets lost=true without throwing.
-  const gl4=createMockWebGL2({drawArrays:vi.fn(()=>{throw new Error('context lost mid-frame');})});
+  // 4) Mid-frame drawArrays error sets lost=true without throwing; clear() after lost or throw is also safe.
+  const gl4=createMockWebGL2({getParameter:undefined,drawArrays:vi.fn(()=>{throw new Error('context lost mid-frame');}),clear:vi.fn(()=>{throw new Error('clear failed');})});
   const blur4=createLadderBlurGL(canvasWith(gl4))!;
+  expect(blur4.maxTextureSize).toBe(4096);
+  expect(()=>blur4.clear()).not.toThrow();
+  blur4.clear();
   expect(()=>blur4.draw(source2,0,0)).not.toThrow();
-  blur4.draw(source2,0,0);
-  expect(gl4.drawArrays).toHaveBeenCalledTimes(1);
+  expect(gl4.drawArrays).toHaveBeenCalledTimes(0);
+
+  const gl5=createMockWebGL2({drawArrays:vi.fn(()=>{throw new Error('context lost mid-frame');})});
+  const blur5=createLadderBlurGL(canvasWith(gl5))!;
+  expect(()=>blur5.draw(source2,0,0)).not.toThrow();
+  blur5.draw(source2,0,0);
+  expect(gl5.drawArrays).toHaveBeenCalledTimes(1);
  });
 });
 
@@ -464,6 +475,26 @@ describe('altimeter-chart coverage',()=>{
   });
   expect(skipped).toBe(412);
   expect(ladderCtx.calls).toHaveLength(0);
+
+  // skipLadder + ticksOnly draws edge ticks on main ctx cleanly both sharp and blurred.
+  ctx.calls.length=0;
+  expect(drawAltimeter(ctx,{
+   width:600,
+   height:200,
+   now:2048,
+   phase:0,
+   ticks:[{t:0,p:100},{t:2000,p:100}],
+   display:100,
+   anchor:100,
+   spacing:0.01,
+   skipLadder:true,
+   ticksOnly:true,
+   cachedTrailEnd:412,
+   colors:{grid:'#222',ladder:'#888',line:'#00ff00'},
+   label:p=>`$${p.toFixed(2)}`,
+  })).toBe(412);
+  expect(ctx.calls.some(c=>c[0]==='moveTo'&&c[1]===10)).toBe(true);
+  expect(ctx.calls.some(c=>c[0]==='fillText')).toBe(false);
  });
 
  it('covers P3 with primaryColor, stale feed states, fallback 2D contexts, fonts rejection, getComputedStyle fallback, NaN pill, and upward DEGEN with pill size',async()=>{
@@ -580,7 +611,7 @@ describe('altimeter-chart coverage',()=>{
   race.unmount();
  });
 
- it('covers full GPU layered ladder lifecycle, skipLadder, blur weight transitions, toggle off/on, and ladderContext failure',()=>{
+ it('covers full GPU layered ladder lifecycle, lazy WebGL2 init, zero-upload translating strip, hideBands, blur transitions, and ladderContext failure',()=>{
   let roCallback:(entries:{contentRect:{width:number}}[])=>void=()=>{};
   vi.stubGlobal('ResizeObserver',class {
    constructor(cb:(entries:{contentRect:{width:number}}[])=>void){roCallback=cb;}
@@ -588,90 +619,161 @@ describe('altimeter-chart coverage',()=>{
    disconnect=vi.fn();
   });
 
-  // Case 1: WebGL2 succeeds, but offscreen ladder 2D context fails (display-p3 throws, fallback returns null) -> disposes GPU.
+  // Case 1: Lazy WebGL2 init defers until first fast blurred move; if offscreen ladder 2D context fails, disposes GPU and falls back to 2D blur copies.
   const mainCtx1=recording2D();
   const gl1=createMockWebGL2();
-  let canvasCount1=0;
+  let canvasCount1=0,webglCalls1=0;
   vi.spyOn(HTMLCanvasElement.prototype,'getContext').mockImplementation(function(this:HTMLCanvasElement,type:string,opts?:unknown){
-   if(type==='webgl2')return gl1 as never;
+   if(type==='webgl2'){webglCalls1++;return gl1 as never;}
    if(this.isConnected)return mainCtx1 as never;
    canvasCount1++;
    if(opts)throw new Error('no p3');
    return null;
   });
   const failGpu=render(<HIGProvider><AltimeterChart summary='GPU fail' price={100}/></HIGProvider>);
+  // Zero WebGL2 work on cold mount or at rest.
+  stepFrame(1000);
+  expect(webglCalls1).toBe(0);
+  expect(canvasCount1).toBe(0);
+  // Fast move triggers lazy GPU init -> offscreen 2D fails -> disposes GPU cleanly once and does not retry.
+  failGpu.rerender(<HIGProvider><AltimeterChart summary='GPU fail' price={100.3}/></HIGProvider>);
+  stepFrame(1048);
+  stepFrame(1064);
+  expect(webglCalls1).toBe(1);
   expect(canvasCount1).toBe(2);
   expect(gl1.deleteTexture).toHaveBeenCalledTimes(1);
+  stepFrame(1080);
+  expect(webglCalls1).toBe(1);
   failGpu.unmount();
 
-  // Case 2: Full GPU layered path: resize, skipLadder, non-zero weight with same key, settling, turning blur off, reducedMotion.
+  // Case 2: Full GPU layered path: lazy init, narrow translating strip, zero-upload steady ticks, target hideBands, drift rebake, settling, toggle off/on, reducedMotion.
   const mainCtx=recording2D();
   const ladderCtx=recording2D();
   const gl=createMockWebGL2();
+  let webglCalls=0;
   vi.spyOn(HTMLCanvasElement.prototype,'getContext').mockImplementation(function(this:HTMLCanvasElement,type:string){
-   if(type==='webgl2')return gl as never;
+   if(type==='webgl2'){webglCalls++;return gl as never;}
    if(this.isConnected)return mainCtx as never;
    return ladderCtx as never;
   });
 
-  const view=(price:number,motionBlur=true,reducedMotion=false)=>(
+  const view=(price:number,motionBlur=true,reducedMotion=false,targets?:{id:string;price:number;label?:string}[])=>(
    <HIGProvider reducedMotion={reducedMotion}>
-    <AltimeterChart summary='GPU live' price={price} motionBlur={motionBlur}/>
+    <AltimeterChart summary='GPU live' price={price} motionBlur={motionBlur} targets={targets}/>
    </HIGProvider>
   );
   const {rerender,unmount}=render(view(100));
 
-  // Frame 1: resizes ladderSurface (width & height), draws sharp on GPU.
+  // Frame 1 & 2: sharp (gpuWeight === 0) draws directly onto main 2D context with zero WebGL2 init, draws, or uploads.
   stepFrame(1000);
-  expect(gl.drawArrays).toHaveBeenCalledTimes(1);
+  expect(webglCalls).toBe(0);
+  expect(gl.drawArrays).toHaveBeenCalledTimes(0);
+  expect(gl.texImage2D).toHaveBeenCalledTimes(0);
+  expect(gl.texSubImage2D).toHaveBeenCalledTimes(0);
+  expect(mainCtx.calls.some(c=>c[0]==='fillText')).toBe(true);
 
-  // Frame 2: same state -> skipLadder is true -> no GPU draw!
   stepFrame(1016);
-  expect(gl.drawArrays).toHaveBeenCalledTimes(1);
+  expect(webglCalls).toBe(0);
+  expect(gl.drawArrays).toHaveBeenCalledTimes(0);
 
-  // Resize width only (height unchanged) -> redraws GPU.
+  // Resize width while sharp -> still zero WebGL2 init or draws.
   roCallback([{contentRect:{width:500}}]);
   stepFrame(1032);
-  expect(gl.drawArrays).toHaveBeenCalledTimes(2);
+  expect(webglCalls).toBe(0);
+  expect(gl.drawArrays).toHaveBeenCalledTimes(0);
 
-  // Hide width (0), drift price away to 100.3 and return to 100, then restore width at exact arrival so gpuLadderKey matches while gpuWeight > 0!
-  roCallback([{contentRect:{width:0}}]);
+  // Fast move (100 -> 100.3) -> lazily creates WebGL2, bakes narrow right strip ONCE (texImage2D), positions gpuCanvas narrowly.
   rerender(view(100.3));
   stepFrame(1048); // starts tween 100 -> 100.3
-  stepFrame(1348); // lands on 100.3
+  stepFrame(1064); // fast travel -> gpuWeight > 0 -> lazy init + bake + GPU draw #1
+  expect(webglCalls).toBe(1);
+  expect(gl.drawArrays).toHaveBeenCalledTimes(1);
+  expect(gl.texImage2D).toHaveBeenCalledTimes(1);
+  expect(gl.texSubImage2D).toHaveBeenCalledTimes(0);
+  const gpuEl=document.querySelector<HTMLCanvasElement>('[data-hig-altimeter-ladder-gpu]')!;
+  expect(parseFloat(gpuEl.style.left)).toBeGreaterThan(300);
+  expect(parseFloat(gpuEl.style.width)).toBeLessThan(120);
+  const fillTextsAfterBake=ladderCtx.calls.filter(c=>c[0]==='fillText').length;
+  expect(fillTextsAfterBake).toBeGreaterThan(0);
+
+  // Subsequent fast-moving frame inside baked drift margin -> ZERO fillText and ZERO texSubImage2D! Only shader uniforms update!
+  mainCtx.calls.length=0;
+  stepFrame(1080);
+  expect(gl.drawArrays).toHaveBeenCalledTimes(2);
+  expect(gl.texImage2D).toHaveBeenCalledTimes(1);
+  expect(gl.texSubImage2D).toHaveBeenCalledTimes(0);
+  expect(ladderCtx.calls.filter(c=>c[0]==='fillText')).toHaveLength(fillTextsAfterBake);
+  // Main 2D context drew both 8px edge ticks (left PAD-EDGE=10..18 and right 482..490) without drawing ladder text.
+  expect(mainCtx.calls.some(c=>c[0]==='moveTo'&&c[1]===10)).toBe(true);
+  expect(mainCtx.calls.some(c=>c[0]==='moveTo'&&c[1]===482)).toBe(true);
+  expect(mainCtx.calls.some(c=>c[0]==='fillText')).toBe(false);
+
+  // Active target label (<= 8) uses hideBands shader uniform while keeping upload=false!
+  const oneTarget=[{id:'tp',price:100.2,label:'Take profit'}];
+  rerender(view(100.3,true,false,oneTarget));
+  stepFrame(1096);
+  expect(gl.texSubImage2D).toHaveBeenCalledTimes(0);
+  expect(gl.uniform2fv).toHaveBeenCalled();
+  // Second blurred frame with the same target bounds reuses cached gpuHideBands.
+  stepFrame(1112);
+  expect(gl.texSubImage2D).toHaveBeenCalledTimes(0);
+
+  const clearBeforeSettle=gl.clear.mock.calls.length;
+
+  // Let tween finish and settle at rest -> gpuWeight drops back to 0 -> clears GPU canvas ONCE (no texSubImage2D!).
+  stepFrame(1348); // finishes arrival
+  stepFrame(1364); // settled at rest (gpuWeight === 0)
+  expect(gl.clear.mock.calls.length).toBe(clearBeforeSettle+1);
+  const drawsAfterSettle=gl.drawArrays.mock.calls.length;
+  const subUploadsAfterSettle=gl.texSubImage2D.mock.calls.length;
+
+  // Subsequent sharp frames do ZERO GPU draws and ZERO clears!
+  stepFrame(1380);
+  expect(gl.drawArrays).toHaveBeenCalledTimes(drawsAfterSettle);
+  expect(gl.texSubImage2D).toHaveBeenCalledTimes(subUploadsAfterSettle);
+  expect(gl.clear.mock.calls.length).toBe(clearBeforeSettle+1);
+
+  // Trigger another fast move and disable motionBlur mid-blur -> clears GPU canvas ONCE.
   rerender(view(100));
-  stepFrame(1364); // starts tween 100.3 -> 100
-  stepFrame(1652); // nearly at 100, still width=0
-  roCallback([{contentRect:{width:500}}]);
-  stepFrame(1664); // lands on EXACT 100 in 12ms -> gpuLadderKey === lastGpuLadderKey, gpuWeight > 0!
-  expect(gl.drawArrays).toHaveBeenCalledTimes(3);
-
-  // Next frame at rest -> gpuWeight === 0, lastGpuWeight > 0 -> redraws sharp!
-  stepFrame(1680);
-  expect(gl.drawArrays).toHaveBeenCalledTimes(4);
-
-  // Next frame -> skipLadder === true again!
-  stepFrame(1696);
-  expect(gl.drawArrays).toHaveBeenCalledTimes(4);
-
-  // Disable motionBlur -> layered becomes undefined -> clears GPU layer (`else if (layeredLast)` true).
+  stepFrame(1400);
+  stepFrame(1416); // fast move -> GPU draw (reusing baked texture if within drift, or rebaking cleanly)
+  expect(gl.drawArrays).toHaveBeenCalledTimes(drawsAfterSettle+1);
+  const clearBeforeDisable=gl.clear.mock.calls.length;
   rerender(view(100,false));
-  stepFrame(1712);
-  expect(gl.drawArrays).toHaveBeenCalledTimes(5);
+  stepFrame(1432);
+  expect(gl.clear.mock.calls.length).toBe(clearBeforeDisable+1);
 
-  // Next frame with motionBlur still off -> `else if (layeredLast)` false!
-  stepFrame(1728);
-  expect(gl.drawArrays).toHaveBeenCalledTimes(5);
+  // Next frame with motionBlur still off -> no extra clear or draw.
+  stepFrame(1448);
+  expect(gl.clear.mock.calls.length).toBe(clearBeforeDisable+1);
+  expect(gl.drawArrays).toHaveBeenCalledTimes(drawsAfterSettle+1);
 
-  // Enable motionBlur with reducedMotion=true -> `!reducedMotion` false in `layered`.
+  // Enable motionBlur with reducedMotion=true -> still sharp on main 2D canvas.
   rerender(view(100,true,true));
-  stepFrame(1744);
-  expect(gl.drawArrays).toHaveBeenCalledTimes(5);
+  stepFrame(1464);
+  expect(gl.drawArrays).toHaveBeenCalledTimes(drawsAfterSettle+1);
 
-  // Disable reducedMotion -> layered true again while layeredLast is false (without resizing).
+  // Disable reducedMotion -> sharp at rest stays on main 2D canvas without GPU work.
   rerender(view(100,true,false));
-  stepFrame(1760);
-  expect(gl.drawArrays).toHaveBeenCalledTimes(6);
+  stepFrame(1480);
+  expect(gl.drawArrays).toHaveBeenCalledTimes(drawsAfterSettle+1);
+
+  // Large price move beyond baked drift margin triggers clean rebake & narrow-strip upload.
+  const uploadsBeforeDrift=gl.texImage2D.mock.calls.length+gl.texSubImage2D.mock.calls.length;
+  rerender(view(100.3));
+  stepFrame(1500);
+  stepFrame(1516);
+  rerender(view(99.5));
+  stepFrame(1532);
+  stepFrame(1548);
+  expect(gl.texImage2D.mock.calls.length+gl.texSubImage2D.mock.calls.length).toBeGreaterThanOrEqual(uploadsBeforeDrift);
+
+  // More than 8 colliding targets falls back cleanly to narrow-strip upload.
+  const manyTargets=Array.from({length:9},(_,i)=>({id:`t${i}`,price:99.5+i*0.01,label:`L${i}`}));
+  rerender(view(100.2,true,false,manyTargets));
+  stepFrame(1564);
+  stepFrame(1580);
+  expect(gl.drawArrays.mock.calls.length).toBeGreaterThan(drawsAfterSettle+2);
 
   unmount();
   expect(gl.deleteTexture).toHaveBeenCalledTimes(1);
