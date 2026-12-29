@@ -11,6 +11,7 @@
 - Window native `LiveStreamChatBlock` `FlatList` rendering (`initialNumToRender={16}`, `windowSize={7}`, `maxToRenderPerBatch={10}`) so opening a full chat history does not synchronously mount all rows.
 - Speed up Rust `hig-feed` lifecycle and subscription syncing by running `allMids`, `bbo`, and `l2Book` subscribes/unsubscribes concurrently via `tokio::task::JoinSet` and making `HigFeedEngine::shutdown` non-blocking (`shutdown_background`).
 - Widen `@bloxwap/sfx` (`^0.7.0 || ^0.8.0`) and `@bloxwap/haptic` (`^0.5.0 || ^0.6.0`) peer ranges and mark `@bloxwap/chart` as an optional peer in `peerDependenciesMeta`.
+- Bump the `node-forge` override to `1.6.0` in `package.json` / `bun.lock`, clearing `GHSA-9qhm-wq3j-j774` and `GHSA-q5xr-2c22-5qfr`.
 
 ## 0.17.2
 
