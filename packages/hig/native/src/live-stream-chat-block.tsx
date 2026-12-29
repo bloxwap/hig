@@ -50,8 +50,8 @@ export function LiveStreamChatBlock({title,messages,emptyLabel,onClose,headingId
   <FlatList ref={list} data={messages} keyExtractor={lineKey} renderItem={renderLine} ItemSeparatorComponent={Gap}
    accessibilityLabel={title} accessibilityLiveRegion='polite' scrollEventThrottle={64}
    ListEmptyComponent={<Text style={{color:colors.muted}}>{emptyLabel}</Text>}
-   // Hosts keep a bounded history (Bloxwap: 200 lines), so every row draws on open and the end is exact.
-   initialNumToRender={Math.max(10,messages.length)}
+   // Windowed rendering so opening a 200-message chat sheet doesn't synchronously mount every row.
+   initialNumToRender={16} windowSize={7} maxToRenderPerBatch={10}
    // Any position short of the newest line shows the button, whoever moved the list there.
    onScroll={event=>{track(event);show(gap()>chatFollowSlack);}}
    onScrollBeginDrag={()=>{following.current=false;}} onScrollEndDrag={settle} onMomentumScrollEnd={settle}

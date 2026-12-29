@@ -158,6 +158,18 @@ describe('NumberFlow under load on web',()=>{
   rerender(board([1234.5,99.75],count));
   expect(commits).toBe(1);expect(log).toEqual([]);expect(formatters).not.toHaveBeenCalled();expect(document.querySelector('.hig-number-flow-window')).toBeNull();
  });
+ it('skips layout reads and getComputedStyle on steady-state tabular-nums ticks after the one-time probe',()=>{
+  const computed=vi.spyOn(window,'getComputedStyle');
+  const {rerender}=render(board([1234.56]));
+  // First visible tick probes tabular-nums once and caches fontSize once.
+  rerender(board([1234.57]));
+  log=[];computed.mockClear();
+  // Subsequent same-part ticks perform zero getBoundingClientRect reads and zero getComputedStyle calls.
+  for(let i=0;i<10;i++)rerender(board([1234.58+i*0.01]));
+  expect(log.filter(entry=>entry==='read')).toHaveLength(0);
+  expect(log.filter(entry=>entry==='write').length).toBeGreaterThan(0);
+  expect(computed).not.toHaveBeenCalled();
+ });
 });
 
 describe('a turn alone on its strip',()=>{
@@ -177,18 +189,23 @@ describe('a turn alone on its strip',()=>{
   expect((document.querySelector('.hig-number-flow-strip') as HTMLElement).style.transform).toBe('translateY(-500%)');
   act(()=>{spins()[0].onfinish?.();});expect(document.querySelector('.hig-number-flow-window')).toBeNull();
  });
- it('is swapped for its additive twin on the same clock when another turn joins it, and later turns only add',()=>{
+ it('replaces an interrupted turn with one plain compositor animation from its sampled eased position',()=>{
   const {rerender}=render(one(2));rerender(one(7));const first=spins()[0];first.startTime=1234;first.currentTime=300;
   rerender(one(9));
-  expect(first.cancel).toHaveBeenCalledTimes(1);expect(spins()).toHaveLength(2);const [twin,second]=spins();
-  expect(twin.keyframes).toEqual({transform:['translateY(500%)','translateY(0%)']});expect(twin.options.composite).toBe('add');expect(twin.startTime).toBe(1234);
-  expect(second.keyframes).toEqual({transform:['translateY(200%)','translateY(0%)']});expect(second.options.composite).toBe('add');expect(second.startTime).toBeNull();
+  expect(first.cancel).toHaveBeenCalledTimes(1);expect(spins()).toHaveLength(1);const [second]=spins();
+  // Starts at the eased position sampled from the first turn and rolls plainly to -700% with no composite:'add'.
+  expect(second.options.composite).toBeUndefined();
+  expect(second.keyframes.transform[1]).toBe('translateY(-700%)');
+  const startY=parseFloat(String(second.keyframes.transform[0]).slice('translateY('.length));
+  expect(startY).toBeLessThan(0);expect(startY).toBeGreaterThan(-500);
   expect((document.querySelector('.hig-number-flow-strip') as HTMLElement).style.transform).toBe('translateY(-700%)');
-  rerender(one(8));expect(spins()).toHaveLength(3);expect(twin.cancel).not.toHaveBeenCalled();const third=spins()[2];expect(third.options.composite).toBe('add');
-  // The reel is taken away when the last of them lands, the twin included.
-  act(()=>{twin.onfinish?.();second.onfinish?.();});expect(document.querySelector('.hig-number-flow-window')).not.toBeNull();
+  // Another interruption cancels the previous turn and launches one plain animation to -600%.
+  second.currentTime=100;
+  rerender(one(8));expect(second.cancel).toHaveBeenCalledTimes(1);expect(spins()).toHaveLength(1);
+  const [third]=spins();expect(third.options.composite).toBeUndefined();expect(third.keyframes.transform[1]).toBe('translateY(-600%)');
+  // The reel settles when the single active animation lands.
   act(()=>{third.onfinish?.();});expect(document.querySelector('.hig-number-flow-window')).toBeNull();
-  // With the reel gone the next turn is alone again.
+  // With the reel gone the next turn starts cleanly from 0%.
   rerender(one(3));expect(turns[turns.length-1].options.composite).toBeUndefined();expect(turns[turns.length-1].keyframes).toEqual({transform:['translateY(0%)','translateY(500%)']});
  });
  it('slides a part alone as a plain animation too, and adds once another slide joins it',()=>{
@@ -207,10 +224,19 @@ describe('a turn alone on its strip',()=>{
   act(()=>{for(const turn of turns)turn.onfinish?.();});const landed=turns.length;rerender(one(100000));
   expect(turns.slice(landed).filter(turn=>turn.target.dataset.higFlowKey==='digit:number:0').map(turn=>[turn.keyframes.transform[0],turn.options.composite])).toEqual([['translateX(-10px)',undefined]]);
  });
- it('joins a turn that has not started yet at the same point, so both start together',()=>{
+ it('replaces a turn that has not started yet with one plain animation from 0% to the new target',()=>{
   const {rerender}=render(one(2));rerender(one(7));const first=spins()[0];
-  rerender(one(9));const [twin]=spins();
-  expect(first.cancel).toHaveBeenCalledTimes(1);expect(twin.startTime).toBeNull();expect(twin.currentTime).toBe(0);expect(twin.options.composite).toBe('add');
+  rerender(one(9));const [next]=spins();
+  expect(first.cancel).toHaveBeenCalledTimes(1);expect(spins()).toHaveLength(1);
+  expect(next.options.composite).toBeUndefined();expect(next.keyframes).toEqual({transform:['translateY(0%)','translateY(-700%)']});
+ });
+ it('updates existing reel glyph Text nodes in place instead of replacing children on successive turns',()=>{
+  const {rerender}=render(one(1));rerender(one(5));
+  const glyph=document.querySelector<HTMLElement>('.hig-number-flow-glyph')!;
+  const textNode=glyph.firstChild;
+  expect(textNode?.nodeType).toBe(Node.TEXT_NODE);
+  rerender(one(8));
+  expect(glyph.firstChild).toBe(textNode);
  });
 });
 

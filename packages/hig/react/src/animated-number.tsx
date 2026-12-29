@@ -189,6 +189,8 @@ function FlowReadout(all:AnimatedNumberProps&{optionsKey?:string;motionKey?:stri
  // Everything the visual draws, so an affix or the stale mark changing is a change to slide for as much as a digit is.
  const affixText=`${prefix}\0${suffix}\0${props.stale?staleText:''}`,drawn=`${affixText}\0${model.reading}`,placeable=!model.animatable||numberFlowNeutral(model.reading),moving=animated&&!reducedMotion&&placeable&&model.animatable;
  const visual=useRef<HTMLSpanElement>(null),engine=useRef<NumberFlowEngine|null>(null),committed=useRef<{value:number|null|undefined;signature:string;model:typeof model;drawn:string;affixText:string;keys:readonly string[];affixes:number;places?:ReturnType<typeof numberFlowPlaces>}|null>(null),live=useRef({moving:moving&&layoutMotion,motion:flowMotion});
+ const prevClassName=useRef(className);
+ if(prevClassName.current!==className){prevClassName.current=className;engine.current?.invalidateMetrics();}
  useEffect(()=>group?.join({measure:()=>{if(live.current.moving)engine.current?.measure();},flip:()=>engine.current?.flip(live.current.motion)}),[group]);
  useEffect(()=>()=>engine.current?.cancel(),[]);
  // A figure that is about to change holds its writes until every figure changing in the same commit has read its positions.
@@ -210,6 +212,8 @@ function FlowReadout(all:AnimatedNumberProps&{optionsKey?:string;motionKey?:stri
     if(prev!==next&&prev.text!==next.text){if(!next.digit){changedKeys=undefined;break;}changedKeys.push(keys[i]);}
    }
   }
+  // Tabular-nums fast path: in-place digit changes with identical affixes and equal-width digits cannot move any part horizontally.
+  if(sameParts&&changedKeys&&prior.affixText===affixText&&engine.current?.isTabular(model.digits))return;
   expected.current=true;numberFlowCommit.expect();
   if(group)group.willUpdate();else engine.current?.measure(sameParts,changedKeys);
  };

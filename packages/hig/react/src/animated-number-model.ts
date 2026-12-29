@@ -175,12 +175,47 @@ export function createAnimatedNumberTransitions(previous:AnimatedNumberModel|nul
  if(before.length===next.tokens.length&&next.tokens.every((token,index)=>token.key===before[index].key&&token.digit===before[index].digit)){
   return next.tokens.map((token,index)=>transitionToken(token,token.digit?before[index]:undefined));
  }
- const oldDigits=new Map(previous.tokens.filter(token=>token.digit).map(token=>[token.key,token]));const nextDigits=new Set(next.tokens.filter(token=>token.digit).map(token=>token.key));
- const result:AnimatedNumberTransitionToken[]=next.tokens.map(token=>transitionToken(token,token.digit?oldDigits.get(token.key):undefined));
- for(let index=0;index<previous.tokens.length;index++){const old=previous.tokens[index];if(!old.digit||nextDigits.has(old.key))continue;let insertion=-1;
-  for(let nextIndex=index+1;nextIndex<previous.tokens.length;nextIndex++){const anchor=result.findIndex(token=>token.key===previous.tokens[nextIndex].key);if(anchor>=0){insertion=anchor;break;}}
-  if(insertion<0)for(let nextIndex=index-1;nextIndex>=0;nextIndex--){const anchor=result.findIndex(token=>token.key===previous.tokens[nextIndex].key);if(anchor>=0){insertion=anchor+1;break;}}
-  if(insertion>=0)result.splice(insertion,0,{...old,text:'',oldText:old.text,changed:true});
+ const oldDigits=new Map<string,AnimatedNumberToken>();
+ for(let i=0;i<before.length;i++){const token=before[i];if(token.digit)oldDigits.set(token.key,token);}
+ const nextIndexByKey=new Map<string,number>();
+ const nextDigits=new Set<string>();
+ for(let i=0;i<next.tokens.length;i++){
+  const token=next.tokens[i];
+  if(!nextIndexByKey.has(token.key))nextIndexByKey.set(token.key,i);
+  if(token.digit)nextDigits.add(token.key);
+ }
+ // Compute nearest right and left anchors in next.tokens in O(M) instead of O(M * N * M) findIndex + splice.
+ const rightAnchor=new Int32Array(before.length);
+ let nearest=-1;
+ for(let i=before.length-1;i>=0;i--){
+  rightAnchor[i]=nearest;
+  const idx=nextIndexByKey.get(before[i].key);
+  if(idx!==undefined)nearest=idx;
+ }
+ const beforeSlot:Array<AnimatedNumberTransitionToken[]|undefined>=new Array(next.tokens.length);
+ const afterSlot:Array<AnimatedNumberTransitionToken[]|undefined>=new Array(next.tokens.length);
+ let leftAnchor=-1;
+ for(let i=0;i<before.length;i++){
+  const old=before[i];
+  const idx=nextIndexByKey.get(old.key);
+  if(old.digit&&!nextDigits.has(old.key)){
+   const right=rightAnchor[i];
+   if(right>=0){
+    (beforeSlot[right]??=[]).push({...old,text:'',oldText:old.text,changed:true});
+   }else if(leftAnchor>=0){
+    (afterSlot[leftAnchor]??=[]).push({...old,text:'',oldText:old.text,changed:true});
+   }
+  }
+  if(idx!==undefined)leftAnchor=idx;
+ }
+ const result:AnimatedNumberTransitionToken[]=[];
+ for(let i=0;i<next.tokens.length;i++){
+  const prepend=beforeSlot[i];
+  if(prepend)for(let j=0;j<prepend.length;j++)result.push(prepend[j]);
+  const token=next.tokens[i];
+  result.push(transitionToken(token,token.digit?oldDigits.get(token.key):undefined));
+  const append=afterSlot[i];
+  if(append)for(let j=0;j<append.length;j++)result.push(append[j]);
  }
  return result;
 }

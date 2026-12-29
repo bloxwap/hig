@@ -73,7 +73,7 @@ export function beginTrail(ctx:CanvasRenderingContext2D,history:TrailFrame,ticks
  ctx.strokeStyle=trailFade(ctx,ticks,start,end,color,history.dx);
  if(history.cached){
   ctx.stroke(history.cached.path);
-  ctx.beginPath();ctx.moveTo(...history.last);
+  ctx.beginPath();ctx.moveTo(history.last[0],history.last[1]);
  }
 }
 export function appendLiveTail(ctx:CanvasRenderingContext2D,last:AltimeterPoint,end:number,tip:number){
@@ -93,7 +93,7 @@ export function fillTrail(ctx:CanvasRenderingContext2D,history:TrailFrame,end:nu
   }
   ctx.save();ctx.beginPath();ctx.rect(cached.start-history.dx,-history.dy,cached.end-cached.start,height);ctx.clip();
   ctx.fill(cached.area.path);
-  ctx.beginPath();ctx.moveTo(...history.last);appendLiveTail(ctx,history.last,end,tip);
+  ctx.beginPath();ctx.moveTo(history.last[0],history.last[1]);appendLiveTail(ctx,history.last,end,tip);
  }
  ctx.lineTo(end,baseline);ctx.lineTo(cached?history.last[0]:history.first,baseline);ctx.closePath();ctx.fill();
  if(cached)ctx.restore();
